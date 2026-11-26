@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Four stacked bars of decreasing length: a list that "cascades" down. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M34,36h40a3,3 0,0 1,0 6h-40a3,3 0,0 1,0 -6z" />
+    <path android:fillColor="#E6FFFFFF" android:pathData="M34,47h32a3,3 0,0 1,0 6h-32a3,3 0,0 1,0 -6z" />
+    <path android:fillColor="#B3FFFFFF" android:pathData="M34,58h24a3,3 0,0 1,0 6h-24a3,3 0,0 1,0 -6z" />
+    <path android:fillColor="#80FFFFFF" android:pathData="M34,69h16a3,3 0,0 1,0 6h-16a3,3 0,0 1,0 -6z" />
+</vector>

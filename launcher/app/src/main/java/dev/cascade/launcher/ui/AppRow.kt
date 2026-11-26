@@ -1,0 +1,127 @@
+package dev.cascade.launcher.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.cascade.launcher.R
+import dev.cascade.launcher.data.AppEntry
+
+/** Everything the long-press menu can do. Null entries are not shown. */
+class AppMenu(
+    val isFavorite: Boolean,
+    val isHidden: Boolean,
+    val onToggleFavorite: () -> Unit,
+    val onMoveUp: (() -> Unit)?,
+    val onMoveDown: (() -> Unit)?,
+    val onToggleHidden: () -> Unit,
+    val onAppInfo: () -> Unit,
+    val onUninstall: (() -> Unit)?,
+)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun AppRow(
+    app: AppEntry,
+    large: Boolean,
+    loadIcon: suspend (AppEntry, Int) -> ImageBitmap?,
+    onClick: () -> Unit,
+    menu: AppMenu,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = LocalHapticFeedback.current
+    var menuOpen by remember { mutableStateOf(false) }
+    val iconSize = if (large) 44.dp else 36.dp
+    val iconPx = with(LocalDensity.current) { iconSize.roundToPx() }
+    val icon by produceState<ImageBitmap?>(null, app.key, iconPx) {
+        value = loadIcon(app, iconPx)
+    }
+
+    Box(modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        menuOpen = true
+                    },
+                )
+                .padding(start = 24.dp, end = 48.dp, top = if (large) 10.dp else 8.dp, bottom = if (large) 10.dp else 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val bmp = icon
+            if (bmp != null) {
+                Image(bitmap = bmp, contentDescription = null, modifier = Modifier.size(iconSize))
+            } else {
+                Spacer(Modifier.size(iconSize))
+            }
+            Spacer(Modifier.width(16.dp))
+            Text(
+                text = app.label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(
+                    color = Color.White,
+                    fontSize = if (large) 26.sp else 20.sp,
+                    fontWeight = if (large) FontWeight.Normal else FontWeight.Light,
+                    shadow = LabelShadow,
+                ),
+            )
+            if (app.isWorkProfile) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.work_badge),
+                    style = TextStyle(color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, shadow = LabelShadow),
+                )
+            }
+        }
+
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            MenuItem(
+                if (menu.isFavorite) R.string.menu_remove_favorite else R.string.menu_add_favorite,
+            ) { menuOpen = false; menu.onToggleFavorite() }
+            menu.onMoveUp?.let { MenuItem(R.string.menu_move_up) { menuOpen = false; it() } }
+            menu.onMoveDown?.let { MenuItem(R.string.menu_move_down) { menuOpen = false; it() } }
+            MenuItem(if (menu.isHidden) R.string.menu_unhide else R.string.menu_hide) {
+                menuOpen = false; menu.onToggleHidden()
+            }
+            MenuItem(R.string.menu_app_info) { menuOpen = false; menu.onAppInfo() }
+            menu.onUninstall?.let { MenuItem(R.string.menu_uninstall) { menuOpen = false; it() } }
+        }
+    }
+}
+
+@Composable
+private fun MenuItem(label: Int, onClick: () -> Unit) {
+    DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = onClick)
+}

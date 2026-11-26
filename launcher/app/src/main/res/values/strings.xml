@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cascade</string>
+    <string name="search_hint">Search apps</string>
+    <string name="all_apps">All apps</string>
+    <string name="hidden_apps">Hidden apps</string>
+    <string name="lock_hidden_apps">Lock hidden apps</string>
+    <string name="menu_add_favorite">Add to favorites</string>
+    <string name="menu_remove_favorite">Remove from favorites</string>
+    <string name="menu_move_up">Move up</string>
+    <string name="menu_move_down">Move down</string>
+    <string name="menu_hide">Hide</string>
+    <string name="menu_unhide">Unhide</string>
+    <string name="menu_app_info">App info</string>
+    <string name="menu_uninstall">Uninstall</string>
+    <string name="web_search">Search the web for “%1$s”</string>
+    <string name="unlock_title">Show hidden apps</string>
+    <string name="unlock_subtitle">Confirm it\'s you</string>
+    <string name="no_screen_lock">Set up a screen lock to protect hidden apps</string>
+    <string name="cannot_open">Can\'t open this</string>
+    <string name="work_badge">Work</string>
+</resources>

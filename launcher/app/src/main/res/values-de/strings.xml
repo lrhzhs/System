@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_hint">Apps durchsuchen</string>
+    <string name="all_apps">Alle Apps</string>
+    <string name="hidden_apps">Versteckte Apps</string>
+    <string name="lock_hidden_apps">Versteckte Apps sperren</string>
+    <string name="menu_add_favorite">Zu Favoriten hinzufügen</string>
+    <string name="menu_remove_favorite">Aus Favoriten entfernen</string>
+    <string name="menu_move_up">Nach oben</string>
+    <string name="menu_move_down">Nach unten</string>
+    <string name="menu_hide">Verstecken</string>
+    <string name="menu_unhide">Wieder anzeigen</string>
+    <string name="menu_app_info">App-Info</string>
+    <string name="menu_uninstall">Deinstallieren</string>
+    <string name="web_search">Im Web nach „%1$s“ suchen</string>
+    <string name="unlock_title">Versteckte Apps anzeigen</string>
+    <string name="unlock_subtitle">Bestätige, dass du es bist</string>
+    <string name="no_screen_lock">Richte eine Displaysperre ein, um versteckte Apps zu schützen</string>
+    <string name="cannot_open">Kann nicht geöffnet werden</string>
+    <string name="work_badge">Arbeit</string>
+</resources>
