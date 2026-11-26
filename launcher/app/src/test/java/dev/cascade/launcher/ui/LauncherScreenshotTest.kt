@@ -1,20 +1,16 @@
 package dev.cascade.launcher.ui
 
 import android.content.ComponentName
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.ColorFilter
+import android.graphics.PixelFormat
+import android.graphics.drawable.Drawable
+import dev.cascade.launcher.data.IconRenderer
 import android.os.Process
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import app.cash.paparazzi.DeviceConfig
@@ -63,18 +59,63 @@ class LauncherScreenshotTest {
         favoriteKeys = favorites.map { it.key }.toSet(),
     )
 
-    /** Rounded-square placeholder icon with the app's initial. */
+    /** Apps that, like many older apps, ship no monochrome layer -> grey fallback. */
+    private val noMonochrome = setOf("Banking", "Signal", "Slack", "Teams")
+
+    /** Stand-in for an app's glyph: the initial inside a ring, drawn in its paint color. */
+    private class GlyphDrawable(private val letter: String, color: Int) : Drawable() {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        override fun draw(canvas: Canvas) {
+            val b = bounds
+            val r = b.width() * 0.2f
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = b.width() * 0.035f
+            canvas.drawCircle(b.exactCenterX(), b.exactCenterY(), r, paint)
+            paint.style = Paint.Style.FILL
+            paint.textSize = b.width() * 0.2f
+            canvas.drawText(letter, b.exactCenterX(), b.exactCenterY() - (paint.descent() + paint.ascent()) / 2f, paint)
+        }
+        override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+        override fun setColorFilter(colorFilter: ColorFilter?) { paint.colorFilter = colorFilter }
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    /** Full-color "legacy" icon: rounded square with the initial. */
+    private class LegacyIcon(private val letter: String, private val color: Int) : Drawable() {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun draw(canvas: Canvas) {
+            val b = bounds
+            paint.colorFilter = filter
+            paint.alpha = a
+            paint.color = color
+            canvas.drawRoundRect(RectF(b), b.width() * 0.3f, b.width() * 0.3f, paint)
+            paint.color = android.graphics.Color.WHITE
+            paint.textSize = b.width() * 0.5f
+            paint.typeface = Typeface.DEFAULT_BOLD
+            paint.textAlign = Paint.Align.CENTER
+            canvas.drawText(letter, b.exactCenterX(), b.exactCenterY() - (paint.descent() + paint.ascent()) / 2f, paint)
+        }
+        private var filter: ColorFilter? = null
+        private var a = 255
+        override fun setAlpha(alpha: Int) { a = alpha }
+        override fun setColorFilter(colorFilter: ColorFilter?) { filter = colorFilter }
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    /** Runs the production [IconRenderer] on fake app icons. */
     private val loadIcon: suspend (AppEntry, Int) -> ImageBitmap? = { app, size ->
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette[Math.floorMod(app.label.hashCode(), palette.size)] }
-        c.drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), size * 0.3f, size * 0.3f, p)
-        p.color = android.graphics.Color.WHITE
-        p.textSize = size * 0.5f
-        p.typeface = Typeface.DEFAULT_BOLD
-        p.textAlign = Paint.Align.CENTER
-        c.drawText(app.label.take(1), size / 2f, size / 2f - (p.descent() + p.ascent()) / 2f, p)
-        bmp.asImageBitmap()
+        val color = palette[Math.floorMod(app.label.hashCode(), palette.size)]
+        val letter = app.label.take(1)
+        // Layoutlib can't construct AdaptiveIconDrawable, so hand the monochrome layer over
+        // directly; the drawing itself is the production code.
+        val glyph = if (app.label in noMonochrome) null else GlyphDrawable(letter, android.graphics.Color.BLACK)
+        IconRenderer.render(glyph, LegacyIcon(letter, color), size).asImageBitmap()
     }
 
     private val noActions = object : LauncherActions {
@@ -92,20 +133,6 @@ class LauncherScreenshotTest {
         override fun lockHidden() {}
     }
 
-    /** Stand-in for the phone's wallpaper. */
-    @Composable
-    private fun Wallpaper(content: @Composable () -> Unit) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.linearGradient(
-                        listOf(Color(0xFF1F3B57), Color(0xFF3D2C5E), Color(0xFF7A3E5C), Color(0xFFC0705A)),
-                    ),
-                ),
-        ) { content() }
-    }
-
     private fun shot(
         state: UiState,
         query: String = "",
@@ -114,8 +141,7 @@ class LauncherScreenshotTest {
     ) {
         paparazzi.snapshot {
             CascadeTheme {
-                Wallpaper {
-                    LauncherContent(
+                LauncherContent(
                         state = state,
                         query = query,
                         onQueryChange = {},
@@ -125,7 +151,6 @@ class LauncherScreenshotTest {
                         listState = listState(),
                         initialActiveLetter = activeLetter,
                     )
-                }
             }
         }
     }

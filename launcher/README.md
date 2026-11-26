@@ -1,6 +1,6 @@
 # Cascade — a minimal, private Android launcher
 
-A Niagara-*style* home screen: one clean list, big favorites at the top, an A–Z rail on the
+A Niagara-*style* home screen on pure black: one clean list, big favorites at the top, an A–Z rail on the
 right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSdk 26 (Android 8).
 
 ## Features
@@ -11,6 +11,9 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
 - **Search** at the bottom: accent-insensitive, ranks prefix > word start > initials ("gm" → Google Maps) > contains.
   Press *Go* to open the top hit; falls back to "search the web" in your browser app.
 - **Hidden apps**, revealed only after fingerprint / face / PIN
+- **Pure-black (AMOLED) dark theme**: OLED pixels are fully off behind the list, saving battery
+- **Monochrome icons**: apps that ship an Android 13+ themed-icon glyph show it in white;
+  others get a grey version of their normal icon
 - Clock + date header (tap opens your alarms), live updates on install / uninstall
 - Home or Back on the home screen scrolls to top, clears search and re-locks hidden apps
 - English + German UI
@@ -93,6 +96,7 @@ app/src/main/java/dev/cascade/launcher/
   data/AppRepository.kt    LauncherApps loading, change callbacks, icon cache
   data/SettingsStore.kt    encrypted DataStore
   data/Crypto.kt           Keystore AES-GCM
+  data/IconRenderer.kt     monochrome / greyscale icons
   ui/LauncherScreen.kt     clock, list, search, hidden section
   ui/AlphabetRail.kt       A–Z scrubber
   ui/AppRow.kt             row + long-press menu

@@ -34,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
@@ -181,12 +180,8 @@ fun LauncherContent(
     Box(
         Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.15f),
-                    1f to Color.Black.copy(alpha = 0.55f),
-                ),
-            ),
+            // Pure black: OLED pixels switch off completely, which saves battery.
+            .background(Color.Black),
     ) {
         Column(
             Modifier
@@ -386,7 +381,7 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, onGo: ()
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .clip(RoundedCornerShape(28.dp))
-            .background(Color.White.copy(alpha = 0.14f))
+            .background(Color.White.copy(alpha = 0.10f))
             .padding(horizontal = 20.dp, vertical = 14.dp),
     ) {
         if (query.isEmpty()) {
