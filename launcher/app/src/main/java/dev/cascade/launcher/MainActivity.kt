@@ -1,40 +1,58 @@
 package dev.cascade.launcher
 
+import android.Manifest
 import android.app.SearchManager
+import android.app.TimePickerDialog
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.pm.LauncherApps
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.AlarmClock
+import android.provider.Settings
+import android.text.format.DateFormat
+import android.util.SizeF
+import android.view.View
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dev.cascade.launcher.data.AppEntry
+import dev.cascade.launcher.notifications.DigestScheduler
 import dev.cascade.launcher.ui.CascadeTheme
 import dev.cascade.launcher.ui.LauncherActions
 import dev.cascade.launcher.ui.LauncherScreen
+import dev.cascade.launcher.ui.WidgetController
+import dev.cascade.launcher.ui.WidgetProviderEntry
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** FragmentActivity (not plain ComponentActivity) because BiometricPrompt needs it. */
-class MainActivity : FragmentActivity(), LauncherActions {
+class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
 
     private val vm: LauncherViewModel by viewModels()
 
@@ -44,12 +62,29 @@ class MainActivity : FragmentActivity(), LauncherActions {
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
 
+    private lateinit var widgetHost: AppWidgetHost
+    private val widgetManager by lazy { AppWidgetManager.getInstance(this) }
+
+    /** Widget id that is being bound / configured right now. */
+    private data class PendingWidget(val id: Int, val quick: Boolean)
+    private var pendingWidget: PendingWidget? = null
+
+    private val bindWidget = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == RESULT_OK) configurePendingWidget() else cancelPendingWidget()
+    }
+
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        refreshAccess()
+        if (!granted) openAppNotificationSettings(packageName)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        widgetHost = AppWidgetHost(applicationContext, WIDGET_HOST_ID)
 
         // Tapjacking protection: drop touches that arrive while another app's window
         // covers ours.
@@ -69,30 +104,70 @@ class MainActivity : FragmentActivity(), LauncherActions {
             }
         }
 
+        // Free widget ids that were allocated but never saved (e.g. the app was killed
+        // in the middle of adding a widget).
+        lifecycleScope.launch {
+            val s = vm.currentSettings()
+            val known = s.widgets.toSet() + s.quickWidget
+            runCatching { widgetHost.appWidgetIds }.getOrNull()
+                ?.filter { it !in known && it != pendingWidget?.id }
+                ?.forEach { widgetHost.deleteAppWidgetId(it) }
+        }
+
+        handleIntent(intent, fromNewIntent = false)
+
         setContent {
             CascadeTheme {
-                LauncherScreen(vm = vm, homeEvents = homeEvents, actions = this)
+                LauncherScreen(vm = vm, homeEvents = homeEvents, actions = this, widgets = this)
             }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
-            homeEvents.tryEmit(Unit)
+        handleIntent(intent, fromNewIntent = true)
+    }
+
+    private fun handleIntent(intent: Intent?, fromNewIntent: Boolean) {
+        when {
+            intent?.action == DigestScheduler.ACTION_SHOW_DIGEST -> vm.requestDigest()
+            fromNewIntent && intent?.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME) ->
+                homeEvents.tryEmit(Unit)
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        runCatching { widgetHost.startListening() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshAccess()
     }
 
     override fun onStop() {
         super.onStop()
+        runCatching { widgetHost.stopListening() }
         // Re-lock hidden apps and forget the search as soon as we leave the screen.
         vm.lockHidden()
         vm.setQuery("")
     }
 
+    private fun refreshAccess() {
+        vm.setAccess(
+            listener = packageName in NotificationManagerCompat.getEnabledListenerPackages(this),
+            post = DigestScheduler.canPost(this),
+        )
+    }
+
     // ---- LauncherActions -------------------------------------------------------------
 
     override fun launch(app: AppEntry) = guarded { vm.launch(app) }
+
+    override fun launchPackage(packageName: String) = guarded {
+        if (!vm.launchPackage(packageName)) toast(R.string.cannot_open)
+    }
 
     override fun openAppInfo(app: AppEntry) = guarded { vm.openAppInfo(app) }
 
@@ -108,6 +183,44 @@ class MainActivity : FragmentActivity(), LauncherActions {
 
     override fun openClock() = guarded {
         startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+    }
+
+    override fun openNotificationAccess() = guarded {
+        val component = ComponentName(this, dev.cascade.launcher.notifications.NotificationFilterService::class.java)
+        val direct = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component.flattenToString())
+        } else {
+            null
+        }
+        try {
+            startActivity(direct ?: Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        } catch (_: ActivityNotFoundException) {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+    }
+
+    override fun requestPostNotifications() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    override fun openAppNotificationSettings(packageName: String) = guarded {
+        startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+        )
+    }
+
+    override fun pickDigestTime() {
+        TimePickerDialog(
+            this,
+            android.R.style.Theme_DeviceDefault_Dialog_Alert,
+            { _, hour, minute -> vm.addDigestTime(hour * 60 + minute) },
+            20,
+            0,
+            DateFormat.is24HourFormat(this),
+        ).show()
     }
 
     override fun requestUnlockHidden() {
@@ -143,15 +256,147 @@ class MainActivity : FragmentActivity(), LauncherActions {
         )
     }
 
+    // ---- WidgetController ------------------------------------------------------------
+
+    override fun providers(): List<WidgetProviderEntry> {
+        val profiles = getSystemService(LauncherApps::class.java)?.profiles.orEmpty()
+        return profiles
+            .flatMap { user -> runCatching { widgetManager.getInstalledProvidersForProfile(user) }.getOrDefault(emptyList()) }
+            .map { info ->
+                WidgetProviderEntry(
+                    key = "${info.provider.flattenToShortString()}@${info.profile.hashCode()}",
+                    appLabel = appLabel(info.provider.packageName),
+                    label = info.loadLabel(packageManager) ?: info.provider.shortClassName,
+                    widthDp = pxToDp(info.minWidth),
+                    heightDp = pxToDp(info.minHeight),
+                    info = info,
+                )
+            }
+            .sortedWith(compareBy({ it.appLabel.lowercase() }, { it.label.lowercase() }))
+    }
+
+    override fun add(entry: WidgetProviderEntry, quick: Boolean) {
+        val info = entry.info ?: return
+        val id = widgetHost.allocateAppWidgetId()
+        pendingWidget = PendingWidget(id, quick)
+        if (widgetManager.bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null)) {
+            configurePendingWidget()
+        } else {
+            // Android asks the user once per provider: "Allow Cascade to create widgets?"
+            try {
+                bindWidget.launch(
+                    Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
+                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
+                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, info.profile),
+                )
+            } catch (_: ActivityNotFoundException) {
+                cancelPendingWidget()
+            }
+        }
+    }
+
+    private fun configurePendingWidget() {
+        val p = pendingWidget ?: return
+        val info = widgetManager.getAppWidgetInfo(p.id) ?: return cancelPendingWidget()
+        val optional = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL != 0
+        if (info.configure != null && !optional) {
+            try {
+                widgetHost.startAppWidgetConfigureActivityForResult(this, p.id, 0, REQUEST_CONFIGURE_WIDGET, null)
+            } catch (_: ActivityNotFoundException) {
+                finishPendingWidget()
+            } catch (_: SecurityException) {
+                cancelPendingWidget()
+            }
+        } else {
+            finishPendingWidget()
+        }
+    }
+
+    @Deprecated("Needed for AppWidgetHost.startAppWidgetConfigureActivityForResult")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_CONFIGURE_WIDGET) {
+            if (resultCode == RESULT_OK) finishPendingWidget() else cancelPendingWidget()
+        }
+    }
+
+    private fun finishPendingWidget() {
+        val p = pendingWidget ?: return
+        pendingWidget = null
+        vm.addWidget(p.id, p.quick) { old -> widgetHost.deleteAppWidgetId(old) }
+    }
+
+    private fun cancelPendingWidget() {
+        pendingWidget?.let { widgetHost.deleteAppWidgetId(it.id) }
+        pendingWidget = null
+    }
+
+    override fun remove(id: Int) {
+        vm.removeWidget(id)
+        widgetHost.deleteAppWidgetId(id)
+    }
+
+    override fun createView(context: Context, id: Int): View? {
+        val info = widgetManager.getAppWidgetInfo(id) ?: return null
+        return widgetHost.createView(this, id, info)
+    }
+
+    override fun label(id: Int): String? =
+        widgetManager.getAppWidgetInfo(id)?.loadLabel(packageManager)
+
+    override fun defaultHeightDp(id: Int): Int {
+        val info = widgetManager.getAppWidgetInfo(id) ?: return 160
+        val cells = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) info.targetCellHeight * 100 else 0
+        return maxOf(pxToDp(info.minHeight), cells, 120).coerceAtMost(480)
+    }
+
+    override fun resize(id: Int, widthDp: Int, heightDp: Int) {
+        runCatching {
+            val options = widgetManager.getAppWidgetOptions(id)
+            if (options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH) == widthDp &&
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) == heightDp
+            ) return
+            options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, widthDp)
+            options.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, widthDp)
+            options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, heightDp)
+            options.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, heightDp)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                options.putParcelableArrayList(
+                    AppWidgetManager.OPTION_APPWIDGET_SIZES,
+                    arrayListOf(SizeF(widthDp.toFloat(), heightDp.toFloat())),
+                )
+            }
+            widgetManager.updateAppWidgetOptions(id, options)
+        }
+    }
+
+    // ---- helpers ---------------------------------------------------------------------
+
+    private fun appLabel(pkg: String): String = runCatching {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    }.getOrDefault(pkg)
+
+    private fun pxToDp(px: Int): Int = (px / resources.displayMetrics.density).roundToInt()
+
+    private fun toast(res: Int) = Toast.makeText(this, res, Toast.LENGTH_SHORT).show()
+
     private inline fun guarded(block: () -> Unit) {
         try {
             block()
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, R.string.cannot_open, Toast.LENGTH_SHORT).show()
+            toast(R.string.cannot_open)
         } catch (_: SecurityException) {
-            Toast.makeText(this, R.string.cannot_open, Toast.LENGTH_SHORT).show()
+            toast(R.string.cannot_open)
         } catch (_: IllegalStateException) {
-            Toast.makeText(this, R.string.cannot_open, Toast.LENGTH_SHORT).show()
+            toast(R.string.cannot_open)
         }
+    }
+
+    private companion object {
+        const val WIDGET_HOST_ID = 0x0CA5
+        const val REQUEST_CONFIGURE_WIDGET = 0x0CA6
     }
 }

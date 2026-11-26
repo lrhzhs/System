@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
+    <!-- Android 13+: needed to post the notification summary. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Lets the system show its own uninstall confirmation dialog. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
@@ -16,9 +19,14 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Apps that provide home-screen widgets. -->
+        <intent>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent>
     </queries>
 
     <application
+        android:name=".CascadeApp"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -48,6 +56,23 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Notification filter. Not exported: only the system (which holds
+             BIND_NOTIFICATION_LISTENER_SERVICE) binds it, after the user grants access. -->
+        <service
+            android:name=".notifications.NotificationFilterService"
+            android:exported="false"
+            android:label="@string/notification_filter_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Fired only by our own (immutable) alarm PendingIntent. -->
+        <receiver
+            android:name=".notifications.DigestReceiver"
+            android:exported="false" />
 
         <!-- Only the home activity is exported. This library receiver (adb/benchmark use
              only, guarded by DUMP) isn't needed at runtime, so drop it. -->

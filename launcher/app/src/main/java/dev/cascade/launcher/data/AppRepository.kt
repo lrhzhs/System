@@ -123,6 +123,14 @@ class AppRepository(context: Context) {
         launcherApps.startMainActivity(app.component, app.user, null, null)
     }
 
+    /** Opens the main activity of [packageName] in the current profile. */
+    fun launchPackage(packageName: String): Boolean {
+        val info = runCatching { launcherApps.getActivityList(packageName, Process.myUserHandle()) }
+            .getOrNull()?.firstOrNull() ?: return false
+        launcherApps.startMainActivity(info.componentName, info.user, null, null)
+        return true
+    }
+
     fun openAppInfo(app: AppEntry) {
         launcherApps.startAppDetailsActivity(app.component, app.user, null, null)
     }

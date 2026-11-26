@@ -6,13 +6,19 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.cascade.launcher.data.AppEntry
 import dev.cascade.launcher.data.AppRepository
+import dev.cascade.launcher.data.DigestData
+import dev.cascade.launcher.data.DigestStore
+import dev.cascade.launcher.data.LauncherSettings
+import dev.cascade.launcher.data.NotificationMode
 import dev.cascade.launcher.data.SettingsStore
 import dev.cascade.launcher.data.normalize
+import dev.cascade.launcher.notifications.DigestScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -26,11 +32,20 @@ data class UiState(
     val hiddenUnlocked: Boolean = false,
     val favoriteKeys: Set<String> = emptySet(),
     val results: List<AppEntry> = emptyList(),
+    val settings: LauncherSettings = LauncherSettings(),
+    val digest: DigestData = DigestData(),
+    /** The user granted notification access to the filter. */
+    val notificationAccess: Boolean = false,
+    /** Android 13+: we may post the summary notification. */
+    val canPostNotifications: Boolean = true,
 )
 
-class LauncherViewModel(app: Application) : AndroidViewModel(app) {
+private data class Access(val listener: Boolean = false, val post: Boolean = true)
+
+class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     private val repo = AppRepository(app)
     private val settings = SettingsStore(app)
+    private val digestStore = DigestStore(app)
 
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
@@ -38,23 +53,34 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val _hiddenUnlocked = MutableStateFlow(false)
     val hiddenUnlocked: StateFlow<Boolean> = _hiddenUnlocked.asStateFlow()
 
+    private val access = MutableStateFlow(Access())
+
+    private val _digestRequested = MutableStateFlow(false)
+    val digestRequested: StateFlow<Boolean> = _digestRequested.asStateFlow()
+
     val state: StateFlow<UiState> = combine(
-        repo.apps(), settings.data, _query, _hiddenUnlocked,
-    ) { apps, s, q, unlocked ->
-        val byKey = apps.associateBy { it.key }
-        val visible = apps.filter { it.key !in s.hidden }
-        val hidden = if (unlocked) apps.filter { it.key in s.hidden } else emptyList()
-        UiState(
-            loaded = true,
-            favorites = s.favorites.mapNotNull { byKey[it] }.filter { it.key !in s.hidden },
-            apps = visible,
-            hiddenApps = hidden,
-            hiddenUnlocked = unlocked,
-            favoriteKeys = s.favorites.toSet(),
-            // Hidden apps are only searchable while unlocked.
-            results = search(visible + hidden, q),
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+        combine(repo.apps(), settings.data, digestStore.data, _query, _hiddenUnlocked) { apps, s, digest, q, unlocked ->
+            val byKey = apps.associateBy { it.key }
+            val visible = apps.filter { it.key !in s.hidden }
+            val hidden = if (unlocked) apps.filter { it.key in s.hidden } else emptyList()
+            UiState(
+                loaded = true,
+                favorites = s.favorites.mapNotNull { byKey[it] }.filter { it.key !in s.hidden },
+                apps = visible,
+                hiddenApps = hidden,
+                hiddenUnlocked = unlocked,
+                favoriteKeys = s.favorites.toSet(),
+                // Hidden apps are only searchable while unlocked.
+                results = search(visible + hidden, q),
+                settings = s,
+                digest = digest,
+            )
+        },
+        access,
+    ) { ui, a -> ui.copy(notificationAccess = a.listener, canPostNotifications = a.post) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+
+    // ---- search / hidden ------------------------------------------------------------
 
     fun setQuery(q: String) {
         _query.value = q
@@ -67,6 +93,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun lockHidden() {
         _hiddenUnlocked.value = false
     }
+
+    // ---- favorites / hidden apps ----------------------------------------------------
 
     fun toggleFavorite(app: AppEntry) = edit { s ->
         if (app.key in s.favorites) s.copy(favorites = s.favorites - app.key)
@@ -87,14 +115,100 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         s.copy(hidden = if (hidden) s.hidden + app.key else s.hidden - app.key)
     }
 
+    // ---- widgets --------------------------------------------------------------------
+
+    suspend fun currentSettings(): LauncherSettings = settings.data.first()
+
+    /** Adds a bound widget; for the quick slot, [onReplaced] receives the old id to delete. */
+    fun addWidget(id: Int, quick: Boolean, onReplaced: (Int) -> Unit) {
+        viewModelScope.launch {
+            var old = 0
+            settings.update { s ->
+                if (quick) {
+                    old = s.quickWidget
+                    s.copy(quickWidget = id)
+                } else {
+                    s.copy(widgets = s.widgets + id)
+                }
+            }
+            if (old != 0 && old != id) onReplaced(old)
+        }
+    }
+
+    fun removeWidget(id: Int) = edit { s ->
+        s.copy(
+            widgets = s.widgets - id,
+            widgetHeights = s.widgetHeights - id,
+            quickWidget = if (s.quickWidget == id) 0 else s.quickWidget,
+        )
+    }
+
+    fun moveWidget(id: Int, delta: Int) = edit { s ->
+        val from = s.widgets.indexOf(id)
+        val to = from + delta
+        if (from < 0 || to !in s.widgets.indices) return@edit s
+        s.copy(widgets = s.widgets.toMutableList().apply { add(to, removeAt(from)) })
+    }
+
+    fun setWidgetHeight(id: Int, heightDp: Int) = edit { s ->
+        s.copy(widgetHeights = s.widgetHeights + (id to heightDp.coerceIn(80, 640)))
+    }
+
+    // ---- notifications --------------------------------------------------------------
+
+    fun setNotificationMode(packageName: String, mode: NotificationMode) = edit { s ->
+        s.copy(
+            notificationModes = if (mode == NotificationMode.ALLOW) s.notificationModes - packageName
+            else s.notificationModes + (packageName to mode),
+        )
+    }
+
+    fun addDigestTime(minuteOfDay: Int) = editAndReschedule { s ->
+        s.copy(digestTimes = (s.digestTimes + minuteOfDay).distinct().sorted())
+    }
+
+    fun removeDigestTime(minuteOfDay: Int) = editAndReschedule { s ->
+        s.copy(digestTimes = s.digestTimes - minuteOfDay)
+    }
+
+    fun clearDigest() {
+        viewModelScope.launch {
+            digestStore.clearDelivered()
+            DigestScheduler.cancelNotification(app)
+        }
+    }
+
+    fun setAccess(listener: Boolean, post: Boolean) {
+        access.value = Access(listener, post)
+    }
+
+    fun requestDigest() {
+        _digestRequested.value = true
+    }
+
+    fun consumeDigestRequest() {
+        _digestRequested.value = false
+    }
+
+    // ---- launching ------------------------------------------------------------------
+
     suspend fun icon(app: AppEntry, sizePx: Int): ImageBitmap? = repo.icon(app, sizePx)
 
     fun launch(app: AppEntry) = repo.launch(app)
 
+    fun launchPackage(packageName: String): Boolean = repo.launchPackage(packageName)
+
     fun openAppInfo(app: AppEntry) = repo.openAppInfo(app)
 
-    private fun edit(transform: (dev.cascade.launcher.data.LauncherSettings) -> dev.cascade.launcher.data.LauncherSettings) {
+    private fun edit(transform: (LauncherSettings) -> LauncherSettings) {
         viewModelScope.launch { settings.update(transform) }
+    }
+
+    private fun editAndReschedule(transform: (LauncherSettings) -> LauncherSettings) {
+        viewModelScope.launch {
+            settings.update(transform)
+            DigestScheduler.reschedule(app)
+        }
     }
 
     private fun search(candidates: List<AppEntry>, query: String): List<AppEntry> {

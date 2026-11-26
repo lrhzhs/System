@@ -3,10 +3,32 @@
 A Niagara-*style* home screen on pure black: one clean list, big favorites at the top, an A–Z rail on the
 right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSdk 26 (Android 8).
 
+## Layout
+
+```
+  ← swipe right            HOME              swipe left →
+┌──────────────┐   ┌──────────────────┐   ┌──────────────┐
+│ Widgets      │   │ 10:03            │   │ All apps  A  │
+│ [Tasks]      │   │ Thu, 26 Nov      │   │ Authent…  B  │
+│ [Notes]      │   │ Battery 84 %     │   │ Banking   …  │
+│ + Add widget │   │ [Summary · 4]    │   │ …            │
+│              │   │ Phone            │   │ Hidden apps  │
+│              │   │ Messages …   (▦) │   │ [Search]     │
+└──────────────┘   └──────────────────┘   └──────────────┘
+                     (▦) = quick widget, e.g. your calendar
+```
+
 ## Features
 
-- **Favorites** pinned at the top in large type (long-press → add / remove / move up / move down)
-- **Alphabetical list** of every app, including work-profile apps (badged)
+- **Home page = favorites only**, with time, date and battery (long-press an app → add / remove / move)
+- **Widgets page** (swipe right): any widget your apps offer — task list, notes counter, … —
+  stacked full width; *Edit* to reorder, resize or remove
+- **Quick button** (bottom-right on home): opens a small window with one widget of your choice,
+  e.g. a calendar. Long-press it to pick another widget.
+- **Notification filter**: per app *Allow*, *Summary* or *Block*. *Summary* notifications are removed
+  immediately and delivered as one summary at your chosen times (default 12:00 and 18:00).
+  Calls, alarms, media, navigation and ongoing notifications are never touched.
+- **All apps page** (swipe left): alphabetical list of every app, including work-profile apps
 - **A–Z rail**: touch or drag on the right edge to jump, with haptic ticks and a letter bubble
 - **Search** at the bottom: accent-insensitive, ranks prefix > word start > initials ("gm" → Google Maps) > contains.
   Press *Go* to open the top hit; falls back to "search the web" in your browser app.
@@ -14,8 +36,8 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
 - **Pure-black (AMOLED) dark theme**: OLED pixels are fully off behind the list, saving battery
 - **Monochrome icons**: apps that ship an Android 13+ themed-icon glyph show it in white;
   others get a grey version of their normal icon
-- Clock + date header (tap opens your alarms), live updates on install / uninstall
-- Home or Back on the home screen scrolls to top, clears search and re-locks hidden apps
+- Tap the clock to open your alarms; **long-press the clock** (or "Settings" at the end of all apps) for settings
+- Home or Back returns to the home page, clears search and re-locks hidden apps
 - English + German UI
 
 ## Security & privacy
@@ -32,11 +54,25 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
 | `FLAG_SECURE` while hidden apps are visible (no screenshots / recording / recents thumbnail) | `MainActivity` |
 | `filterTouchesWhenObscured` against tapjacking overlays | `MainActivity` |
 | Release: R8 minify + resource shrinking, not debuggable, **all `Log` calls stripped** | `app/build.gradle.kts`, `proguard-rules.pro` |
-| No PendingIntents at all (so nothing to make mutable) | — |
+| Notification filter service and summary receiver are **not exported**; only the system can bind the listener | `AndroidManifest.xml` |
+| Held-back notification texts are **truncated, encrypted** (same Keystore key) and deleted when you clear the summary | `data/DigestStore.kt` |
+| Summary notification is `VISIBILITY_PRIVATE`: the lock screen only shows "Your summary is ready" | `DigestScheduler.post` |
+| All PendingIntents are explicit and `FLAG_IMMUTABLE`; inexact alarm, so no exact-alarm permission | `DigestScheduler` |
+| Widgets need your one-time OK per app (Android's bind dialog); unused widget ids are freed on start | `MainActivity` |
 | Few dependencies, AndroidX only; Dependabot checks them weekly | `.github/dependabot.yml` |
 
 Permissions in the final APK: `REQUEST_DELETE_PACKAGES` (lets the system show its own
-uninstall dialog) and `USE_BIOMETRIC` / `USE_FINGERPRINT` (added by androidx.biometric).
+uninstall dialog), `POST_NOTIFICATIONS` (the summary) and `USE_BIOMETRIC` / `USE_FINGERPRINT`
+(added by androidx.biometric). Notification access is granted separately by you in Android settings.
+
+### Notification filter: limits
+
+- Android plays a notification's sound / vibration **before** any listener sees it. So for apps
+  set to *Summary* or *Block*, also make their notifications silent (⚙ next to the app in
+  Settings opens Android's page for it).
+- Android 13+ blocks notification access for apps installed from a file until you allow it:
+  **App info → ⋮ → Allow restricted settings**, then turn on access.
+- Summary times are inexact alarms: Android may deliver them a few minutes late.
 
 > Note: `filterTouchesWhenObscured` ignores taps while another app draws over the launcher
 > (e.g. a screen-dimmer or chat bubble). That is the intended protection, but if taps seem
@@ -85,6 +121,10 @@ keyPassword=...
 - [ ] Hide an app → it disappears from list and search; "Hidden apps" asks for fingerprint/PIN
 - [ ] Screenshot is blocked while hidden apps are shown; they re-lock after opening another app
 - [ ] Work profile apps appear with the "Work" badge
+- [ ] Swipe right → widgets page; add a widget (Android asks once to allow it); Edit → resize / remove
+- [ ] Round button → choose a calendar widget → it opens in the small window
+- [ ] Settings → turn on notification filter; set an app to Summary → its notifications vanish
+      and appear in the summary at the next summary time; Block → they vanish for good
 - [ ] Device with no screen lock: hidden apps can't be revealed (toast explains why)
 
 ## Project layout
@@ -97,7 +137,15 @@ app/src/main/java/dev/cascade/launcher/
   data/SettingsStore.kt    encrypted DataStore
   data/Crypto.kt           Keystore AES-GCM
   data/IconRenderer.kt     monochrome / greyscale icons
-  ui/LauncherScreen.kt     clock, list, search, hidden section
+  CascadeApp.kt            notification channel, summary alarm on start
+  notifications/           filter service, summary alarm + notification
+  data/DigestStore.kt      encrypted held-back notifications
+  ui/LauncherScreen.kt     3-page pager + overlays
+  ui/HomePage.kt           clock, battery, summary chip, favorites, quick button
+  ui/WidgetsPage.kt        hosted widgets, picker, quick-widget window
+  ui/AllAppsPage.kt        list, A–Z rail, search, hidden section
+  ui/SettingsScreen.kt     notification modes, summary times, quick widget
+  ui/DigestSheet.kt        the summary
   ui/AlphabetRail.kt       A–Z scrubber
   ui/AppRow.kt             row + long-press menu
 ```

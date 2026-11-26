@@ -1,6 +1,15 @@
 package dev.cascade.launcher.ui
 
 import android.content.ComponentName
+import android.content.Context
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.compose.foundation.pager.rememberPagerState
+import dev.cascade.launcher.data.DigestData
+import dev.cascade.launcher.data.DigestItem
+import dev.cascade.launcher.data.LauncherSettings
+import dev.cascade.launcher.data.NotificationMode
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
@@ -120,61 +129,135 @@ class LauncherScreenshotTest {
 
     private val noActions = object : LauncherActions {
         override fun launch(app: AppEntry) {}
+        override fun launchPackage(packageName: String) {}
         override fun openAppInfo(app: AppEntry) {}
         override fun uninstall(app: AppEntry) {}
         override fun webSearch(query: String) {}
         override fun openClock() {}
         override fun requestUnlockHidden() {}
+        override fun openNotificationAccess() {}
+        override fun requestPostNotifications() {}
+        override fun openAppNotificationSettings(packageName: String) {}
+        override fun pickDigestTime() {}
     }
     private val noEdits = object : LauncherEdits {
         override fun toggleFavorite(app: AppEntry) {}
         override fun moveFavorite(app: AppEntry, delta: Int) {}
         override fun setHidden(app: AppEntry, hidden: Boolean) {}
         override fun lockHidden() {}
+        override fun moveWidget(id: Int, delta: Int) {}
+        override fun setWidgetHeight(id: Int, heightDp: Int) {}
+        override fun setNotificationMode(packageName: String, mode: NotificationMode) {}
+        override fun removeDigestTime(minuteOfDay: Int) {}
+        override fun clearDigest() {}
+    }
+
+    /** Stand-ins for other apps' widgets (layoutlib can't host real ones). */
+    private val fakeWidgetText = mapOf(
+        1 to ("Tasks — today" to "☐  Finish launcher settings\n☐  Read 20 pages\n☑  Morning run\n☐  Call the bank"),
+        2 to ("Notes" to "12 notes left to review\nLast edited: Shopping list"),
+        3 to ("Calendar — November" to "Thu 26   10:00  Team call\n               15:30  Dentist\nFri 27   09:00  Focus block\nSat 28   —"),
+    )
+    private val fakeWidgets = object : WidgetController {
+        override fun providers() = emptyList<WidgetProviderEntry>()
+        override fun add(entry: WidgetProviderEntry, quick: Boolean) {}
+        override fun remove(id: Int) {}
+        override fun label(id: Int) = fakeWidgetText[id]?.first
+        override fun defaultHeightDp(id: Int) = if (id == 2) 110 else 190
+        override fun resize(id: Int, widthDp: Int, heightDp: Int) {}
+        override fun createView(context: Context, id: Int): View {
+            val (title, body) = fakeWidgetText.getValue(id)
+            return LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(48, 40, 48, 40)
+                addView(TextView(context).apply { text = title; setTextColor(android.graphics.Color.WHITE); textSize = 17f })
+                addView(TextView(context).apply { text = body; setTextColor(0xFFB0B4B8.toInt()); textSize = 14f; setPadding(0, 16, 0, 0); setLineSpacing(10f, 1f) })
+            }
+        }
     }
 
     private fun shot(
         state: UiState,
+        page: Int = Pages.HOME,
         query: String = "",
+        overlay: Overlay? = null,
         listState: () -> LazyListState = { LazyListState() },
         activeLetter: String? = null,
     ) {
         paparazzi.snapshot {
             CascadeTheme {
                 LauncherContent(
-                        state = state,
-                        query = query,
-                        onQueryChange = {},
-                        loadIcon = loadIcon,
-                        actions = noActions,
-                        edits = noEdits,
-                        listState = listState(),
-                        initialActiveLetter = activeLetter,
-                    )
+                    state = state,
+                    query = query,
+                    onQueryChange = {},
+                    loadIcon = loadIcon,
+                    actions = noActions,
+                    edits = noEdits,
+                    widgets = fakeWidgets,
+                    pagerState = rememberPagerState(initialPage = page) { Pages.COUNT },
+                    overlay = overlay,
+                    onOverlayChange = {},
+                    battery = BatteryInfo(84, charging = true),
+                    allAppsListState = listState(),
+                    initialActiveLetter = activeLetter,
+                )
             }
         }
     }
 
+    private val now = System.currentTimeMillis()
+    private val digest = DigestData(
+        delivered = listOf(
+            DigestItem("com.whatsapp", "WhatsApp", "Anna", "Are we still on for tonight?", now - 50_000),
+            DigestItem("com.whatsapp", "WhatsApp", "Family", "Dad: photos from Sunday", now - 40_000),
+            DigestItem("com.instagram", "Instagram", "New follower", "lena.k started following you", now - 30_000),
+            DigestItem("com.news", "News", "Morning briefing", "5 stories you might like", now - 20_000),
+        ),
+        deliveredAt = now,
+    )
+    private val fullState = baseState.copy(
+        settings = LauncherSettings(
+            widgets = listOf(1, 2),
+            quickWidget = 3,
+            notificationModes = mapOf(
+                "com.example.spotify" to NotificationMode.BLOCK,
+                "com.example.news" to NotificationMode.SUMMARY,
+                "com.example.gmail" to NotificationMode.SUMMARY,
+            ),
+            digestTimes = listOf(12 * 60 + 30, 19 * 60),
+        ),
+        digest = digest,
+        notificationAccess = true,
+    )
+
     @Test
-    fun home() = shot(baseState)
+    fun home() = shot(fullState)
+
+    @Test
+    fun widgetsPage() = shot(fullState, page = Pages.WIDGETS)
+
+    @Test
+    fun quickWidget() = shot(fullState, overlay = Overlay.QuickWidget)
+
+    @Test
+    fun allApps() = shot(fullState, page = Pages.ALL_APPS)
 
     @Test
     fun alphabetRail() {
-        // Row index of the first "S" app: clock + favorites + header + apps before "S".
-        val index = 1 + favorites.size + 1 + all.indexOfFirst { it.letter == "S" }
-        shot(baseState, listState = { LazyListState(firstVisibleItemIndex = index - 3) }, activeLetter = "S")
+        // Row index of the first "S" app: header + apps before "S".
+        val index = 1 + all.indexOfFirst { it.letter == "S" }
+        shot(fullState, page = Pages.ALL_APPS, listState = { LazyListState(firstVisibleItemIndex = index - 3) }, activeLetter = "S")
     }
 
     @Test
     fun search() {
-        val q = "ma"
         val results = listOf("Maps", "Gmail").map { byLabel.getValue(it) }
-        shot(baseState.copy(results = results), query = q)
+        shot(fullState.copy(results = results), page = Pages.ALL_APPS, query = "ma")
     }
 
     @Test
-    fun hiddenUnlocked() {
-        val state = baseState.copy(hiddenUnlocked = true, hiddenApps = hidden)
-        shot(state, listState = { LazyListState(firstVisibleItemIndex = 1 + favorites.size + 1 + all.size - 8) })
-    }
+    fun settings() = shot(fullState, overlay = Overlay.Settings)
+
+    @Test
+    fun summary() = shot(fullState, overlay = Overlay.Digest)
 }

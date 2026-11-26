@@ -1,68 +1,80 @@
 package dev.cascade.launcher.data
 
 import android.content.Context
-import androidx.datastore.core.CorruptionException
-import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.dataStore
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONArray
-import org.json.JSONException
 import org.json.JSONObject
-import java.io.InputStream
-import java.io.OutputStream
-import java.security.GeneralSecurityException
+
+/** What happens to an app's notifications. */
+enum class NotificationMode {
+    /** Shown normally. */
+    ALLOW,
+
+    /** Removed right away and collected into the summary shown at the summary times. */
+    SUMMARY,
+
+    /** Removed right away and discarded. */
+    BLOCK,
+}
+
+/** Default summary times: 12:00 and 18:00. */
+val DEFAULT_DIGEST_TIMES = listOf(12 * 60, 18 * 60)
 
 data class LauncherSettings(
-    /** Ordered list of app keys pinned to the top. */
+    /** Ordered list of app keys pinned to the home page. */
     val favorites: List<String> = emptyList(),
     /** App keys only visible after biometric / screen-lock confirmation. */
     val hidden: Set<String> = emptySet(),
-)
+    /** App widget ids on the widgets page, top to bottom. */
+    val widgets: List<Int> = emptyList(),
+    /** Height chosen by the user per widget id, in dp. */
+    val widgetHeights: Map<Int, Int> = emptyMap(),
+    /** Widget behind the round button on the home page; 0 = none. */
+    val quickWidget: Int = 0,
+    /** Per package; packages not listed are [NotificationMode.ALLOW]. */
+    val notificationModes: Map<String, NotificationMode> = emptyMap(),
+    /** Minutes after midnight at which the summary is delivered. */
+    val digestTimes: List<Int> = DEFAULT_DIGEST_TIMES,
+) {
+    fun modeFor(packageName: String) = notificationModes[packageName] ?: NotificationMode.ALLOW
+}
 
-private object EncryptedSettingsSerializer : Serializer<LauncherSettings> {
-    override val defaultValue = LauncherSettings()
+private fun encode(s: LauncherSettings): JSONObject = JSONObject()
+    .put("v", 2)
+    .put("favorites", JSONArray(s.favorites))
+    .put("hidden", JSONArray(s.hidden.toList()))
+    .put("widgets", JSONArray(s.widgets))
+    .put("widgetHeights", JSONObject().apply { s.widgetHeights.forEach { (id, h) -> put(id.toString(), h) } })
+    .put("quickWidget", s.quickWidget)
+    .put("notificationModes", JSONObject().apply { s.notificationModes.forEach { (p, m) -> put(p, m.name) } })
+    .put("digestTimes", JSONArray(s.digestTimes))
 
-    override suspend fun readFrom(input: InputStream): LauncherSettings {
-        val bytes = input.readBytes()
-        if (bytes.isEmpty()) return defaultValue
-        return try {
-            decode(String(Crypto.decrypt(bytes), Charsets.UTF_8))
-        } catch (e: GeneralSecurityException) {
-            throw CorruptionException("Settings could not be decrypted", e)
-        } catch (e: IllegalArgumentException) {
-            throw CorruptionException("Settings have an unknown format", e)
-        } catch (e: JSONException) {
-            throw CorruptionException("Settings are malformed", e)
-        }
-    }
-
-    override suspend fun writeTo(t: LauncherSettings, output: OutputStream) {
-        output.write(Crypto.encrypt(encode(t).toByteArray(Charsets.UTF_8)))
-    }
-
-    private fun encode(s: LauncherSettings): String = JSONObject()
-        .put("v", 1)
-        .put("favorites", JSONArray(s.favorites))
-        .put("hidden", JSONArray(s.hidden.toList()))
-        .toString()
-
-    private fun decode(json: String): LauncherSettings {
-        val o = JSONObject(json)
-        fun JSONArray?.strings(): List<String> =
-            if (this == null) emptyList() else List(length()) { getString(it) }
-        return LauncherSettings(
-            favorites = o.optJSONArray("favorites").strings().distinct(),
-            hidden = o.optJSONArray("hidden").strings().toSet(),
-        )
-    }
+private fun decode(o: JSONObject): LauncherSettings {
+    val heights = o.optJSONObject("widgetHeights")
+    val modes = o.optJSONObject("notificationModes")
+    return LauncherSettings(
+        favorites = o.optJSONArray("favorites").strings().distinct(),
+        hidden = o.optJSONArray("hidden").strings().toSet(),
+        widgets = o.optJSONArray("widgets").ints().distinct(),
+        widgetHeights = heights?.keys()?.asSequence()
+            ?.mapNotNull { k -> k.toIntOrNull()?.let { it to heights.getInt(k) } }
+            ?.toMap().orEmpty(),
+        quickWidget = o.optInt("quickWidget", 0),
+        notificationModes = modes?.keys()?.asSequence()
+            ?.mapNotNull { p -> runCatching { p to NotificationMode.valueOf(modes.getString(p)) }.getOrNull() }
+            ?.toMap().orEmpty(),
+        digestTimes = if (o.has("digestTimes")) o.optJSONArray("digestTimes").ints().distinct().sorted()
+        else DEFAULT_DIGEST_TIMES,
+    )
 }
 
 private val Context.encryptedSettings by dataStore(
     fileName = "settings.enc",
-    serializer = EncryptedSettingsSerializer,
+    serializer = EncryptedJsonSerializer(LauncherSettings(), ::encode, ::decode),
     // If the keystore key is gone (e.g. data restored onto another device), start fresh
-    // instead of crashing. Only favorites/hidden lists are lost.
+    // instead of crashing.
     corruptionHandler = ReplaceFileCorruptionHandler { LauncherSettings() },
 )
 
