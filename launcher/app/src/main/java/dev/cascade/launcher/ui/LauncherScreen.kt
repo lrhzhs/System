@@ -1,6 +1,5 @@
 package dev.cascade.launcher.ui
 
-import android.os.Process
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -107,12 +106,28 @@ private fun buildHome(state: UiState, allAppsLabel: String, hiddenLabel: String)
     return HomeModel(rows, letterIndex)
 }
 
+/** Edits the user can make from the long-press menu / hidden section. */
+interface LauncherEdits {
+    fun toggleFavorite(app: AppEntry)
+    fun moveFavorite(app: AppEntry, delta: Int)
+    fun setHidden(app: AppEntry, hidden: Boolean)
+    fun lockHidden()
+}
+
 @Composable
 fun LauncherScreen(vm: LauncherViewModel, homeEvents: Flow<Unit>, actions: LauncherActions) {
     val state by vm.state.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val focusManager = LocalFocusManager.current
+    val edits = remember(vm) {
+        object : LauncherEdits {
+            override fun toggleFavorite(app: AppEntry) = vm.toggleFavorite(app)
+            override fun moveFavorite(app: AppEntry, delta: Int) = vm.moveFavorite(app, delta)
+            override fun setHidden(app: AppEntry, hidden: Boolean) = vm.setHidden(app, hidden)
+            override fun lockHidden() = vm.lockHidden()
+        }
+    }
 
     LaunchedEffect(homeEvents) {
         homeEvents.collect {
@@ -123,20 +138,43 @@ fun LauncherScreen(vm: LauncherViewModel, homeEvents: Flow<Unit>, actions: Launc
         }
     }
 
+    LauncherContent(
+        state = state,
+        query = query,
+        onQueryChange = vm::setQuery,
+        loadIcon = vm::icon,
+        actions = actions,
+        edits = edits,
+        listState = listState,
+    )
+}
+
+/** Stateless UI: everything comes in as parameters (also used for screenshot tests). */
+@Composable
+fun LauncherContent(
+    state: UiState,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    loadIcon: suspend (AppEntry, Int) -> ImageBitmap?,
+    actions: LauncherActions,
+    edits: LauncherEdits,
+    listState: LazyListState = rememberLazyListState(),
+    initialActiveLetter: String? = null,
+) {
     val menuFor: (AppEntry, Int) -> AppMenu = { app, favIndex ->
         val isFav = app.key in state.favoriteKeys
         val isHidden = state.hiddenApps.any { it.key == app.key }
         AppMenu(
             isFavorite = isFav,
             isHidden = isHidden,
-            onToggleFavorite = { vm.toggleFavorite(app) },
-            onMoveUp = if (favIndex > 0) ({ vm.moveFavorite(app, -1) }) else null,
-            onMoveDown = if (favIndex >= 0 && favIndex < state.favorites.lastIndex) ({ vm.moveFavorite(app, +1) }) else null,
-            onToggleHidden = { vm.setHidden(app, !isHidden) },
+            onToggleFavorite = { edits.toggleFavorite(app) },
+            onMoveUp = if (favIndex > 0) ({ edits.moveFavorite(app, -1) }) else null,
+            onMoveDown = if (favIndex >= 0 && favIndex < state.favorites.lastIndex) ({ edits.moveFavorite(app, +1) }) else null,
+            onToggleHidden = { edits.setHidden(app, !isHidden) },
             onAppInfo = { actions.openAppInfo(app) },
             // Uninstall via ACTION_DELETE only works for the current user's apps;
             // work-profile apps go through App info instead.
-            onUninstall = if (app.user == Process.myUserHandle()) ({ actions.uninstall(app) }) else null,
+            onUninstall = if (!app.isWorkProfile) ({ actions.uninstall(app) }) else null,
         )
     }
 
@@ -158,14 +196,14 @@ fun LauncherScreen(vm: LauncherViewModel, homeEvents: Flow<Unit>, actions: Launc
         ) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (query.isBlank()) {
-                    HomeList(state, listState, vm::icon, actions, menuFor, onLockHidden = vm::lockHidden)
+                    HomeList(state, listState, loadIcon, actions, menuFor, edits::lockHidden, initialActiveLetter)
                 } else {
-                    SearchResults(state.results, query, vm::icon, actions, menuFor)
+                    SearchResults(state.results, query, loadIcon, actions, menuFor)
                 }
             }
             SearchField(
                 query = query,
-                onQueryChange = vm::setQuery,
+                onQueryChange = onQueryChange,
                 onGo = {
                     val first = state.results.firstOrNull()
                     if (first != null) actions.launch(first) else if (query.isNotBlank()) actions.webSearch(query)
@@ -183,12 +221,13 @@ private fun HomeList(
     actions: LauncherActions,
     menuFor: (AppEntry, Int) -> AppMenu,
     onLockHidden: () -> Unit,
+    initialActiveLetter: String? = null,
 ) {
     val allApps = stringResource(R.string.all_apps)
     val hidden = stringResource(R.string.hidden_apps)
     val model = remember(state, allApps, hidden) { buildHome(state, allApps, hidden) }
     val scope = rememberCoroutineScope()
-    var activeLetter by remember { mutableStateOf<String?>(null) }
+    var activeLetter by remember { mutableStateOf(initialActiveLetter) }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(

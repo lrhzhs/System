@@ -5,6 +5,8 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    // JVM screenshot tests of the real Compose UI (no emulator): ./gradlew recordPaparazziDebug
+    id("app.cash.paparazzi")
 }
 
 // Release signing is read from keystore.properties (never committed).
