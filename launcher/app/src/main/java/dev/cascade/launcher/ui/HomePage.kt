@@ -5,6 +5,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,21 +48,30 @@ import dev.cascade.launcher.data.AppEntry
 internal fun HomePage(
     state: UiState,
     battery: BatteryInfo?,
-    loadIcon: suspend (AppEntry, Int) -> ImageBitmap?,
+    loadIcon: IconLoader,
     actions: LauncherActions,
     menuFor: (AppEntry, Int) -> AppMenu,
     onOpenSettings: () -> Unit,
     onOpenQuick: () -> Unit,
     onChangeQuick: () -> Unit,
     onOpenDigest: () -> Unit,
+    onStartFocus: (Int) -> Unit,
+    onStopFocus: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 112.dp)) {
             item(key = "clock") {
                 ClockHeader(battery = battery, onClick = actions::openClock, onLongClick = onOpenSettings)
             }
-            if (state.digest.delivered.isNotEmpty()) {
-                item(key = "digest") { DigestChip(state.digest.delivered.size, onOpenDigest) }
+            item(key = "chips") {
+                Row(
+                    Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (state.digest.delivered.isNotEmpty()) DigestChip(state.digest.delivered.size, onOpenDigest)
+                    FocusControl(state.settings.focusUntil, onStartFocus, onStopFocus)
+                }
             }
             if (state.loaded && state.favorites.isEmpty()) {
                 item(key = "empty") {
@@ -86,18 +103,51 @@ internal fun HomePage(
 private fun DigestChip(count: Int, onClick: () -> Unit) {
     Row(
         Modifier
-            .padding(start = 24.dp, bottom = 12.dp)
             .clip(RoundedCornerShape(50))
-            .background(Color.White.copy(alpha = 0.10f))
+            .background(Ink.copy(alpha = 0.10f))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Default.Notifications, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+        Icon(Icons.Default.Notifications, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(stringResource(R.string.digest_chip, count), style = TextStyle(color = Color.White, fontSize = 15.sp))
+        Text(stringResource(R.string.digest_chip, count), style = TextStyle(color = Ink, fontSize = 15.sp))
     }
 }
+
+/**
+ * Focus mode: for a while, every app on Allow goes to the summary too (favorites, calls and
+ * alarms still come through). When it ends, the held-back notifications are released.
+ */
+@Composable
+private fun FocusControl(focusUntil: Long, onStart: (Int) -> Unit, onStop: () -> Unit) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(focusUntil) {
+        while (true) {
+            now = System.currentTimeMillis()
+            if (focusUntil <= now) break
+            delay((focusUntil - now).coerceAtMost(30_000))
+        }
+    }
+    var choosing by remember { mutableStateOf(false) }
+    when {
+        focusUntil > now -> Pill(
+            stringResource(R.string.focus_until, formatTime(focusUntil)) + "  ✕",
+            selected = true,
+            onClick = onStop,
+        )
+        choosing -> {
+            listOf(30 to "30 min", 60 to "1 h", 120 to "2 h").forEach { (minutes, label) ->
+                Pill(label) { choosing = false; onStart(minutes) }
+            }
+            Pill("✕") { choosing = false }
+        }
+        else -> Pill(stringResource(R.string.focus)) { choosing = true }
+    }
+}
+
+private fun formatTime(millis: Long): String =
+    java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(millis))
 
 /** Round button bottom-right: tap opens the quick widget (e.g. a calendar), long-press changes it. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -107,14 +157,14 @@ private fun QuickButton(onClick: () -> Unit, onLongClick: () -> Unit, modifier: 
         modifier
             .size(60.dp)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.12f))
+            .background(Ink.copy(alpha = 0.12f))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             Icons.Default.DateRange,
             contentDescription = stringResource(R.string.quick_widget_title),
-            tint = Color.White,
+            tint = Ink,
             modifier = Modifier.size(26.dp),
         )
     }

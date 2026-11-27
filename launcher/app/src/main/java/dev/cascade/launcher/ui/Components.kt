@@ -56,8 +56,6 @@ import java.time.format.FormatStyle
 import java.util.Date
 import java.util.Locale
 
-val Surface1 = Color(0xFF121416)
-val Dim = Color.White.copy(alpha = 0.6f)
 
 data class BatteryInfo(val percent: Int, val charging: Boolean)
 
@@ -113,8 +111,8 @@ fun ClockHeader(battery: BatteryInfo?, onClick: () -> Unit, onLongClick: () -> U
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(start = 24.dp, end = 24.dp, top = 56.dp, bottom = 28.dp),
     ) {
-        Text(time, style = TextStyle(color = Color.White, fontSize = 64.sp, fontWeight = FontWeight.Light))
-        Text(date, style = TextStyle(color = Color.White.copy(alpha = 0.85f), fontSize = 18.sp))
+        Text(time, style = TextStyle(color = Ink, fontSize = 64.sp, fontWeight = FontWeight.Light))
+        Text(date, style = TextStyle(color = Ink.copy(alpha = 0.85f), fontSize = 18.sp))
         if (battery != null) {
             Text(
                 text = stringResource(
@@ -144,11 +142,11 @@ fun Pill(text: String, selected: Boolean = false, modifier: Modifier = Modifier,
         text = text,
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) Color.White else Color.White.copy(alpha = 0.10f))
+            .background(if (selected) Accent else Ink.copy(alpha = 0.10f))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         style = TextStyle(
-            color = if (selected) Color.Black else Color.White,
+            color = if (selected) OnAccent else Ink,
             fontSize = 14.sp,
             fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
         ),
@@ -166,7 +164,7 @@ fun FullScreenOverlay(title: String, onClose: () -> Unit, content: @Composable C
     Column(
         Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(OverlayColor)
             // Swallow touches so the page underneath doesn't react.
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
             .systemBarsPadding(),
@@ -178,7 +176,7 @@ fun FullScreenOverlay(title: String, onClose: () -> Unit, content: @Composable C
             Text(
                 title,
                 modifier = Modifier.weight(1f),
-                style = TextStyle(color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Light),
+                style = TextStyle(color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Light),
             )
             Pill(stringResource(R.string.close), onClick = onClose)
         }
@@ -197,7 +195,7 @@ fun SearchField(query: String, onQueryChange: (String) -> Unit, onGo: () -> Unit
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .clip(RoundedCornerShape(28.dp))
-            .background(Color.White.copy(alpha = 0.10f))
+            .background(Ink.copy(alpha = 0.10f))
             .padding(horizontal = 20.dp, vertical = 14.dp),
     ) {
         if (query.isEmpty()) {
@@ -207,8 +205,8 @@ fun SearchField(query: String, onQueryChange: (String) -> Unit, onGo: () -> Unit
             value = query,
             onValueChange = onQueryChange,
             singleLine = true,
-            textStyle = TextStyle(color = Color.White, fontSize = 18.sp),
-            cursorBrush = SolidColor(Color.White),
+            textStyle = TextStyle(color = Ink, fontSize = 18.sp),
+            cursorBrush = SolidColor(Ink),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
                 autoCorrectEnabled = false,

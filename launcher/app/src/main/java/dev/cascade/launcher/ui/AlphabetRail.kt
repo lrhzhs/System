@@ -71,7 +71,7 @@ fun AlphabetRail(
             Text(
                 text = letter,
                 style = TextStyle(
-                    color = if (isActive) Color.White else Color.White.copy(alpha = 0.55f),
+                    color = if (isActive) Ink else Ink.copy(alpha = 0.55f),
                     fontSize = if (isActive) 14.sp else 11.sp,
                     fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
                     shadow = LabelShadow,

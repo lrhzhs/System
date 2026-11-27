@@ -9,6 +9,12 @@ import dev.cascade.launcher.data.AppRepository
 import dev.cascade.launcher.data.DigestData
 import dev.cascade.launcher.data.DigestStore
 import dev.cascade.launcher.data.LauncherSettings
+import dev.cascade.launcher.data.AppTheme
+import dev.cascade.launcher.data.IconStyle
+import dev.cascade.launcher.data.TextSize
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import dev.cascade.launcher.data.NotificationMode
 import dev.cascade.launcher.data.SettingsStore
 import dev.cascade.launcher.data.normalize
@@ -178,6 +184,46 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Removes one notification from the summary (swipe). */
+    fun dismissDigestItem(id: Long) {
+        viewModelScope.launch { if (digestStore.removeDelivered(setOf(id))) DigestScheduler.cancelNotification(app) }
+    }
+
+    /** Removes all of one app's notifications from the summary (swipe on the app). */
+    fun dismissDigestApp(packageName: String) {
+        viewModelScope.launch { if (digestStore.removeDeliveredApp(packageName)) DigestScheduler.cancelNotification(app) }
+    }
+
+    /** Releases what is waiting for the next summary time right now. */
+    fun deliverDigestNow() {
+        viewModelScope.launch { digestStore.deliver() }
+    }
+
+    // ---- focus mode -----------------------------------------------------------------
+
+    fun startFocus(minutes: Int) = editAndReschedule { s ->
+        s.copy(focusUntil = System.currentTimeMillis() + minutes * 60_000L)
+    }
+
+    /** Ends focus early and shows what was held back during it. */
+    fun stopFocus() {
+        viewModelScope.launch {
+            settings.update { it.copy(focusUntil = 0) }
+            digestStore.deliver()
+            DigestScheduler.reschedule(app)
+        }
+    }
+
+    // ---- appearance -----------------------------------------------------------------
+
+    val theme: Flow<AppTheme> = settings.data.map { it.theme }.distinctUntilChanged()
+
+    fun setTheme(theme: AppTheme) = edit { it.copy(theme = theme) }
+
+    fun setIconStyle(style: IconStyle) = edit { it.copy(iconStyle = style) }
+
+    fun setTextSize(size: TextSize) = edit { it.copy(textSize = size) }
+
     fun setAccess(listener: Boolean, post: Boolean) {
         access.value = Access(listener, post)
     }
@@ -192,7 +238,8 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
 
     // ---- launching ------------------------------------------------------------------
 
-    suspend fun icon(app: AppEntry, sizePx: Int): ImageBitmap? = repo.icon(app, sizePx)
+    suspend fun icon(app: AppEntry, sizePx: Int, style: IconStyle, tint: Int): ImageBitmap? =
+        repo.icon(app, sizePx, style, tint)
 
     fun launch(app: AppEntry) = repo.launch(app)
 

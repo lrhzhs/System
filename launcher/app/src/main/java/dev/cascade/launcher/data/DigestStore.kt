@@ -9,6 +9,7 @@ import org.json.JSONObject
 
 /** One notification that was held back for the summary. Text is truncated. */
 data class DigestItem(
+    val id: Long,
     val packageName: String,
     val appLabel: String,
     val title: String,
@@ -29,9 +30,11 @@ private const val MAX_TITLE = 120
 private const val MAX_TEXT = 300
 
 private fun DigestItem.toJson() = JSONObject()
+    .put("id", id)
     .put("p", packageName).put("a", appLabel).put("t", title).put("x", text).put("w", time)
 
 private fun JSONObject.toItem() = DigestItem(
+    id = optLong("id", (optString("p") + optLong("w") + optString("t")).hashCode().toLong()),
     packageName = getString("p"),
     appLabel = optString("a"),
     title = optString("t"),
@@ -83,6 +86,18 @@ class DigestStore(context: Context) {
             else d.copy(pending = emptyList(), delivered = (d.delivered + d.pending).takeLast(MAX_ITEMS), deliveredAt = now)
         }
         return released
+    }
+
+    /** Removes single items from the visible summary; returns true if it is now empty. */
+    suspend fun removeDelivered(ids: Set<Long>): Boolean {
+        val d = store.updateData { d -> d.copy(delivered = d.delivered.filter { it.id !in ids }) }
+        return d.delivered.isEmpty()
+    }
+
+    /** Removes everything from one app; returns true if the summary is now empty. */
+    suspend fun removeDeliveredApp(packageName: String): Boolean {
+        val d = store.updateData { d -> d.copy(delivered = d.delivered.filter { it.packageName != packageName }) }
+        return d.delivered.isEmpty()
     }
 
     suspend fun clearDelivered() {

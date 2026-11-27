@@ -6,6 +6,13 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.compose.foundation.pager.rememberPagerState
+import dev.cascade.launcher.data.AppTheme
+import dev.cascade.launcher.data.IconStyle
+import dev.cascade.launcher.data.TextSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import dev.cascade.launcher.data.DigestData
 import dev.cascade.launcher.data.DigestItem
 import dev.cascade.launcher.data.LauncherSettings
@@ -118,13 +125,19 @@ class LauncherScreenshotTest {
     }
 
     /** Runs the production [IconRenderer] on fake app icons. */
-    private val loadIcon: suspend (AppEntry, Int) -> ImageBitmap? = { app, size ->
+    private val loadIcon: IconLoader = loader@{ app, size, style, tint ->
         val color = palette[Math.floorMod(app.label.hashCode(), palette.size)]
         val letter = app.label.take(1)
+        if (style == IconStyle.NONE) return@loader null
+        if (style == IconStyle.COLOR) {
+            val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+            LegacyIcon(letter, color).apply { setBounds(0, 0, size, size) }.draw(Canvas(bmp))
+            return@loader bmp.asImageBitmap()
+        }
         // Layoutlib can't construct AdaptiveIconDrawable, so hand the monochrome layer over
         // directly; the drawing itself is the production code.
         val glyph = if (app.label in noMonochrome) null else GlyphDrawable(letter, android.graphics.Color.BLACK)
-        IconRenderer.render(glyph, LegacyIcon(letter, color), size).asImageBitmap()
+        IconRenderer.render(glyph, LegacyIcon(letter, color), size, tint).asImageBitmap()
     }
 
     private val noActions = object : LauncherActions {
@@ -150,6 +163,14 @@ class LauncherScreenshotTest {
         override fun setNotificationMode(packageName: String, mode: NotificationMode) {}
         override fun removeDigestTime(minuteOfDay: Int) {}
         override fun clearDigest() {}
+        override fun dismissDigestItem(id: Long) {}
+        override fun dismissDigestApp(packageName: String) {}
+        override fun deliverDigestNow() {}
+        override fun startFocus(minutes: Int) {}
+        override fun stopFocus() {}
+        override fun setTheme(theme: AppTheme) {}
+        override fun setIconStyle(style: IconStyle) {}
+        override fun setTextSize(size: TextSize) {}
     }
 
     /** Stand-ins for other apps' widgets (layoutlib can't host real ones). */
@@ -183,9 +204,16 @@ class LauncherScreenshotTest {
         overlay: Overlay? = null,
         listState: () -> LazyListState = { LazyListState() },
         activeLetter: String? = null,
+        wallpaper: Boolean = false,
     ) {
         paparazzi.snapshot {
-            CascadeTheme {
+            // Stand-in for the phone's wallpaper (only visible with the Wallpaper theme).
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier.fillMaxSize().background(
+                    if (wallpaper) Brush.linearGradient(listOf(Color(0xFF1F3B57), Color(0xFF3D2C5E), Color(0xFF7A3E5C), Color(0xFFC0705A)))
+                    else Brush.linearGradient(listOf(Color.Black, Color.Black)),
+                ),
+            ) {
                 LauncherContent(
                     state = state,
                     query = query,
@@ -206,13 +234,22 @@ class LauncherScreenshotTest {
     }
 
     private val now = System.currentTimeMillis()
+    private var nextId = 0L
+    private fun n(pkg: String, app: String, title: String, text: String, minutesAgo: Int) =
+        DigestItem(nextId++, pkg, app, title, text, now - minutesAgo * 60_000L)
     private val digest = DigestData(
         delivered = listOf(
-            DigestItem("com.whatsapp", "WhatsApp", "Anna", "Are we still on for tonight?", now - 50_000),
-            DigestItem("com.whatsapp", "WhatsApp", "Family", "Dad: photos from Sunday", now - 40_000),
-            DigestItem("com.instagram", "Instagram", "New follower", "lena.k started following you", now - 30_000),
-            DigestItem("com.news", "News", "Morning briefing", "5 stories you might like", now - 20_000),
+            n("com.whatsapp", "WhatsApp", "Anna", "Are we still on for tonight?", 5),
+            n("com.whatsapp", "WhatsApp", "Family", "Dad: photos from Sunday", 12),
+            n("com.whatsapp", "WhatsApp", "Anna", "I can bring the cake", 20),
+            n("com.whatsapp", "WhatsApp", "Work group", "Meeting moved to 3 pm", 34),
+            n("com.whatsapp", "WhatsApp", "Leo", "Did you see the match?", 41),
+            n("com.whatsapp", "WhatsApp", "Family", "Mum: call me when you can", 55),
+            n("com.instagram", "Instagram", "New follower", "lena.k started following you", 25),
+            n("com.instagram", "Instagram", "Story", "3 friends posted stories", 50),
+            n("com.news", "News", "Morning briefing", "5 stories you might like", 70),
         ),
+        pending = listOf(n("com.news", "News", "Breaking", "Something happened", 2), n("com.instagram", "Instagram", "Like", "x liked your photo", 3)),
         deliveredAt = now,
     )
     private val fullState = baseState.copy(
@@ -260,4 +297,25 @@ class LauncherScreenshotTest {
 
     @Test
     fun summary() = shot(fullState, overlay = Overlay.Digest)
+
+    @Test
+    fun focusActive() = shot(fullState.copy(settings = fullState.settings.copy(focusUntil = now + 90 * 60_000L)))
+
+    @Test
+    fun appearanceSettings() = shot(fullState.copy(settings = fullState.settings.copy(theme = AppTheme.MIDNIGHT)), overlay = Overlay.Settings)
+
+    @Test
+    fun themeGraphite() = shot(fullState.copy(settings = fullState.settings.copy(theme = AppTheme.GRAPHITE)))
+
+    @Test
+    fun themeMidnight() = shot(fullState.copy(settings = fullState.settings.copy(theme = AppTheme.MIDNIGHT)))
+
+    @Test
+    fun themeForest() = shot(fullState.copy(settings = fullState.settings.copy(theme = AppTheme.FOREST, iconStyle = IconStyle.NONE, textSize = TextSize.LARGE)))
+
+    @Test
+    fun themeSand() = shot(fullState.copy(settings = fullState.settings.copy(theme = AppTheme.SAND)))
+
+    @Test
+    fun themeWallpaper() = shot(fullState.copy(settings = fullState.settings.copy(theme = AppTheme.WALLPAPER, iconStyle = IconStyle.COLOR)), wallpaper = true)
 }

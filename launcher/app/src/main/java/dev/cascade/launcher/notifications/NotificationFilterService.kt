@@ -60,7 +60,7 @@ class NotificationFilterService : NotificationListenerService() {
     private fun handle(sbn: StatusBarNotification) {
         val s = settings ?: return
         if (sbn.packageName == packageName) return
-        val mode = s.modeFor(sbn.packageName)
+        val mode = s.effectiveMode(sbn.packageName)
         if (mode == NotificationMode.ALLOW) return
 
         val n = sbn.notification ?: return
@@ -78,6 +78,7 @@ class NotificationFilterService : NotificationListenerService() {
                 ?: extras?.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
             if (title.isBlank() && text.isBlank()) return
             val item = DigestItem(
+                id = kotlin.random.Random.nextLong(),
                 packageName = sbn.packageName,
                 appLabel = appLabel(sbn.packageName),
                 title = title,

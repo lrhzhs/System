@@ -28,6 +28,12 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
 - **Notification filter**: per app *Allow*, *Summary* or *Block*. *Summary* notifications are removed
   immediately and delivered as one summary at your chosen times (default 12:00 and 18:00).
   Calls, alarms, media, navigation and ongoing notifications are never touched.
+- **Themes**: Black (AMOLED), Graphite, Midnight, Forest, Sand (light) and Wallpaper; icons in
+  one color, full color or none; small / normal / large text
+- **Focus mode** (home page): for 30 min, 1 h or 2 h every app on *Allow* also goes to the
+  summary (favorites, calls and alarms still come through); when it ends, the summary is released
+- **Summary screen**: grouped by app, *Show more* for busy apps, swipe an app or a single message
+  to clear it, *Clear* for everything, *Show now* for what is still waiting
 - **All apps page** (swipe left): alphabetical list of every app, including work-profile apps
 - **A–Z rail**: touch or drag on the right edge to jump, with haptic ticks and a letter bubble
 - **Search** at the bottom: accent-insensitive, ranks prefix > word start > initials ("gm" → Google Maps) > contains.

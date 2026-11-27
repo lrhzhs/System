@@ -12,6 +12,7 @@ import android.os.UserManager
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -111,12 +112,18 @@ class AppRepository(context: Context) {
         return entries.sortedWith(compareBy(collator) { it.label })
     }
 
-    suspend fun icon(app: AppEntry, sizePx: Int): ImageBitmap? = withContext(Dispatchers.IO) {
-        iconCache[app.key]?.let { return@withContext it }
+    /** Icon in the chosen [style]; [tint] (ARGB) colors monochrome glyphs. */
+    suspend fun icon(app: AppEntry, sizePx: Int, style: IconStyle, tint: Int): ImageBitmap? = withContext(Dispatchers.IO) {
+        if (style == IconStyle.NONE) return@withContext null
+        val cacheKey = "${app.key}|$sizePx|$style|$tint"
+        iconCache[cacheKey]?.let { return@withContext it }
         val info = infos[app.key] ?: return@withContext null
-        // Unbadged icon: monochrome can't show the work badge, so rows show a "Work" label.
-        val drawable = runCatching { info.getIcon(0) }.getOrNull() ?: return@withContext null
-        IconRenderer.monochrome(drawable, sizePx).asImageBitmap().also { iconCache.put(app.key, it) }
+        val bitmap = when (style) {
+            IconStyle.COLOR -> runCatching { info.getBadgedIcon(0) }.getOrNull()?.toBitmap(sizePx, sizePx)
+            // Unbadged: monochrome can't show the work badge, so rows show a "Work" label.
+            else -> runCatching { info.getIcon(0) }.getOrNull()?.let { IconRenderer.monochrome(it, sizePx, tint) }
+        } ?: return@withContext null
+        bitmap.asImageBitmap().also { iconCache.put(cacheKey, it) }
     }
 
     fun launch(app: AppEntry) {

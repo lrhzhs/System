@@ -73,7 +73,7 @@ internal fun AllAppsPage(
     query: String,
     onQueryChange: (String) -> Unit,
     listState: LazyListState,
-    loadIcon: suspend (AppEntry, Int) -> ImageBitmap?,
+    loadIcon: IconLoader,
     actions: LauncherActions,
     menuFor: (AppEntry, Int) -> AppMenu,
     onLockHidden: () -> Unit,
@@ -103,7 +103,7 @@ internal fun AllAppsPage(
 private fun AppList(
     state: UiState,
     listState: LazyListState,
-    loadIcon: suspend (AppEntry, Int) -> ImageBitmap?,
+    loadIcon: IconLoader,
     actions: LauncherActions,
     menuFor: (AppEntry, Int) -> AppMenu,
     onLockHidden: () -> Unit,
@@ -163,10 +163,10 @@ private fun AppList(
                     .padding(end = 64.dp)
                     .size(72.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.92f)),
+                    .background(Ink.copy(alpha = 0.92f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(letter, style = TextStyle(color = Color.Black, fontSize = 34.sp, fontWeight = FontWeight.Medium))
+                Text(letter, style = TextStyle(color = OverlayColor.copy(alpha = 1f), fontSize = 34.sp, fontWeight = FontWeight.Medium))
             }
         }
     }
@@ -180,7 +180,7 @@ private fun LinkRow(text: String, onClick: () -> Unit) {
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(horizontal = 24.dp, vertical = 18.dp),
-        style = TextStyle(color = Color.White.copy(alpha = 0.5f), fontSize = 14.sp),
+        style = TextStyle(color = Ink.copy(alpha = 0.5f), fontSize = 14.sp),
     )
 }
 
@@ -188,7 +188,7 @@ private fun LinkRow(text: String, onClick: () -> Unit) {
 private fun SearchResults(
     results: List<AppEntry>,
     query: String,
-    loadIcon: suspend (AppEntry, Int) -> ImageBitmap?,
+    loadIcon: IconLoader,
     actions: LauncherActions,
     menuFor: (AppEntry, Int) -> AppMenu,
 ) {
@@ -210,7 +210,7 @@ private fun SearchResults(
                     .fillMaxWidth()
                     .clickable { actions.webSearch(query) }
                     .padding(horizontal = 24.dp, vertical = 14.dp),
-                style = TextStyle(color = Color.White.copy(alpha = 0.75f), fontSize = 16.sp),
+                style = TextStyle(color = Ink.copy(alpha = 0.75f), fontSize = 16.sp),
             )
         }
     }

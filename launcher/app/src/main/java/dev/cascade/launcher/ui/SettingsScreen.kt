@@ -29,6 +29,17 @@ import androidx.compose.ui.unit.sp
 import dev.cascade.launcher.R
 import dev.cascade.launcher.UiState
 import dev.cascade.launcher.data.NotificationMode
+import dev.cascade.launcher.data.AppTheme
+import dev.cascade.launcher.data.IconStyle
+import dev.cascade.launcher.data.TextSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 
 @Composable
 internal fun SettingsScreen(
@@ -48,6 +59,23 @@ internal fun SettingsScreen(
     }
     FullScreenOverlay(title = stringResource(R.string.settings), onClose = onClose) {
         LazyColumn(contentPadding = PaddingValues(bottom = 40.dp)) {
+            item { SectionHeader(stringResource(R.string.settings_appearance)) }
+            item { ThemePicker(state.settings.theme, edits::setTheme) }
+            item {
+                OptionRow(stringResource(R.string.icons)) {
+                    IconStyle.entries.forEach { style ->
+                        Pill(stringResource(style.labelRes()), selected = state.settings.iconStyle == style) { edits.setIconStyle(style) }
+                    }
+                }
+            }
+            item {
+                OptionRow(stringResource(R.string.text_size)) {
+                    TextSize.entries.forEach { size ->
+                        Pill(stringResource(size.labelRes()), selected = state.settings.textSize == size) { edits.setTextSize(size) }
+                    }
+                }
+            }
+
             item { SectionHeader(stringResource(R.string.settings_notifications)) }
             item {
                 Column(Modifier.padding(horizontal = 24.dp)) {
@@ -55,7 +83,7 @@ internal fun SettingsScreen(
                         Text(
                             stringResource(if (state.notificationAccess) R.string.filter_on else R.string.filter_off),
                             modifier = Modifier.weight(1f),
-                            style = TextStyle(color = Color.White, fontSize = 17.sp),
+                            style = TextStyle(color = Ink, fontSize = 17.sp),
                         )
                         Pill(
                             stringResource(if (state.notificationAccess) R.string.filter_manage else R.string.filter_turn_on),
@@ -109,7 +137,7 @@ internal fun SettingsScreen(
             item {
                 Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.quick_widget_title), style = TextStyle(color = Color.White, fontSize = 17.sp))
+                        Text(stringResource(R.string.quick_widget_title), style = TextStyle(color = Ink, fontSize = 17.sp))
                         BodyText(
                             state.settings.quickWidget.takeIf { it != 0 }?.let(widgets::label)
                                 ?: stringResource(R.string.none),
@@ -122,6 +150,79 @@ internal fun SettingsScreen(
             item { SectionHeader(stringResource(R.string.about)) }
             item { BodyText(stringResource(R.string.about_text), Modifier.padding(horizontal = 24.dp)) }
         }
+    }
+}
+
+private fun AppTheme.labelRes() = when (this) {
+    AppTheme.AMOLED -> R.string.theme_amoled
+    AppTheme.GRAPHITE -> R.string.theme_graphite
+    AppTheme.MIDNIGHT -> R.string.theme_midnight
+    AppTheme.FOREST -> R.string.theme_forest
+    AppTheme.SAND -> R.string.theme_sand
+    AppTheme.WALLPAPER -> R.string.theme_wallpaper
+}
+
+private fun IconStyle.labelRes() = when (this) {
+    IconStyle.MONOCHROME -> R.string.icons_mono
+    IconStyle.COLOR -> R.string.icons_color
+    IconStyle.NONE -> R.string.icons_none
+}
+
+private fun TextSize.labelRes() = when (this) {
+    TextSize.SMALL -> R.string.size_small
+    TextSize.NORMAL -> R.string.size_normal
+    TextSize.LARGE -> R.string.size_large
+}
+
+/** Row of round swatches, one per theme, each drawn in its own colors. */
+@Composable
+private fun ThemePicker(current: AppTheme, onPick: (AppTheme) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        AppTheme.entries.forEach { theme ->
+            val p = paletteFor(theme)
+            val selected = theme == current
+            Column(
+                Modifier.clickable { onPick(theme) }.padding(4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier
+                        .size(52.dp)
+                        .clip(CircleShape)
+                        .border(if (selected) 3.dp else 1.dp, if (selected) Accent else Ink.copy(alpha = 0.25f), CircleShape)
+                        .background(
+                            if (p.showWallpaper) {
+                                Brush.linearGradient(listOf(Color(0xFF2B4C6F), Color(0xFF7A3E5C), Color(0xFFC0705A)))
+                            } else {
+                                SolidColor(p.overlay)
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    // Small dot in the theme's accent color.
+                    Box(Modifier.size(14.dp).clip(CircleShape).background(p.accent))
+                }
+                Text(
+                    stringResource(theme.labelRes()),
+                    modifier = Modifier.padding(top = 6.dp),
+                    style = TextStyle(color = if (selected) Ink else Dim, fontSize = 12.sp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OptionRow(label: String, options: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 14.dp)) {
+        Text(label, style = TextStyle(color = Ink, fontSize = 17.sp))
+        Row(
+            Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) { options() }
     }
 }
 
@@ -139,7 +240,7 @@ private fun NotificationModeRow(
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = TextStyle(color = Color.White, fontSize = 17.sp),
+                style = TextStyle(color = Ink, fontSize = 17.sp),
             )
             IconButton(onClick = onSystemSettings) {
                 Icon(

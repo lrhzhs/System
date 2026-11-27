@@ -34,6 +34,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.cascade.launcher.R
 import dev.cascade.launcher.data.AppEntry
+import dev.cascade.launcher.data.IconStyle
+import androidx.compose.ui.graphics.toArgb
+
+/** Loads an app icon: (app, size in px, style, ARGB tint for monochrome). */
+typealias IconLoader = suspend (AppEntry, Int, IconStyle, Int) -> ImageBitmap?
 
 /** Everything the long-press menu can do. Null entries are not shown. */
 class AppMenu(
@@ -52,7 +57,7 @@ class AppMenu(
 fun AppRow(
     app: AppEntry,
     large: Boolean,
-    loadIcon: suspend (AppEntry, Int) -> ImageBitmap?,
+    loadIcon: IconLoader,
     onClick: () -> Unit,
     menu: AppMenu,
     modifier: Modifier = Modifier,
@@ -61,8 +66,10 @@ fun AppRow(
     var menuOpen by remember { mutableStateOf(false) }
     val iconSize = if (large) 44.dp else 36.dp
     val iconPx = with(LocalDensity.current) { iconSize.roundToPx() }
-    val icon by produceState<ImageBitmap?>(null, app.key, iconPx) {
-        value = loadIcon(app, iconPx)
+    val style = LocalIconStyle.current
+    val tint = Ink.toArgb()
+    val icon by produceState<ImageBitmap?>(null, app.key, iconPx, style, tint) {
+        value = loadIcon(app, iconPx, style, tint)
     }
 
     Box(modifier) {
@@ -79,19 +86,21 @@ fun AppRow(
                 .padding(start = 24.dp, end = 48.dp, top = if (large) 10.dp else 8.dp, bottom = if (large) 10.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val bmp = icon
-            if (bmp != null) {
-                Image(bitmap = bmp, contentDescription = null, modifier = Modifier.size(iconSize))
-            } else {
-                Spacer(Modifier.size(iconSize))
+            if (style != IconStyle.NONE) {
+                val bmp = icon
+                if (bmp != null) {
+                    Image(bitmap = bmp, contentDescription = null, modifier = Modifier.size(iconSize))
+                } else {
+                    Spacer(Modifier.size(iconSize))
+                }
+                Spacer(Modifier.width(16.dp))
             }
-            Spacer(Modifier.width(16.dp))
             Text(
                 text = app.label,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(
-                    color = Color.White,
+                    color = Ink,
                     fontSize = if (large) 26.sp else 20.sp,
                     fontWeight = if (large) FontWeight.Normal else FontWeight.Light,
                     shadow = LabelShadow,
@@ -101,7 +110,7 @@ fun AppRow(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = stringResource(R.string.work_badge),
-                    style = TextStyle(color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, shadow = LabelShadow),
+                    style = TextStyle(color = Ink.copy(alpha = 0.6f), fontSize = 12.sp, shadow = LabelShadow),
                 )
             }
         }

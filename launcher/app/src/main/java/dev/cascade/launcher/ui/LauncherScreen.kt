@@ -29,6 +29,9 @@ import dev.cascade.launcher.LauncherViewModel
 import dev.cascade.launcher.UiState
 import dev.cascade.launcher.data.AppEntry
 import dev.cascade.launcher.data.NotificationMode
+import dev.cascade.launcher.data.AppTheme
+import dev.cascade.launcher.data.IconStyle
+import dev.cascade.launcher.data.TextSize
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
@@ -57,6 +60,14 @@ interface LauncherEdits {
     fun setNotificationMode(packageName: String, mode: NotificationMode)
     fun removeDigestTime(minuteOfDay: Int)
     fun clearDigest()
+    fun dismissDigestItem(id: Long)
+    fun dismissDigestApp(packageName: String)
+    fun deliverDigestNow()
+    fun startFocus(minutes: Int)
+    fun stopFocus()
+    fun setTheme(theme: AppTheme)
+    fun setIconStyle(style: IconStyle)
+    fun setTextSize(size: TextSize)
 }
 
 /** One widget another app offers. [info] is null only in tests. */
@@ -124,6 +135,14 @@ fun LauncherScreen(
                 vm.setNotificationMode(packageName, mode)
             override fun removeDigestTime(minuteOfDay: Int) = vm.removeDigestTime(minuteOfDay)
             override fun clearDigest() = vm.clearDigest()
+            override fun dismissDigestItem(id: Long) = vm.dismissDigestItem(id)
+            override fun dismissDigestApp(packageName: String) = vm.dismissDigestApp(packageName)
+            override fun deliverDigestNow() = vm.deliverDigestNow()
+            override fun startFocus(minutes: Int) = vm.startFocus(minutes)
+            override fun stopFocus() = vm.stopFocus()
+            override fun setTheme(theme: AppTheme) = vm.setTheme(theme)
+            override fun setIconStyle(style: IconStyle) = vm.setIconStyle(style)
+            override fun setTextSize(size: TextSize) = vm.setTextSize(size)
         }
     }
 
@@ -174,7 +193,7 @@ fun LauncherContent(
     state: UiState,
     query: String,
     onQueryChange: (String) -> Unit,
-    loadIcon: suspend (AppEntry, Int) -> ImageBitmap?,
+    loadIcon: IconLoader,
     actions: LauncherActions,
     edits: LauncherEdits,
     widgets: WidgetController,
@@ -184,6 +203,30 @@ fun LauncherContent(
     battery: BatteryInfo? = rememberBattery(),
     allAppsListState: LazyListState = rememberLazyListState(),
     initialActiveLetter: String? = null,
+) {
+    CascadeTheme(state.settings.theme, state.settings.iconStyle, state.settings.textSize) {
+        LauncherLayers(
+            state, query, onQueryChange, loadIcon, actions, edits, widgets, pagerState,
+            overlay, onOverlayChange, battery, allAppsListState, initialActiveLetter,
+        )
+    }
+}
+
+@Composable
+private fun LauncherLayers(
+    state: UiState,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    loadIcon: IconLoader,
+    actions: LauncherActions,
+    edits: LauncherEdits,
+    widgets: WidgetController,
+    pagerState: PagerState,
+    overlay: Overlay?,
+    onOverlayChange: (Overlay?) -> Unit,
+    battery: BatteryInfo?,
+    allAppsListState: LazyListState,
+    initialActiveLetter: String?,
 ) {
     val menuFor: (AppEntry, Int) -> AppMenu = { app, favIndex ->
         val isHidden = state.hiddenApps.any { it.key == app.key }
@@ -208,7 +251,7 @@ fun LauncherContent(
         Modifier
             .fillMaxSize()
             // Pure black: OLED pixels switch off completely, which saves battery.
-            .background(Color.Black),
+            .background(Paper),
     ) {
         HorizontalPager(
             state = pagerState,
@@ -233,6 +276,8 @@ fun LauncherContent(
                     onOpenQuick = openQuick,
                     onChangeQuick = { onOverlayChange(Overlay.WidgetPicker(quick = true)) },
                     onOpenDigest = { onOverlayChange(Overlay.Digest) },
+                    onStartFocus = edits::startFocus,
+                    onStopFocus = edits::stopFocus,
                 )
                 else -> AllAppsPage(
                     state = state,
@@ -273,6 +318,7 @@ fun LauncherContent(
             Overlay.Digest -> DigestSheet(
                 digest = state.digest,
                 actions = actions,
+                edits = edits,
                 onClear = { edits.clearDigest(); onOverlayChange(null) },
                 onClose = { onOverlayChange(null) },
             )

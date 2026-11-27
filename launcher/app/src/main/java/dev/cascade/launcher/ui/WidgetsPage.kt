@@ -65,7 +65,7 @@ internal fun WidgetsPage(
             Text(
                 stringResource(R.string.page_widgets),
                 modifier = Modifier.weight(1f),
-                style = TextStyle(color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Light),
+                style = TextStyle(color = Ink, fontSize = 34.sp, fontWeight = FontWeight.Light),
             )
             if (settings.widgets.isNotEmpty()) {
                 Pill(stringResource(if (editing) R.string.done else R.string.edit), selected = editing) { editing = !editing }
@@ -111,7 +111,7 @@ internal fun WidgetCard(id: Int, heightDp: Int, widgets: WidgetController) {
             .fillMaxWidth()
             .height(heightDp.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(Color.White.copy(alpha = 0.06f)),
+            .background(Ink.copy(alpha = 0.06f)),
     ) {
         val widthDp = maxWidth.value.toInt()
         LaunchedEffect(id, widthDp, heightDp) { widgets.resize(id, widthDp, heightDp) }
@@ -144,7 +144,7 @@ internal fun QuickWidgetPopup(id: Int, widgets: WidgetController, onChange: () -
                 .padding(start = 16.dp, end = 16.dp, bottom = 96.dp)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(28.dp))
-                .background(Surface1)
+                .background(CardColor)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 .padding(12.dp),
         ) {
@@ -152,7 +152,7 @@ internal fun QuickWidgetPopup(id: Int, widgets: WidgetController, onChange: () -
                 Text(
                     widgets.label(id) ?: stringResource(R.string.quick_widget_title),
                     modifier = Modifier.weight(1f),
-                    style = TextStyle(color = Color.White, fontSize = 17.sp),
+                    style = TextStyle(color = Ink, fontSize = 17.sp),
                 )
                 Pill(stringResource(R.string.change), onClick = onChange)
                 Spacer(Modifier.padding(4.dp))
@@ -187,7 +187,7 @@ internal fun WidgetPickerScreen(widgets: WidgetController, quick: Boolean, onClo
                             }
                             .padding(horizontal = 24.dp, vertical = 12.dp),
                     ) {
-                        Text(entry.label, style = TextStyle(color = Color.White, fontSize = 18.sp))
+                        Text(entry.label, style = TextStyle(color = Ink, fontSize = 18.sp))
                         Text("${entry.widthDp} × ${entry.heightDp} dp", style = TextStyle(color = Dim, fontSize = 13.sp))
                     }
                 }

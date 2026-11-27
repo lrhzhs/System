@@ -41,7 +41,10 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dev.cascade.launcher.data.AppEntry
 import dev.cascade.launcher.notifications.DigestScheduler
-import dev.cascade.launcher.ui.CascadeTheme
+import dev.cascade.launcher.ui.paletteFor
+import dev.cascade.launcher.data.AppTheme
+import android.graphics.drawable.ColorDrawable
+import androidx.compose.ui.graphics.toArgb
 import dev.cascade.launcher.ui.LauncherActions
 import dev.cascade.launcher.ui.LauncherScreen
 import dev.cascade.launcher.ui.WidgetController
@@ -116,10 +119,32 @@ class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
 
         handleIntent(intent, fromNewIntent = false)
 
-        setContent {
-            CascadeTheme {
-                LauncherScreen(vm = vm, homeEvents = homeEvents, actions = this, widgets = this)
+        // Status/navigation bar icons and wallpaper follow the chosen theme.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.CREATED) {
+                vm.theme.collect(::applyWindowTheme)
             }
+        }
+
+        setContent {
+            LauncherScreen(vm = vm, homeEvents = homeEvents, actions = this, widgets = this)
+        }
+    }
+
+    private fun applyWindowTheme(theme: AppTheme) {
+        val palette = paletteFor(theme)
+        val bars = if (palette.isLight) {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        if (palette.showWallpaper) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            window.setBackgroundDrawable(ColorDrawable(palette.background.toArgb()))
         }
     }
 

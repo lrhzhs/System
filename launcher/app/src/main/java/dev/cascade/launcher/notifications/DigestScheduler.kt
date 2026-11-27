@@ -50,9 +50,12 @@ object DigestScheduler {
      * late, which is fine for a summary.
      */
     suspend fun reschedule(context: Context) {
-        val times = SettingsStore(context).data.first().digestTimes
+        val settings = SettingsStore(context).data.first()
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return
-        val next = nextTrigger(times, System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        // The end of focus mode also releases the summary.
+        val focusEnd = settings.focusUntil.takeIf { it > now + 1_000 }
+        val next = listOfNotNull(nextTrigger(settings.digestTimes, now), focusEnd).minOrNull()
         if (next == null) {
             alarms.cancel(alarmIntent(context))
         } else {
