@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arbeitszeit</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Arbeitszeit">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#f4f6fa; --card:#ffffff; --txt:#0f172a; --dim:#64748b; --line:#e2e8f0;
+  --acc:#2563eb; --ok:#16a34a; --warn:#d97706; --bad:#dc2626; --track:#e5e9f0;
+  --btn-txt:#ffffff; --shadow:0 1px 3px rgba(15,23,42,.08),0 4px 16px rgba(15,23,42,.05);
+  --f:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0b1120; --card:#131c2e; --txt:#e2e8f0; --dim:#8b9ab3; --line:#24304a;
+    --acc:#60a5fa; --ok:#22c55e; --warn:#f59e0b; --bad:#f87171; --track:#22304a;
+    --btn-txt:#0b1120; --shadow:none;
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:var(--f);font-size:16px;line-height:1.4;
+  min-height:100vh;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+main{max-width:560px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 16px 16px}
+h1{font-size:20px;margin:4px 0 12px;display:flex;align-items:center;justify-content:space-between}
+h2{font-size:15px;margin:0 0 10px;color:var(--dim);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.muted{color:var(--dim)}
+.small{font-size:13px}
+.num{font-variant-numeric:tabular-nums}
+.hidden{display:none!important}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+
+/* status */
+.pill{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;padding:6px 12px;border-radius:999px;background:var(--track)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--dim)}
+.pill.on .dot{background:var(--ok);animation:pulse 1.6s infinite}
+.pill.pause .dot{background:var(--warn)}
+@keyframes pulse{50%{opacity:.35}}
+
+/* ring */
+.ringwrap{position:relative;width:min(260px,72vw);aspect-ratio:1;margin:14px auto 6px}
+.ringwrap svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ringwrap circle{fill:none;stroke-width:14}
+.ring-track{stroke:var(--track)}
+.ring-val{stroke:var(--acc);stroke-linecap:round;transition:stroke-dashoffset .6s,stroke .3s}
+.ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.big{font-size:clamp(34px,11vw,46px);font-weight:700;letter-spacing:-.02em}
+.state-warn .ring-val{stroke:var(--warn)} .state-over .ring-val{stroke:var(--bad)}
+.state-over .big{color:var(--bad)}
+.over-badge{margin-top:4px;font-size:14px;font-weight:700;color:var(--bad)}
+
+/* bars */
+.bar{height:10px;background:var(--track);border-radius:99px;overflow:hidden;margin:8px 0 4px}
+.bar>i{display:block;height:100%;width:0;background:var(--acc);border-radius:99px;transition:width .6s}
+.bar.warn>i{background:var(--warn)} .bar.over>i{background:var(--bad)}
+
+/* buttons */
+button{font:inherit;cursor:pointer;border:0;border-radius:14px}
+.btns{display:flex;gap:10px;margin-top:14px}
+.btn{flex:1;padding:18px 12px;font-size:18px;font-weight:700;color:var(--btn-txt);background:var(--acc);min-height:60px}
+.btn.go{background:var(--ok)} .btn.stop{background:var(--bad)}
+.btn.sec{background:var(--track);color:var(--txt)}
+.btn:active{transform:scale(.98)}
+.lnk{background:none;color:var(--acc);padding:8px 0;font-weight:600;font-size:15px}
+.chip{background:var(--track);color:var(--txt);padding:8px 12px;font-size:14px;font-weight:600;border-radius:10px}
+
+/* banner */
+.banner{position:sticky;top:calc(6px + env(safe-area-inset-top));z-index:20;border-radius:14px;padding:12px 14px;margin-bottom:12px;
+  background:var(--bad);color:#fff;display:flex;gap:10px;align-items:flex-start;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.banner.warn{background:var(--warn)}
+.banner b{display:block}
+.banner button{background:rgba(255,255,255,.22);color:#fff;padding:6px 10px;font-weight:700;margin-left:auto;flex:none}
+
+/* lists */
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.list li:first-child{border-top:0}
+.day{border-top:1px solid var(--line);padding:10px 0}
+.day:first-of-type{border-top:0}
+.dayhead{display:flex;align-items:center;gap:10px;width:100%;background:none;color:var(--txt);padding:0;text-align:left}
+.dayname{width:62px;font-weight:600;flex:none}
+.daybar{flex:1;height:22px;background:var(--track);border-radius:6px;position:relative;overflow:hidden}
+.daybar>i{position:absolute;left:0;top:0;bottom:0;background:var(--acc);border-radius:6px}
+.daybar>i.over{background:var(--bad)}
+.daybar>s{position:absolute;top:0;bottom:0;width:2px;background:var(--txt);opacity:.35}
+.daytot{width:56px;text-align:right;font-weight:600;flex:none}
+.today .dayname{color:var(--acc)}
+.daydetail{padding:6px 0 0 72px}
+.daydetail .list li{padding:8px 0}
+
+/* forms */
+label.f{display:block;margin:0 0 14px}
+label.f>span{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+input[type=text],input[type=number],input[type=date],input[type=time]{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--txt);min-height:48px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.sw input{width:22px;height:22px;accent-color:var(--acc)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* nav */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);
+  display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{flex:1;background:none;color:var(--dim);padding:10px 0 12px;font-size:12px;font-weight:600;border-radius:0;display:flex;flex-direction:column;align-items:center;gap:3px}
+nav.tabs button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs button.act{color:var(--acc)}
+
+/* modal */
+.modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--txt);color:var(--bg);
+  padding:10px 16px;border-radius:10px;font-size:14px;z-index:60;max-width:90vw;text-align:center}
+</style>
+</head>
+<body>
+<main>
+  <div id="banner" class="banner hidden" role="alert">
+    <div><b id="bannerTitle"></b><span id="bannerBody" class="small"></span></div>
+    <button id="bannerClose">OK</button>
+  </div>
+
+  <!-- ================= STEMPELN ================= -->
+  <section id="tab-now">
+    <h1>Arbeitszeit <span id="pill" class="pill"><span class="dot"></span><span id="pillTxt">Ausgestempelt</span></span></h1>
+
+    <div class="card" id="todayCard">
+      <div class="row"><h2 style="margin:0">Heute</h2><span class="muted small" id="todayDate"></span></div>
+      <div class="ringwrap">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <circle class="ring-track" cx="100" cy="100" r="88"/>
+          <circle class="ring-val" id="ring" cx="100" cy="100" r="88"/>
+        </svg>
+        <div class="ring-center">
+          <div class="big num" id="todayTime">0:00:00</div>
+          <div class="muted small num" id="todayOf">von 8:00 h</div>
+          <div class="over-badge num hidden" id="todayOver"></div>
+        </div>
+      </div>
+      <div class="muted small num" style="text-align:center" id="eta"></div>
+
+      <div class="btns" id="btns"></div>
+      <div id="notifHint" class="small muted hidden" style="margin-top:12px;text-align:center">
+        Erinnerungen sind aus. <button class="lnk" id="enableNotif">Benachrichtigungen erlauben</button>
+      </div>
+      <div id="icsWrap" class="hidden" style="text-align:center;margin-top:6px">
+        <button class="lnk" id="icsBtn">Wecker für Tagesgrenze im Kalender eintragen</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row"><h2 style="margin:0">Diese Woche</h2><span class="muted small" id="weekLabel"></span></div>
+      <div class="bar" id="weekBar"><i></i></div>
+      <div class="row small num"><span id="weekTxt"></span><span class="muted" id="weekRest"></span></div>
+    </div>
+
+    <div class="card">
+      <div class="row"><h2 style="margin:0">Aktuelle Sitzung</h2><span class="num" id="sessTime">–</span></div>
+      <ul class="list small num" id="todayList" style="margin-top:8px"></ul>
+    </div>
+  </section>
+
+  <!-- ================= VERLAUF ================= -->
+  <section id="tab-hist" class="hidden">
+    <h1>Verlauf</h1>
+    <div class="card">
+      <div class="row">
+        <button class="chip" id="wkPrev" aria-label="Vorherige Woche">‹</button>
+        <div style="text-align:center"><b id="hWeekTitle"></b><div class="muted small" id="hWeekRange"></div></div>
+        <button class="chip" id="wkNext" aria-label="Nächste Woche">›</button>
+      </div>
+      <div class="bar" id="hWeekBar" style="margin-top:14px"><i></i></div>
+      <div class="row small num"><span id="hWeekTxt"></span><span class="muted" id="hWeekRest"></span></div>
+    </div>
+    <div class="card" id="hDays"></div>
+    <button class="btn sec" id="addEntry" style="width:100%">+ Zeit nachtragen</button>
+  </section>
+
+  <!-- ================= EINSTELLUNGEN ================= -->
+  <section id="tab-set" class="hidden">
+    <h1>Einstellungen</h1>
+    <div class="card">
+      <h2>Grenzen</h2>
+      <div class="grid2">
+        <label class="f"><span>Täglich (h:mm)</span><input type="text" inputmode="decimal" id="sDay" placeholder="8:00"></label>
+        <label class="f"><span>Wöchentlich (h:mm)</span><input type="text" inputmode="decimal" id="sWeek" placeholder="40:00"></label>
+      </div>
+      <div class="grid2">
+        <label class="f"><span>Vorwarnung (Min. vorher)</span><input type="number" min="0" max="240" id="sWarn"></label>
+        <label class="f"><span>Wiederholen alle (Min.)</span><input type="number" min="0" max="240" id="sRep"></label>
+      </div>
+      <p class="muted small" style="margin:0">0 schaltet die Funktion aus. Bei „Wiederholen“ wirst du erneut erinnert, solange du über der Grenze eingestempelt bist.</p>
+    </div>
+    <div class="card">
+      <h2>Erinnerung</h2>
+      <div class="sw" style="border-top:0"><span>Benachrichtigung</span><input type="checkbox" id="sNotif"></div>
+      <div class="sw"><span>Ton</span><input type="checkbox" id="sSound"></div>
+      <div class="sw"><span>Vibration (Android)</span><input type="checkbox" id="sVib"></div>
+      <div class="row" style="margin-top:8px"><span class="small muted" id="permState"></span><button class="chip" id="testAlert">Testen</button></div>
+    </div>
+    <div class="card">
+      <h2>Daten</h2>
+      <div class="grid2">
+        <button class="chip" id="expCsv">CSV exportieren</button>
+        <button class="chip" id="expJson">Backup speichern</button>
+        <button class="chip" id="impJson">Backup laden</button>
+        <button class="chip" id="wipe" style="color:var(--bad)">Alles löschen</button>
+      </div>
+      <input type="file" id="impFile" accept="application/json,.json" class="hidden">
+      <p class="muted small" style="margin:12px 0 0">Alle Daten bleiben nur auf diesem Gerät. Speichere ab und zu ein Backup.</p>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button data-tab="now" class="act"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>Stempeln</button>
+  <button data-tab="hist"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Verlauf</button>
+  <button data-tab="set"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Einstellungen</button>
+</nav>
+
+<div id="modal" class="modal hidden">
+  <div class="sheet">
+    <h1 id="mTitle" style="margin-top:0">Eintrag</h1>
+    <label class="f"><span>Datum</span><input type="date" id="mDate"></label>
+    <div class="grid2">
+      <label class="f"><span>Beginn</span><input type="time" id="mStart"></label>
+      <label class="f"><span>Ende</span><input type="time" id="mEnd"></label>
+    </div>
+    <p class="muted small" id="mHint" style="margin-top:-4px">Ende vor Beginn = Ende am nächsten Tag.</p>
+    <div class="btns">
+      <button class="btn sec" id="mDel" style="color:var(--bad)">Löschen</button>
+      <button class="btn sec" id="mCancel">Abbrechen</button>
+      <button class="btn" id="mSave">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ---------------- Daten ---------------- */
+const KEY = 'arbeitszeit-v1';
+const MIN = 60000, HOUR = 3600000;
+const DEFAULTS = {
+  entries: [],            // {id, start, end|null}
+  paused: false,          // true = letzte Sitzung wurde per "Pause" beendet
+  fired: {},              // erledigte Erinnerungen {schlüssel: zeitpunkt}
+  settings: { dayMin: 480, weekMin: 2400, warnMin: 15, repeatMin: 30, notify: true, sound: true, vibrate: true }
+};
+let S = load();
+
+function load(){
+  try{
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d && Array.isArray(d.entries)) return { ...DEFAULTS, ...d, settings: { ...DEFAULTS.settings, ...d.settings } };
+  }catch(e){}
+  return JSON.parse(JSON.stringify(DEFAULTS));
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch(e){ toast('Speichern fehlgeschlagen'); }
+}
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+
+/* ---------------- Zeit-Helfer ---------------- */
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2,'0');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+function dayStart(t){ const d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); }
+function addDays(t,n){ const d = new Date(t); d.setDate(d.getDate()+n); return d.getTime(); }
+function weekStart(t){ const d = new Date(dayStart(t)); d.setDate(d.getDate() - (d.getDay()+6)%7); return d.getTime(); }
+function ymd(t){ const d = new Date(t); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function kw(t){ const d = new Date(dayStart(t)); d.setDate(d.getDate()+3-(d.getDay()+6)%7);
+  const w1 = new Date(d.getFullYear(),0,4); return 1+Math.round(((d-w1)/864e5-3+(w1.getDay()+6)%7)/7); }
+function clock(t){ const d = new Date(t); return pad(d.getHours())+':'+pad(d.getMinutes()); }
+function fmtHM(ms){ const a = Math.abs(ms), h = Math.floor(a/HOUR), m = Math.floor(a%HOUR/MIN); return (ms<0?'-':'')+h+':'+pad(m); }
+function fmtHMS(ms){ const a = Math.max(0,ms), h = Math.floor(a/HOUR), m = Math.floor(a%HOUR/MIN), s = Math.floor(a%MIN/1000); return h+':'+pad(m)+':'+pad(s); }
+const WD = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+const WDL = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+function dateDE(t, opt){ return new Date(t).toLocaleDateString('de-DE', opt || {day:'2-digit',month:'2-digit'}); }
+
+function running(){ return S.entries.find(e => !e.end); }
+/* Gearbeitete Zeit im Bereich [from,to) – Sitzungen über Mitternacht werden sauber aufgeteilt */
+function worked(from, to, now = Date.now()){
+  let sum = 0;
+  for (const e of S.entries){
+    const a = Math.max(e.start, from), b = Math.min(e.end || now, to);
+    if (b > a) sum += b - a;
+  }
+  return sum;
+}
+function totals(now = Date.now()){
+  const d0 = dayStart(now), w0 = weekStart(now);
+  return { day: worked(d0, addDays(d0,1), now), week: worked(w0, addDays(w0,7), now) };
+}
+function parseDur(str){
+  str = String(str||'').trim().replace(',', '.');
+  if (!str) return 0;
+  if (str.includes(':')){ const [h,m] = str.split(':'); const v = (+h||0)*60 + (+m||0); return isNaN(v) ? null : Math.round(v); }
+  const v = parseFloat(str); return isNaN(v) ? null : Math.round(v*60);
+}
+const minToHM = m => Math.floor(m/60)+':'+pad(m%60);
+
+/* ---------------- Stempeln ---------------- */
+function stampIn(){
+  if (running()) return;
+  S.entries.push({ id: uid(), start: Date.now(), end: null });
+  S.paused = false; save();
+  askPermission();
+  unlockAudio();
+  render(); scheduleNext();
+}
+function stampOut(asPause){
+  const r = running();
+  if (r){ r.end = Date.now(); if (r.end - r.start < 1000) S.entries = S.entries.filter(e => e !== r); }
+  S.paused = !!asPause && !!r;
+  save(); render(); scheduleNext();
+}
+function endPause(){ S.paused = false; save(); render(); }
+
+/* ---------------- Erinnerungen ---------------- */
+function checkLimits(){
+  if (!running()) return;
+  const now = Date.now(), st = S.settings, t = totals(now);
+  const dk = ymd(now), wk = 'W' + ymd(weekStart(now));
+  const dL = st.dayMin*MIN, wL = st.weekMin*MIN, wa = st.warnMin*MIN;
+  const rules = [
+    { k: dk+':day-warn',  on: st.dayMin>0 && wa>0 && t.day >= dL-wa && t.day < dL, lvl:'warn',
+      title: 'Tagesgrenze bald erreicht', body: () => `Noch ${fmtHM(dL-t.day)} h bis zu deinen ${minToHM(st.dayMin)} h heute.` },
+    { k: dk+':day-over',  on: st.dayMin>0 && t.day >= dL, repeat: true, lvl:'over',
+      title: 'Tagesgrenze überschritten', body: () => (t.day-dL < MIN ? `Du hast deine Tagesgrenze von ${minToHM(st.dayMin)} h erreicht.` : `Heute schon ${fmtHM(t.day)} h – ${fmtHM(t.day-dL)} h über deiner Grenze.`) + ' Zeit zum Ausstempeln!' },
+    { k: wk+':week-warn', on: st.weekMin>0 && wa>0 && t.week >= wL-wa && t.week < wL, lvl:'warn',
+      title: 'Wochengrenze bald erreicht', body: () => `Noch ${fmtHM(wL-t.week)} h bis zu deinen ${minToHM(st.weekMin)} h diese Woche.` },
+    { k: wk+':week-over', on: st.weekMin>0 && t.week >= wL, repeat: true, lvl:'over',
+      title: 'Wochengrenze überschritten', body: () => t.week-wL < MIN ? `Du hast deine Wochengrenze von ${minToHM(st.weekMin)} h erreicht.` : `Diese Woche schon ${fmtHM(t.week)} h – ${fmtHM(t.week-wL)} h über deiner Grenze.` },
+  ];
+  for (const r of rules){
+    if (!r.on) continue;
+    const last = S.fired[r.k];
+    if (!last || (r.repeat && st.repeatMin > 0 && now - last >= st.repeatMin*MIN)){
+      S.fired[r.k] = now; save();
+      alertUser(r.title, r.body(), r.lvl, r.k);
+      break; // eine Meldung pro Prüfung
+    }
+  }
+}
+/* Nächsten Schwellenwert exakt planen (hilft, solange die App im Hintergrund noch läuft) */
+let nextTimer = null;
+function scheduleNext(){
+  clearTimeout(nextTimer);
+  if (!running()) return;
+  const st = S.settings, t = totals();
+  const targets = [];
+  if (st.dayMin>0){ targets.push(st.dayMin*MIN - t.day); if (st.warnMin>0) targets.push((st.dayMin-st.warnMin)*MIN - t.day); }
+  if (st.weekMin>0){ targets.push(st.weekMin*MIN - t.week); if (st.warnMin>0) targets.push((st.weekMin-st.warnMin)*MIN - t.week); }
+  if (st.repeatMin>0) targets.push(st.repeatMin*MIN);
+  const next = Math.min(...targets.filter(x => x > 0), 30*MIN);
+  nextTimer = setTimeout(() => { checkLimits(); scheduleNext(); }, next + 500);
+}
+function pruneFired(){
+  const lim = Date.now() - 21*864e5;
+  for (const k in S.fired) if (S.fired[k] < lim) delete S.fired[k];
+}
+
+let audioCtx = null;
+function unlockAudio(){
+  try{ if (!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)(); if (audioCtx.state==='suspended') audioCtx.resume(); }catch(e){}
+}
+function beep(){
+  try{
+    unlockAudio(); if (!audioCtx) return;
+    const t0 = audioCtx.currentTime;
+    [0, .35, .7].forEach((o,i) => {
+      const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      osc.type = 'sine'; osc.frequency.value = i===2 ? 1046 : 880;
+      g.gain.setValueAtTime(0, t0+o); g.gain.linearRampToValueAtTime(.35, t0+o+.02); g.gain.exponentialRampToValueAtTime(.001, t0+o+.3);
+      osc.connect(g).connect(audioCtx.destination); osc.start(t0+o); osc.stop(t0+o+.32);
+    });
+  }catch(e){}
+}
+async function notify(title, body, tag){
+  if (!S.settings.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const opt = { body, tag, renotify: true, icon: 'icon-192.png', badge: 'icon-192.png', vibrate: [300,150,300,150,600], requireInteraction: true };
+  try{
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+    if (reg) return reg.showNotification(title, opt);
+  }catch(e){}
+  try{ new Notification(title, opt); }catch(e){}
+}
+function alertUser(title, body, lvl, tag){
+  showBanner(title, body, lvl);
+  if (S.settings.sound) beep();
+  if (S.settings.vibrate && navigator.vibrate) navigator.vibrate([300,150,300,150,600]);
+  notify(title, body, tag || 'arbeitszeit');
+}
+function showBanner(title, body, lvl){
+  $('bannerTitle').textContent = title; $('bannerBody').textContent = body;
+  $('banner').className = 'banner' + (lvl==='warn' ? ' warn' : '');
+}
+$('bannerClose').onclick = () => $('banner').classList.add('hidden');
+
+async function askPermission(){
+  if (!S.settings.notify || !('Notification' in window)) return;
+  if (Notification.permission === 'default'){ try{ await Notification.requestPermission(); }catch(e){} }
+  render();
+}
+
+/* Kalender-Wecker (.ics) – klingelt zuverlässig, auch wenn die App geschlossen ist */
+function icsUtc(t){ const d = new Date(t); return d.getUTCFullYear()+pad(d.getUTCMonth()+1)+pad(d.getUTCDate())+'T'+pad(d.getUTCHours())+pad(d.getUTCMinutes())+pad(d.getUTCSeconds())+'Z'; }
+function downloadIcs(){
+  const st = S.settings, t = totals(), now = Date.now();
+  const at = now + st.dayMin*MIN - t.day;
+  if (!running() || st.dayMin<=0 || at <= now){ toast('Die Tagesgrenze ist bereits erreicht.'); return; }
+  const alarms = ['BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Tagesgrenze erreicht – ausstempeln!','TRIGGER:PT0M','END:VALARM'];
+  if (st.warnMin>0 && at - st.warnMin*MIN > now)
+    alarms.push('BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:Noch ${st.warnMin} Min. bis zur Tagesgrenze`,`TRIGGER:-PT${st.warnMin}M`,'END:VALARM');
+  const ics = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Arbeitszeit//DE','CALSCALE:GREGORIAN','BEGIN:VEVENT',
+    'UID:'+uid()+'@arbeitszeit','DTSTAMP:'+icsUtc(now),'DTSTART:'+icsUtc(at),'DTEND:'+icsUtc(at+5*MIN),
+    'SUMMARY:Tagesgrenze erreicht – ausstempeln!', ...alarms, 'END:VEVENT','END:VCALENDAR'].join('\r\n');
+  download('tagesgrenze-'+clock(at).replace(':','')+'.ics', ics, 'text/calendar');
+  toast('Termin um '+clock(at)+' – im Kalender öffnen und hinzufügen.');
+}
+
+/* ---------------- Darstellung ---------------- */
+const C = 2*Math.PI*88;
+$('ring').style.strokeDasharray = C;
+
+function render(){
+  const now = Date.now(), st = S.settings, t = totals(now), r = running();
+  const dL = st.dayMin*MIN, wL = st.weekMin*MIN, wa = st.warnMin*MIN;
+
+  // Status
+  const pill = $('pill');
+  if (r){ pill.className = 'pill on'; $('pillTxt').textContent = 'Seit ' + clock(r.start); }
+  else if (S.paused){
+    const last = S.entries.reduce((m,e) => Math.max(m, e.end||0), 0);
+    pill.className = 'pill pause'; $('pillTxt').textContent = 'Pause ' + fmtHMS(now-last).replace(/^0:/,'');
+  } else { pill.className = 'pill'; $('pillTxt').textContent = 'Ausgestempelt'; }
+
+  // Heute
+  $('todayDate').textContent = dateDE(now, {weekday:'long', day:'numeric', month:'long'});
+  $('todayTime').textContent = fmtHMS(t.day);
+  const card = $('todayCard');
+  card.classList.toggle('state-over', dL>0 && t.day >= dL);
+  card.classList.toggle('state-warn', dL>0 && wa>0 && t.day >= dL-wa && t.day < dL);
+  $('todayOf').textContent = dL>0 ? 'von ' + minToHM(st.dayMin) + ' h' : 'keine Tagesgrenze';
+  const p = dL>0 ? Math.min(1, t.day/dL) : 0;
+  $('ring').style.strokeDashoffset = C*(1-p);
+  const over = $('todayOver');
+  if (dL>0 && t.day > dL){ over.textContent = '+' + fmtHM(t.day-dL) + ' h über Grenze'; over.classList.remove('hidden'); }
+  else over.classList.add('hidden');
+
+  // Prognose
+  let eta = '';
+  if (dL>0){
+    if (t.day >= dL) eta = 'Tagesgrenze erreicht.';
+    else if (r) eta = 'Tagesgrenze erreicht um ' + clock(now + dL - t.day) + ' · noch ' + fmtHM(dL - t.day) + ' h';
+    else eta = 'Noch ' + fmtHM(dL - t.day) + ' h bis zur Tagesgrenze';
+  }
+  if (r && wL>0 && t.week < wL){
+    const wAt = now + wL - t.week;
+    if (wAt < addDays(dayStart(now),1)) eta += (eta?'\n':'') + 'Wochengrenze erreicht um ' + clock(wAt);
+  }
+  $('eta').textContent = eta; $('eta').style.whiteSpace = 'pre-line';
+
+  // Buttons
+  const b = $('btns');
+  const mode = r ? 'run' : (S.paused ? 'pause' : 'off');
+  if (b.dataset.mode !== mode){
+    b.dataset.mode = mode;
+    b.innerHTML = mode==='run'
+      ? '<button class="btn sec" id="bPause">Pause</button><button class="btn stop" id="bOut">Ausstempeln</button>'
+      : mode==='pause'
+      ? '<button class="btn sec" id="bEnd">Feierabend</button><button class="btn go" id="bIn">Weiter</button>'
+      : '<button class="btn go" id="bIn">Einstempeln</button>';
+    if ($('bIn')) $('bIn').onclick = stampIn;
+    if ($('bOut')) $('bOut').onclick = () => stampOut(false);
+    if ($('bPause')) $('bPause').onclick = () => stampOut(true);
+    if ($('bEnd')) $('bEnd').onclick = endPause;
+  }
+  const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+  $('notifHint').classList.toggle('hidden', !(S.settings.notify && perm === 'default'));
+  $('icsWrap').classList.toggle('hidden', !(r && dL>0 && t.day < dL));
+
+  // Woche
+  $('weekLabel').textContent = 'KW ' + kw(now);
+  setBar($('weekBar'), t.week, wL, wa);
+  $('weekTxt').textContent = fmtHM(t.week) + (wL>0 ? ' von ' + minToHM(st.weekMin) + ' h' : ' h');
+  $('weekRest').textContent = wL>0 ? (t.week >= wL ? '+' + fmtHM(t.week-wL) + ' h drüber' : 'noch ' + fmtHM(wL-t.week) + ' h') : '';
+
+  // Sitzung & heutige Einträge
+  $('sessTime').textContent = r ? fmtHMS(now - r.start) : '–';
+  const d0 = dayStart(now), d1 = addDays(d0,1);
+  const todays = S.entries.filter(e => e.start < d1 && (e.end||now) > d0).sort((a,b) => a.start-b.start);
+  const html = todays.map(e => `<li><span>${clock(e.start)} – ${e.end ? clock(e.end) : 'läuft'}</span><span>${fmtHM(Math.min(e.end||now,d1) - Math.max(e.start,d0))} h</span></li>`).join('')
+    || '<li class="muted">Heute noch nichts gestempelt.</li>';
+  const ul = $('todayList'); if (ul.innerHTML !== html) ul.innerHTML = html;
+}
+function setBar(el, val, lim, wa){
+  el.className = 'bar' + (lim>0 && val>=lim ? ' over' : (lim>0 && wa>0 && val>=lim-wa ? ' warn' : ''));
+  el.firstElementChild.style.width = (lim>0 ? Math.min(100, val/lim*100) : 0) + '%';
+}
+
+/* ---------------- Verlauf ---------------- */
+let histWeek = weekStart(Date.now());
+let openDay = ymd(Date.now());
+function renderHist(){
+  const now = Date.now(), st = S.settings, w0 = histWeek, w1 = addDays(w0,7);
+  const wt = worked(w0, w1, now), wL = st.weekMin*MIN;
+  $('hWeekTitle').textContent = 'KW ' + kw(w0) + (w0 === weekStart(now) ? ' · diese Woche' : '');
+  $('hWeekRange').textContent = dateDE(w0) + ' – ' + dateDE(addDays(w0,6), {day:'2-digit',month:'2-digit',year:'numeric'});
+  setBar($('hWeekBar'), wt, wL, 0);
+  $('hWeekTxt').textContent = fmtHM(wt) + (wL>0 ? ' von ' + minToHM(st.weekMin) + ' h' : ' h');
+  $('hWeekRest').textContent = wL>0 ? (wt>=wL ? '+' + fmtHM(wt-wL) + ' h drüber' : 'noch ' + fmtHM(wL-wt) + ' h') : '';
+  $('wkNext').disabled = w0 >= weekStart(now); $('wkNext').style.opacity = $('wkNext').disabled ? .35 : 1;
+
+  const dL = st.dayMin*MIN;
+  const days = [];
+  let maxV = dL;
+  for (let i=0;i<7;i++){ const a = addDays(w0,i), b = addDays(w0,i+1); const v = worked(a,b,now); days.push({a,b,v}); maxV = Math.max(maxV,v); }
+  maxV = maxV || HOUR;
+  $('hDays').innerHTML = days.map(({a,b,v}) => {
+    const key = ymd(a), dt = new Date(a);
+    const list = S.entries.filter(e => e.start < b && (e.end||now) > a).sort((x,y) => x.start-y.start);
+    const det = openDay === key ? `<div class="daydetail"><ul class="list small num">${
+      list.map(e => `<li><span>${clock(e.start)} – ${e.end ? clock(e.end) : 'läuft'}${e.start < a ? ' <span class="muted">(Vortag)</span>' : ''}</span>
+        <span>${fmtHM(Math.min(e.end||now,b) - Math.max(e.start,a))} h <button class="chip" data-edit="${e.id}">Ändern</button></span></li>`).join('')
+      || '<li class="muted">Keine Einträge</li>'}</ul>
+      <button class="lnk" data-add="${key}">+ Eintrag für ${WD[dt.getDay()]} ${dateDE(a)}</button></div>` : '';
+    return `<div class="day${key===ymd(now)?' today':''}">
+      <button class="dayhead" data-day="${key}">
+        <span class="dayname">${WD[dt.getDay()]} ${dt.getDate()}.</span>
+        <span class="daybar"><i class="${dL>0 && v>dL ? 'over':''}" style="width:${v/maxV*100}%"></i>${dL>0 ? `<s style="left:${dL/maxV*100}%"></s>` : ''}</span>
+        <span class="daytot num">${v ? fmtHM(v) : '–'}</span>
+      </button>${det}</div>`;
+  }).join('');
+}
+$('hDays').addEventListener('click', ev => {
+  const t = ev.target.closest('[data-day],[data-edit],[data-add]'); if (!t) return;
+  if (t.dataset.day){ openDay = openDay === t.dataset.day ? null : t.dataset.day; renderHist(); }
+  else if (t.dataset.edit) openModal(S.entries.find(e => e.id === t.dataset.edit));
+  else if (t.dataset.add) openModal(null, t.dataset.add);
+});
+$('wkPrev').onclick = () => { histWeek = addDays(histWeek,-7); openDay = null; renderHist(); };
+$('wkNext').onclick = () => { if (histWeek < weekStart(Date.now())){ histWeek = addDays(histWeek,7); openDay = null; renderHist(); } };
+$('addEntry').onclick = () => openModal(null, openDay || ymd(Date.now()));
+
+/* ---------------- Eintrag bearbeiten ---------------- */
+let editing = null;
+function openModal(entry, dayKey){
+  editing = entry || null;
+  const isRun = entry && !entry.end;
+  $('mTitle').textContent = entry ? 'Eintrag ändern' : 'Zeit nachtragen';
+  $('mDate').value = entry ? ymd(entry.start) : dayKey;
+  $('mStart').value = entry ? clock(entry.start) : '08:00';
+  $('mEnd').value = entry && entry.end ? clock(entry.end) : (entry ? '' : '16:00');
+  $('mEnd').disabled = isRun;
+  $('mHint').textContent = isRun ? 'Diese Sitzung läuft noch – nur der Beginn kann geändert werden.' : 'Ende vor Beginn = Ende am nächsten Tag.';
+  $('mDel').classList.toggle('hidden', !entry);
+  $('modal').classList.remove('hidden');
+}
+function closeModal(){ $('modal').classList.add('hidden'); editing = null; }
+$('mCancel').onclick = closeModal;
+$('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+$('mDel').onclick = () => {
+  if (!editing || !confirm('Eintrag wirklich löschen?')) return;
+  S.entries = S.entries.filter(e => e !== editing); save(); closeModal(); renderAll(); scheduleNext();
+};
+$('mSave').onclick = () => {
+  const [Y,M,D] = $('mDate').value.split('-').map(Number);
+  const [sh,sm] = ($('mStart').value||'').split(':').map(Number);
+  if (!Y || isNaN(sh)) { toast('Bitte Datum und Beginn angeben.'); return; }
+  const start = new Date(Y,M-1,D,sh,sm).getTime();
+  const isRun = editing && !editing.end;
+  let end = null;
+  if (!isRun){
+    const [eh,em] = ($('mEnd').value||'').split(':').map(Number);
+    if (isNaN(eh)) { toast('Bitte ein Ende angeben.'); return; }
+    end = new Date(Y,M-1,D,eh,em).getTime();
+    if (end <= start) end = new Date(Y,M-1,D+1,eh,em).getTime();
+  }
+  if ((end || start) > Date.now() + MIN){ toast('Die Zeit liegt in der Zukunft.'); return; }
+  const clash = S.entries.some(e => e !== editing && start < (e.end || Date.now()) && (end || Date.now()) > e.start);
+  if (clash && !confirm('Überschneidet sich mit einem anderen Eintrag. Trotzdem speichern?')) return;
+  if (editing){ editing.start = start; if (!isRun) editing.end = end; }
+  else S.entries.push({ id: uid(), start, end });
+  S.entries.sort((a,b) => a.start-b.start);
+  save(); closeModal(); renderAll(); scheduleNext(); toast('Gespeichert');
+};
+
+/* ---------------- Einstellungen ---------------- */
+function fillSettings(){
+  const st = S.settings;
+  $('sDay').value = minToHM(st.dayMin); $('sWeek').value = minToHM(st.weekMin);
+  $('sWarn').value = st.warnMin; $('sRep').value = st.repeatMin;
+  $('sNotif').checked = st.notify; $('sSound').checked = st.sound; $('sVib').checked = st.vibrate;
+  const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+  $('permState').textContent = { granted:'Benachrichtigungen erlaubt', denied:'Benachrichtigungen im System blockiert', default:'Benachrichtigungen noch nicht erlaubt', unsupported:'Benachrichtigungen hier nicht verfügbar – App zum Home-Bildschirm hinzufügen' }[perm];
+}
+function readSettings(){
+  const st = S.settings;
+  const d = parseDur($('sDay').value), w = parseDur($('sWeek').value);
+  if (d === null || d > 24*60){ toast('Tagesgrenze ungültig (z. B. 8:00)'); fillSettings(); return; }
+  if (w === null || w > 168*60){ toast('Wochengrenze ungültig (z. B. 40:00)'); fillSettings(); return; }
+  st.dayMin = d; st.weekMin = w;
+  st.warnMin = Math.max(0, Math.min(240, parseInt($('sWarn').value) || 0));
+  st.repeatMin = Math.max(0, Math.min(240, parseInt($('sRep').value) || 0));
+  st.notify = $('sNotif').checked; st.sound = $('sSound').checked; st.vibrate = $('sVib').checked;
+  // Grenzen geändert -> Erinnerungen von heute/dieser Woche neu bewerten
+  const dk = ymd(Date.now()), wk = 'W' + ymd(weekStart(Date.now()));
+  for (const k in S.fired) if (k.startsWith(dk) || k.startsWith(wk)) delete S.fired[k];
+  save(); fillSettings(); render(); scheduleNext();
+}
+['sDay','sWeek','sWarn','sRep','sNotif','sSound','sVib'].forEach(id => $(id).addEventListener('change', readSettings));
+$('sNotif').addEventListener('change', () => { if ($('sNotif').checked) askPermission().then(fillSettings); });
+$('enableNotif').onclick = () => askPermission().then(fillSettings);
+$('testAlert').onclick = async () => { unlockAudio(); await askPermission(); fillSettings(); alertUser('Test-Erinnerung', 'So sieht eine Erinnerung aus.', 'warn', 'test'); };
+
+function download(name, text, type){
+  const blob = new Blob([text], { type: type + ';charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+$('expCsv').onclick = () => {
+  const rows = [['Datum','Wochentag','Beginn','Ende','Dauer (h:mm)','Dauer (Std.)']];
+  for (const e of [...S.entries].sort((a,b) => a.start-b.start)){
+    const dur = (e.end || Date.now()) - e.start;
+    rows.push([dateDE(e.start,{day:'2-digit',month:'2-digit',year:'numeric'}), WDL[new Date(e.start).getDay()], clock(e.start),
+      e.end ? clock(e.end) : 'läuft', fmtHM(dur), (dur/HOUR).toFixed(2).replace('.',',')]);
+  }
+  download('arbeitszeit-' + ymd(Date.now()) + '.csv', '﻿' + rows.map(r => r.join(';')).join('\r\n'), 'text/csv');
+};
+$('expJson').onclick = () => download('arbeitszeit-backup-' + ymd(Date.now()) + '.json', JSON.stringify(S, null, 1), 'application/json');
+$('impJson').onclick = () => $('impFile').click();
+$('impFile').onchange = async ev => {
+  const f = ev.target.files[0]; if (!f) return;
+  try{
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.entries)) throw 0;
+    if (!confirm(`Backup mit ${d.entries.length} Einträgen laden? Aktuelle Daten werden ersetzt.`)) return;
+    S = { ...DEFAULTS, ...d, settings: { ...DEFAULTS.settings, ...d.settings } };
+    save(); fillSettings(); renderAll(); scheduleNext(); toast('Backup geladen');
+  }catch(e){ toast('Datei ist kein gültiges Backup.'); }
+  ev.target.value = '';
+};
+$('wipe').onclick = () => {
+  if (!confirm('Wirklich alle Einträge löschen? Das kann nicht rückgängig gemacht werden.')) return;
+  S = { ...JSON.parse(JSON.stringify(DEFAULTS)), settings: S.settings }; save(); renderAll(); scheduleNext(); toast('Gelöscht');
+};
+
+/* ---------------- Navigation & Start ---------------- */
+let tab = 'now';
+document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('nav.tabs button').forEach(x => x.classList.toggle('act', x === b));
+  ['now','hist','set'].forEach(k => $('tab-'+k).classList.toggle('hidden', k !== tab));
+  if (tab === 'hist') renderHist();
+  if (tab === 'set') fillSettings();
+  window.scrollTo(0,0);
+});
+function renderAll(){ render(); if (tab === 'hist') renderHist(); }
+
+let toastT;
+function toast(msg){
+  let el = document.querySelector('.toast'); if (!el){ el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); }
+  el.textContent = msg; clearTimeout(toastT); toastT = setTimeout(() => el.remove(), 3000);
+}
+
+let lastDay = ymd(Date.now());
+setInterval(() => {
+  checkLimits();
+  if (document.visibilityState === 'visible'){
+    render();
+    if (tab === 'hist' && running()) renderHist();
+    if (ymd(Date.now()) !== lastDay){ lastDay = ymd(Date.now()); histWeek = weekStart(Date.now()); }
+  }
+}, 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible'){ checkLimits(); renderAll(); scheduleNext(); } });
+window.addEventListener('storage', e => { if (e.key === KEY){ S = load(); renderAll(); scheduleNext(); } });
+
+pruneFired(); save();
+render(); checkLimits(); scheduleNext();
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>

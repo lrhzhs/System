@@ -1,0 +1,17 @@
+{
+  "name": "Arbeitszeit – Stempeluhr",
+  "short_name": "Arbeitszeit",
+  "description": "Ein- und ausstempeln, Arbeitszeit live verfolgen, Erinnerung bei Tages- und Wochengrenze.",
+  "lang": "de",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
