@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Arbeitszeit</string>
+    <string name="title_activity_main">Arbeitszeit</string>
+    <string name="package_name">de.arbeitszeit.stempeluhr</string>
+    <string name="custom_url_scheme">de.arbeitszeit.stempeluhr</string>
+</resources>

@@ -1,0 +1,17 @@
+{
+  "appId": "de.arbeitszeit.stempeluhr",
+  "appName": "Arbeitszeit",
+  "webDir": "../arbeitszeit",
+  "android": {
+    "backgroundColor": "#0f172a"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#2563eb"
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

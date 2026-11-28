@@ -268,6 +268,52 @@ function save(){
 }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 
+/* ---------------- Android-App (Capacitor) ---------------- */
+const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const PL = NATIVE ? (window.Capacitor.Plugins || {}) : {};
+const LN = PL.LocalNotifications || null;
+let nativePerm = 'default';
+async function refreshNativePerm(){
+  if (!LN) return;
+  try{ const r = await LN.checkPermissions(); nativePerm = r.display === 'granted' ? 'granted' : r.display === 'denied' ? 'denied' : 'default'; }catch(e){}
+}
+function permState(){
+  if (NATIVE) return LN ? nativePerm : 'unsupported';
+  return ('Notification' in window) ? Notification.permission : 'unsupported';
+}
+/* Erinnerungen beim Android-System vormerken – sie kommen auch, wenn die App geschlossen ist */
+let nativeQueue = Promise.resolve();
+function nativeSchedule(){ if (LN) nativeQueue = nativeQueue.then(doNativeSchedule).catch(e => console.warn('LN', e)); }
+async function doNativeSchedule(){
+  const pend = await LN.getPending();
+  if (pend.notifications.length) await LN.cancel({ notifications: pend.notifications.map(n => ({ id: n.id })) });
+  await refreshNativePerm();
+  if (!running() || !S.settings.notify || nativePerm !== 'granted') return;
+  const now = Date.now(), st = S.settings, t = totals(now), list = [];
+  let id = 1001;
+  const add = (at, until, title, body) => {
+    if (at > now + 1000 && at < until && list.length < 60)
+      list.push({ id: id++, title, body, channelId: 'limits', smallIcon: 'ic_stat_clock', iconColor: '#2563eb',
+                  schedule: { at: new Date(at), allowWhileIdle: true } });
+  };
+  const plan = (limMin, worked, end, name, label) => {
+    if (limMin <= 0) return;
+    const at = now + limMin*MIN - worked;
+    if (st.warnMin > 0) add(at - st.warnMin*MIN, end, name + 'grenze bald erreicht', `Noch ${st.warnMin} Min. bis zu deinen ${minToHM(limMin)} h ${label}.`);
+    add(at, end, name + 'grenze erreicht', `Du hast deine ${minToHM(limMin)} h ${label} erreicht. Zeit zum Ausstempeln!`);
+    if (st.repeatMin > 0) for (let k = 1; k <= 24; k++)
+      add(at + k*st.repeatMin*MIN, end, name + 'grenze überschritten', `Schon ${fmtHM(k*st.repeatMin*MIN)} h über deiner ${name}grenze. Zeit zum Ausstempeln!`);
+  };
+  plan(st.dayMin, t.day, addDays(dayStart(now),1), 'Tages', 'heute');
+  plan(st.weekMin, t.week, addDays(weekStart(now),7), 'Wochen', 'diese Woche');
+  list.sort((a,b) => a.schedule.at - b.schedule.at);
+  if (list.length) await LN.schedule({ notifications: list.slice(0, 50) });
+}
+if (LN){
+  LN.createChannel({ id: 'limits', name: 'Arbeitszeit-Grenzen', description: 'Erinnerungen bei Tages- und Wochengrenze',
+                     importance: 5, visibility: 1, vibration: true, lights: true, lightColor: '#2563EB' }).catch(()=>{});
+}
+
 /* ---------------- Zeit-Helfer ---------------- */
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2,'0');
@@ -352,8 +398,9 @@ function checkLimits(){
 }
 /* Nächsten Schwellenwert exakt planen (hilft, solange die App im Hintergrund noch läuft) */
 let nextTimer = null;
-function scheduleNext(){
+function scheduleNext(fromTimer){
   clearTimeout(nextTimer);
+  if (!fromTimer) nativeSchedule();
   if (!running()) return;
   const st = S.settings, t = totals();
   const targets = [];
@@ -361,7 +408,7 @@ function scheduleNext(){
   if (st.weekMin>0){ targets.push(st.weekMin*MIN - t.week); if (st.warnMin>0) targets.push((st.weekMin-st.warnMin)*MIN - t.week); }
   if (st.repeatMin>0) targets.push(st.repeatMin*MIN);
   const next = Math.min(...targets.filter(x => x > 0), 30*MIN);
-  nextTimer = setTimeout(() => { checkLimits(); scheduleNext(); }, next + 500);
+  nextTimer = setTimeout(() => { checkLimits(); scheduleNext(true); }, next + 500);
 }
 function pruneFired(){
   const lim = Date.now() - 21*864e5;
@@ -385,6 +432,12 @@ function beep(){
   }catch(e){}
 }
 async function notify(title, body, tag){
+  if (NATIVE){
+    // Android: echte Erinnerungen plant nativeSchedule(); hier nur der Test-Knopf
+    if (LN && tag === 'test' && nativePerm === 'granted')
+      LN.schedule({ notifications: [{ id: 900, title, body, channelId: 'limits', smallIcon: 'ic_stat_clock', iconColor: '#2563eb' }] }).catch(()=>{});
+    return;
+  }
   if (!S.settings.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
   const opt = { body, tag, renotify: true, icon: 'icon-192.png', badge: 'icon-192.png', vibrate: [300,150,300,150,600], requireInteraction: true };
   try{
@@ -406,7 +459,13 @@ function showBanner(title, body, lvl){
 $('bannerClose').onclick = () => $('banner').classList.add('hidden');
 
 async function askPermission(){
-  if (!S.settings.notify || !('Notification' in window)) return;
+  if (!S.settings.notify) return;
+  if (LN){
+    await refreshNativePerm();
+    if (nativePerm !== 'granted'){ try{ await LN.requestPermissions(); }catch(e){} await refreshNativePerm(); }
+    render(); nativeSchedule(); return;
+  }
+  if (!('Notification' in window)) return;
   if (Notification.permission === 'default'){ try{ await Notification.requestPermission(); }catch(e){} }
   render();
 }
@@ -484,9 +543,9 @@ function render(){
     if ($('bPause')) $('bPause').onclick = () => stampOut(true);
     if ($('bEnd')) $('bEnd').onclick = endPause;
   }
-  const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+  const perm = permState();
   $('notifHint').classList.toggle('hidden', !(S.settings.notify && perm === 'default'));
-  $('icsWrap').classList.toggle('hidden', !(r && dL>0 && t.day < dL));
+  $('icsWrap').classList.toggle('hidden', NATIVE || !(r && dL>0 && t.day < dL));
 
   // Woche
   $('weekLabel').textContent = 'KW ' + kw(now);
@@ -600,8 +659,8 @@ function fillSettings(){
   $('sDay').value = minToHM(st.dayMin); $('sWeek').value = minToHM(st.weekMin);
   $('sWarn').value = st.warnMin; $('sRep').value = st.repeatMin;
   $('sNotif').checked = st.notify; $('sSound').checked = st.sound; $('sVib').checked = st.vibrate;
-  const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
-  $('permState').textContent = { granted:'Benachrichtigungen erlaubt', denied:'Benachrichtigungen im System blockiert', default:'Benachrichtigungen noch nicht erlaubt', unsupported:'Benachrichtigungen hier nicht verfügbar – App zum Home-Bildschirm hinzufügen' }[perm];
+  const perm = permState();
+  $('permState').textContent = { granted:'Benachrichtigungen erlaubt', denied: NATIVE ? 'Benachrichtigungen blockiert – in den Android-Einstellungen der App erlauben' : 'Benachrichtigungen im System blockiert', default:'Benachrichtigungen noch nicht erlaubt', unsupported:'Benachrichtigungen hier nicht verfügbar – App zum Home-Bildschirm hinzufügen' }[perm];
 }
 function readSettings(){
   const st = S.settings;
@@ -622,7 +681,14 @@ $('sNotif').addEventListener('change', () => { if ($('sNotif').checked) askPermi
 $('enableNotif').onclick = () => askPermission().then(fillSettings);
 $('testAlert').onclick = async () => { unlockAudio(); await askPermission(); fillSettings(); alertUser('Test-Erinnerung', 'So sieht eine Erinnerung aus.', 'warn', 'test'); };
 
-function download(name, text, type){
+async function download(name, text, type){
+  if (NATIVE && PL.Filesystem && PL.Share){
+    try{
+      const w = await PL.Filesystem.writeFile({ path: name, data: text, directory: 'CACHE', encoding: 'utf8' });
+      await PL.Share.share({ title: name, files: [w.uri], dialogTitle: 'Speichern oder teilen' });
+    }catch(e){ if (!/cancel/i.test(e && e.message || '')) toast('Export fehlgeschlagen'); }
+    return;
+  }
   const blob = new Blob([text], { type: type + ';charset=utf-8' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
@@ -681,12 +747,13 @@ setInterval(() => {
     if (ymd(Date.now()) !== lastDay){ lastDay = ymd(Date.now()); histWeek = weekStart(Date.now()); }
   }
 }, 1000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible'){ checkLimits(); renderAll(); scheduleNext(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible'){ checkLimits(); renderAll(); scheduleNext(); if (tab === 'set') refreshNativePerm().then(fillSettings); } });
 window.addEventListener('storage', e => { if (e.key === KEY){ S = load(); renderAll(); scheduleNext(); } });
 
 pruneFired(); save();
 render(); checkLimits(); scheduleNext();
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+if (LN) refreshNativePerm().then(() => { render(); nativeSchedule(); });
+if (!NATIVE && 'serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>

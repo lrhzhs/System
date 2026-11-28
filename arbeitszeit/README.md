@@ -27,3 +27,19 @@ Eine Web-App kann nur Benachrichtigungen schicken, solange das Handy sie laufen 
 Ist die App komplett geschlossen, kommt die Meldung erst, wenn du sie wieder öffnest.
 Für eine **garantierte** Erinnerung nach dem Einstempeln auf
 *„Wecker für Tagesgrenze im Kalender eintragen“* tippen – dann klingelt der Kalender des Handys.
+
+## Android-App (APK)
+Im Ordner `arbeitszeit-android/` steckt dieselbe App als echte Android-App (Capacitor).
+Vorteil: Die Erinnerungen werden beim Einstempeln **im Android-System vorgemerkt** und kommen
+pünktlich, auch wenn die App geschlossen ist oder das Handy neu startet.
+
+APK selbst bauen (Node 22, JDK 21, Android SDK mit Plattform 36):
+```bash
+cd arbeitszeit-android
+npm install
+npx cap sync android
+cd android && ./gradlew assembleRelease   # -> app/build/outputs/apk/release/app-release.apk
+```
+Zum Signieren `keystore.properties` und die Keystore-Datei neben `package.json` legen
+(nicht im Repo). Updates müssen mit demselben Schlüssel signiert sein, sonst muss die App
+erst deinstalliert werden – dabei gehen die Daten verloren (vorher Backup speichern!).
