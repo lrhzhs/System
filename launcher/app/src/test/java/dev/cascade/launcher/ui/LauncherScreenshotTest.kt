@@ -177,7 +177,7 @@ class LauncherScreenshotTest {
     private val fakeWidgetText = mapOf(
         1 to ("Tasks — today" to "☐  Finish launcher settings\n☐  Read 20 pages\n☑  Morning run\n☐  Call the bank"),
         2 to ("Notes" to "12 notes left to review\nLast edited: Shopping list"),
-        3 to ("Calendar — November" to "Thu 26   10:00  Team call\n               15:30  Dentist\nFri 27   09:00  Focus block\nSat 28   —"),
+        3 to ("Calendar — November" to (1..30).joinToString("\n") { d -> "Dec ${d.toString().padStart(2)}   ${8 + d % 9}:00  " + listOf("Team call", "Dentist", "Focus block", "Gym", "Lunch with Anna", "Study session")[d % 6] }),
     )
     private val fakeWidgets = object : WidgetController {
         override fun providers() = emptyList<WidgetProviderEntry>()

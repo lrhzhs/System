@@ -65,7 +65,7 @@
     <string name="mode_summary">Zusammenfassung</string>
     <string name="mode_block">Blockieren</string>
     <string name="app_notification_settings">Android-Benachrichtigungseinstellungen dieser App</string>
-    <string name="about_text">Cascade 1.3.0. Funktioniert komplett offline: keine Internet-Berechtigung, Einstellungen und Zusammenfassungen sind auf diesem Gerät verschlüsselt.</string>
+    <string name="about_text">Cascade 1.3.1. Funktioniert komplett offline: keine Internet-Berechtigung, Einstellungen und Zusammenfassungen sind auf diesem Gerät verschlüsselt.</string>
     <string name="notification_filter_name">Cascade-Benachrichtigungsfilter</string>
     <string name="focus">Fokus</string>
     <string name="focus_until">Fokus bis %1$s</string>

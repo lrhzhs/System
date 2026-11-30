@@ -1,6 +1,10 @@
 package dev.cascade.launcher.ui
 
 import android.view.Gravity
+import android.content.Context
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -117,27 +121,49 @@ internal fun WidgetCard(id: Int, heightDp: Int, widgets: WidgetController) {
         LaunchedEffect(id, widthDp, heightDp) { widgets.resize(id, widthDp, heightDp) }
         AndroidView(
             factory = { context ->
-                widgets.createView(context, id) ?: TextView(context).apply {
-                    text = context.getString(R.string.widget_unavailable)
-                    setTextColor(android.graphics.Color.GRAY)
-                    gravity = Gravity.CENTER
-                }
+                scrollableWidgetFrame(
+                    context,
+                    widgets.createView(context, id) ?: TextView(context).apply {
+                        text = context.getString(R.string.widget_unavailable)
+                        setTextColor(android.graphics.Color.GRAY)
+                        gravity = Gravity.CENTER
+                    },
+                )
             },
             modifier = Modifier.fillMaxSize(),
         )
     }
 }
 
+/**
+ * Lets a widget show more than fits in its box.
+ *
+ * - Widgets whose content is taller than the box (e.g. a calendar with many entries) become
+ *   scrollable.
+ * - Widgets that already scroll by themselves (agenda / task lists) get exactly the box height
+ *   thanks to `fillViewport`, so their own list keeps scrolling and this frame stays still.
+ */
+internal fun scrollableWidgetFrame(context: Context, content: View): ScrollView =
+    ScrollView(context).apply {
+        isFillViewport = true
+        isVerticalScrollBarEnabled = true
+        overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        addView(content, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
 /** Small window above the home page's round button, showing the quick widget. */
 @Composable
 internal fun QuickWidgetPopup(id: Int, widgets: WidgetController, onChange: () -> Unit, onClose: () -> Unit) {
-    Box(
+    BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.7f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)
             .systemBarsPadding(),
     ) {
+        // As tall as the screen allows above the round button (bottom 96dp, header ~60dp,
+        // top margin 48dp), capped so it still feels like a small window on tablets.
+        val widgetHeight = (maxHeight.value.toInt() - 96 - 60 - 48 - 24).coerceIn(240, 640)
         Column(
             Modifier
                 .align(Alignment.BottomEnd)
@@ -158,7 +184,7 @@ internal fun QuickWidgetPopup(id: Int, widgets: WidgetController, onChange: () -
                 Spacer(Modifier.padding(4.dp))
                 Pill(stringResource(R.string.close), onClick = onClose)
             }
-            WidgetCard(id, 400, widgets)
+            WidgetCard(id, widgetHeight, widgets)
         }
     }
 }
