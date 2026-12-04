@@ -2214,6 +2214,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "musiccore-standalone"
+version = "0.2.0"
+dependencies = [
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-musiccore",
+ "tempfile",
+]
+
+[[package]]
 name = "ndk"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

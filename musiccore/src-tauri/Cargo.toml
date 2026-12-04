@@ -1,0 +1,23 @@
+[package]
+name = "musiccore-standalone"
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "Standalone window around the MusicCore plugin, for development and testing."
+
+[lib]
+name = "musiccore_standalone_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-musiccore = { path = "../crates/tauri-plugin-musiccore" }
+
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }
+serde_json = "1"
+tempfile = "3"

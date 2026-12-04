@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/musiccore-core", "crates/tauri-plugin-musiccore"]
+members = ["crates/musiccore-core", "crates/tauri-plugin-musiccore", "src-tauri"]
 
 [profile.release]
 # Small binary, low memory: MusicCore runs inside FocusForest all day.
