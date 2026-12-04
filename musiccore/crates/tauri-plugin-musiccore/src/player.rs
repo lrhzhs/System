@@ -162,18 +162,33 @@ fn is_video(id: i64) -> bool {
 
 /// The engine's part of the queue: all of it when there is no YouTube video in it,
 /// otherwise the local songs from the current one up to the next video.
+/// Songs before / after the current one that the engine gets at once. A long queue (a whole library)
+/// is not handed over in one piece: when the engine reaches the end of its window, the next window
+/// is loaded (like at a YouTube video), which costs a tiny gap once every few hundred songs.
+/// The window is never moved while the engine plays: its events count from the window's start.
+const WINDOW_BEFORE: usize = 20;
+const WINDOW_AFTER: usize = 250;
+
+/// The part of the queue the engine plays: local songs around the current one, up to the next
+/// YouTube video (videos play in the YouTube player), at most the window.
 fn segment(q: &Queue) -> (usize, usize, Repeat) {
     let ids = q.ids();
     let Some(pos) = q.pos() else { return (0, 0, q.repeat()) };
+    let n = ids.len();
+    let partial = |r: Repeat| if r == Repeat::One { Repeat::One } else { Repeat::Off };
     if !ids.iter().copied().any(is_video) {
-        return (0, ids.len(), q.repeat());
+        if n <= WINDOW_BEFORE + WINDOW_AFTER + 1 {
+            return (0, n, q.repeat());
+        }
+        let start = pos.saturating_sub(WINDOW_BEFORE);
+        let end = (pos + WINDOW_AFTER + 1).min(n);
+        return (start, end - start, partial(q.repeat()));
     }
     let mut end = pos;
-    while end + 1 < ids.len() && !is_video(ids[end + 1]) {
+    while end + 1 < n && end < pos + WINDOW_AFTER && !is_video(ids[end + 1]) {
         end += 1;
     }
-    let r = if q.repeat() == Repeat::One { Repeat::One } else { Repeat::Off };
-    (pos, end - pos + 1, r)
+    (pos, end - pos + 1, partial(q.repeat()))
 }
 
 pub struct Player<R: Runtime> {
@@ -1002,5 +1017,40 @@ fn sleep_worker<R: Runtime>(app: AppHandle<R>, token: u64, at: i64) {
             return;
         }
         std::thread::sleep(Duration::from_millis(left.clamp(100, 1000) as u64));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn q(ids: &[i64], at: usize, r: Repeat) -> Queue {
+        let mut q = Queue::new();
+        q.set(ids, at, false);
+        q.set_repeat(r);
+        q
+    }
+
+    #[test]
+    fn short_queue_is_one_segment() {
+        let ids: Vec<i64> = (1..=50).collect();
+        assert_eq!(segment(&q(&ids, 30, Repeat::All)), (0, 50, Repeat::All));
+    }
+
+    #[test]
+    fn long_queue_gets_a_window() {
+        let ids: Vec<i64> = (1..=20_000).collect();
+        assert_eq!(segment(&q(&ids, 0, Repeat::Off)), (0, WINDOW_AFTER + 1, Repeat::Off));
+        assert_eq!(segment(&q(&ids, 5000, Repeat::All)), (5000 - WINDOW_BEFORE, WINDOW_BEFORE + WINDOW_AFTER + 1, Repeat::Off));
+        assert_eq!(segment(&q(&ids, 19_999, Repeat::One)), (19_999 - WINDOW_BEFORE, WINDOW_BEFORE + 1, Repeat::One));
+    }
+
+    #[test]
+    fn videos_end_the_segment() {
+        let mut ids: Vec<i64> = (1..=10).collect();
+        ids[6] = -7;
+        assert_eq!(segment(&q(&ids, 2, Repeat::All)), (2, 4, Repeat::Off));
+        let long: Vec<i64> = (1..=500).chain([-1]).collect();
+        assert_eq!(segment(&q(&long, 0, Repeat::Off)).1, WINDOW_AFTER + 1);
     }
 }
