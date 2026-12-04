@@ -46,6 +46,12 @@ class UrlArgs {
 }
 
 @InvokeArg
+class SecretArgs {
+    var key: String = ""
+    var value: String? = null
+}
+
+@InvokeArg
 class EventHandlerArgs {
     lateinit var handler: Channel
 }
@@ -496,5 +502,33 @@ class MusicCorePlugin(private val activity: Activity) : Plugin(activity) {
         } catch (e: Exception) {
             invoke.reject("noBrowser")
         }
+    }
+
+    // Secrets (Nextcloud app password), encrypted with an Android Keystore key.
+
+    @Command
+    fun secretPut(invoke: Invoke) {
+        val a = invoke.parseArgs(SecretArgs::class.java)
+        try {
+            Secrets.put(activity.applicationContext, a.key, a.value ?: "")
+            invoke.resolve()
+        } catch (e: Exception) {
+            invoke.reject("keystore: ${e.message}")
+        }
+    }
+
+    @Command
+    fun secretGet(invoke: Invoke) {
+        val a = invoke.parseArgs(SecretArgs::class.java)
+        val ret = JSObject()
+        Secrets.get(activity.applicationContext, a.key)?.let { ret.put("value", it) }
+        invoke.resolve(ret)
+    }
+
+    @Command
+    fun secretDelete(invoke: Invoke) {
+        val a = invoke.parseArgs(SecretArgs::class.java)
+        Secrets.delete(activity.applicationContext, a.key)
+        invoke.resolve()
     }
 }

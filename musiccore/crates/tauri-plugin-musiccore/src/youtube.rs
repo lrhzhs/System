@@ -47,76 +47,10 @@ pub fn env_setting(name: &str, built_in: Option<&'static str>) -> Option<String>
     std::env::var(name).ok().or(built_in.map(str::to_string)).map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
 }
 
-// --------------------------------------------------------------- storage
+pub use crate::secrets::SecretStore;
 
-/// Where the refresh token lives between runs.
-pub trait SecretStore: Send + Sync {
-    fn get(&self) -> Option<String>;
-    fn set(&self, value: &str) -> Result<()>;
-    fn delete(&self);
-    /// Kept by the operating system's credential store (survives restarts).
-    fn secure(&self) -> bool;
-}
-
-/// Memory only: forgotten on exit.
-#[derive(Default)]
-pub struct MemoryStore(Mutex<Option<String>>);
-
-impl SecretStore for MemoryStore {
-    fn get(&self) -> Option<String> {
-        lock(&self.0).clone()
-    }
-    fn set(&self, value: &str) -> Result<()> {
-        *lock(&self.0) = Some(value.into());
-        Ok(())
-    }
-    fn delete(&self) {
-        *lock(&self.0) = None;
-    }
-    fn secure(&self) -> bool {
-        false
-    }
-}
-
-/// Windows Credential Manager (generic credential "MusicCore / google-youtube").
-#[cfg(windows)]
-pub struct WindowsStore {
-    entry: keyring_core::Entry,
-}
-
-#[cfg(windows)]
-impl WindowsStore {
-    pub fn open() -> Option<Self> {
-        let store: Arc<keyring_core::CredentialStore> = windows_native_keyring_store::Store::new().ok()?;
-        let entry = keyring_core::Entry::new_in_store(&store, "MusicCore", "google-youtube").ok()?;
-        Some(Self { entry })
-    }
-}
-
-#[cfg(windows)]
-impl SecretStore for WindowsStore {
-    fn get(&self) -> Option<String> {
-        self.entry.get_password().ok()
-    }
-    fn set(&self, value: &str) -> Result<()> {
-        self.entry.set_password(value).map_err(|e| Error::Other(format!("credential manager: {e}")))
-    }
-    fn delete(&self) {
-        let _ = self.entry.delete_credential();
-    }
-    fn secure(&self) -> bool {
-        true
-    }
-}
-
-/// The best store this platform has.
-pub fn default_store() -> Box<dyn SecretStore> {
-    #[cfg(windows)]
-    if let Some(s) = WindowsStore::open() {
-        return Box::new(s);
-    }
-    Box::new(MemoryStore::default())
-}
+/// Credential name of the YouTube sign-in (Windows Credential Manager).
+pub const SECRET_KEY: &str = "google-youtube";
 
 // -------------------------------------------------------------- sign-in
 
@@ -649,6 +583,8 @@ mod link_tests {
 #[cfg(all(test, desktop))]
 mod tests {
     use std::time::Duration;
+
+    use crate::secrets::MemoryStore;
 
     use super::loopback::LoopbackAuth;
     use super::*;
