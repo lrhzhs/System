@@ -139,7 +139,7 @@ fn lyrics_sources_offsets_and_recognition() {
     let ok = |cmd: &str, body: Value| call(cmd, body).unwrap_or_else(|e| panic!("{cmd}: {e}"));
     let requests = || log.lock().unwrap().len();
 
-    assert_eq!(ok("api_info", json!({}))["apiVersion"], "1.1.0");
+    assert_eq!(ok("api_info", json!({}))["apiVersion"], tauri_plugin_musiccore::API_VERSION);
     ok("add_folder", json!({ "path": music.to_string_lossy() }));
     ok("scan", json!({}));
     let id_of = |title: &str| -> i64 {

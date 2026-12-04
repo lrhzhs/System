@@ -5,7 +5,8 @@
 //!
 //! * Commands: `plugin:musiccore|<name>` (see `commands.rs`; wrapped by the TS client).
 //! * Events:   `musiccore://state` (full snapshot), `musiccore://event` (trackChanged, paused,
-//!   resumed, stopped, ended, error), `musiccore://scan`, `musiccore://scan-done`.
+//!   resumed, stopped, ended, error), `musiccore://scan`, `musiccore://scan-done`,
+//!   `musiccore://youtube` (seek requests for the YouTube player), `musiccore://youtube-sync`.
 //! * Covers:   `musiccore://localhost/cover/<trackId>` (Windows/Android:
 //!   `http://musiccore.localhost/cover/<trackId>`), small cached JPEGs.
 
@@ -29,13 +30,14 @@ mod media;
 mod player;
 #[cfg(desktop)]
 mod transcribe;
+mod youtube;
 
 pub use error::{Error, Result};
 pub use player::{PlayerEvent, Snapshot, Status, PLAYER_EVENT, STATE_EVENT};
 
 /// Version of the public interface (commands, events, TS client). Semantic versioning:
 /// additions bump the minor, anything that could break a caller bumps the major.
-pub const API_VERSION: &str = "1.1.0";
+pub const API_VERSION: &str = "1.2.0";
 
 /// Requests from system media controls, handled on the pump thread.
 #[derive(Debug, Clone, Copy)]
@@ -86,6 +88,7 @@ pub struct MusicCore<R: Runtime> {
     /// Test builds only: another AcoustID server.
     pub(crate) acoustid_base: Option<String>,
     pub(crate) jobs: lyrics::Jobs,
+    pub(crate) yt: youtube::YouTubeSession,
 }
 
 impl<R: Runtime> MusicCore<R> {
@@ -219,6 +222,19 @@ impl Builder {
                 commands::apply_identity,
                 commands::transcribe_lyrics,
                 commands::cancel_transcription,
+                commands::youtube_status,
+                commands::youtube_sign_in,
+                commands::youtube_cancel_sign_in,
+                commands::youtube_sign_out,
+                commands::youtube_sync,
+                commands::youtube_playlists,
+                commands::youtube_playlist_tracks,
+                commands::play_youtube_playlist,
+                commands::youtube_match_candidates,
+                commands::youtube_set_match,
+                commands::youtube_auto_match,
+                commands::youtube_report,
+                commands::youtube_set_ready,
             ])
             .setup(move |app, _api| {
                 let data = app.path().app_data_dir()?.join("musiccore");
@@ -252,6 +268,38 @@ impl Builder {
                     Box::new(engine::NullEngine)
                 };
 
+                let yt_ep = match test_url("MUSICCORE_GOOGLE_URL") {
+                    Some(base) => musiccore_core::youtube::Endpoints::local(&base),
+                    None => Default::default(),
+                };
+                #[cfg(desktop)]
+                let yt_auth: Box<dyn youtube::Authorizer> = {
+                    let id = youtube::env_setting("MUSICCORE_GOOGLE_CLIENT_ID", option_env!("MUSICCORE_GOOGLE_CLIENT_ID"));
+                    let secret = youtube::env_setting("MUSICCORE_GOOGLE_CLIENT_SECRET", option_env!("MUSICCORE_GOOGLE_CLIENT_SECRET"));
+                    Box::new(youtube::loopback::LoopbackAuth {
+                        oauth: id.map(|id| musiccore_core::youtube::OAuth::new(yt_ep.clone(), &id, secret.as_deref())),
+                        opener: if test_url("MUSICCORE_GOOGLE_URL").is_some() {
+                            // Debug builds against a test server: its sign-in page answers at once.
+                            Box::new(|url: &str| {
+                                let url = url.to_string();
+                                std::thread::spawn(move || {
+                                    let _ = ureq::get(&url).call();
+                                });
+                                Ok(())
+                            })
+                        } else {
+                            Box::new(youtube::loopback::open_browser)
+                        },
+                        timeout: std::time::Duration::from_secs(300),
+                    })
+                };
+                #[cfg(target_os = "android")]
+                let yt_auth: Box<dyn youtube::Authorizer> = Box::new(youtube::PlayServicesAuth { handle: mobile.clone() });
+                #[cfg(target_os = "ios")]
+                let yt_auth: Box<dyn youtube::Authorizer> = Box::new(youtube::Unsupported);
+                let yt = youtube::YouTubeSession::new(yt_ep, yt_auth, youtube::default_store());
+                youtube::YouTubeSession::maintain(&lib);
+
                 let player = player::Player::new(app.clone(), engine, lib.clone());
                 let dbus_name = format!("musiccore.{}", app.config().identifier.replace(['-', ' '], "_"));
                 app.manage(MusicCore {
@@ -271,7 +319,22 @@ impl Builder {
                     ),
                     acoustid_base: test_url("MUSICCORE_ACOUSTID_URL"),
                     jobs: Default::default(),
+                    yt,
                 });
+
+                // Keep YouTube data fresh (30-day rule) without the user opening the tab.
+                let handle = app.clone();
+                std::thread::Builder::new().name("musiccore-youtube".into()).spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(15));
+                    let Some(mc) = handle.try_state::<MusicCore<R>>() else { return };
+                    if mc.yt.wants_background_sync(&mc.lib) {
+                        use tauri::Emitter;
+                        if let Ok(r) = mc.yt.sync(&mc.lib, false) {
+                            mc.player.drop_missing();
+                            let _ = handle.emit(commands::YOUTUBE_SYNC_EVENT, &r);
+                        }
+                    }
+                })?;
 
                 // Engine and media-key events are handled here, never on the audio thread.
                 let handle = app.clone();

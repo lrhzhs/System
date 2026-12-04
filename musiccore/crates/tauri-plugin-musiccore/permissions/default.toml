@@ -1,7 +1,7 @@
 "$schema" = "schemas/schema.json"
 
 [default]
-description = "Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics and song recognition."
+description = "Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics, song recognition and YouTube playlists."
 permissions = [
   "allow-api-info",
   "allow-list-folders",
@@ -60,4 +60,17 @@ permissions = [
   "allow-apply-identity",
   "allow-transcribe-lyrics",
   "allow-cancel-transcription",
+  "allow-youtube-status",
+  "allow-youtube-sign-in",
+  "allow-youtube-cancel-sign-in",
+  "allow-youtube-sign-out",
+  "allow-youtube-sync",
+  "allow-youtube-playlists",
+  "allow-youtube-playlist-tracks",
+  "allow-play-youtube-playlist",
+  "allow-youtube-match-candidates",
+  "allow-youtube-set-match",
+  "allow-youtube-auto-match",
+  "allow-youtube-report",
+  "allow-youtube-set-ready",
 ]

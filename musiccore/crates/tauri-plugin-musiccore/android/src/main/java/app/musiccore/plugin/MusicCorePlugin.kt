@@ -9,6 +9,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import androidx.activity.result.ActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -16,6 +18,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.tauri.PermissionState
+import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.Permission
@@ -26,6 +29,12 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.AuthorizationResult
+import com.google.android.gms.auth.api.identity.ClearTokenRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.Scope
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.ln
@@ -87,6 +96,19 @@ class EqArgs {
         Permission(strings = [Manifest.permission.READ_EXTERNAL_STORAGE], alias = "storage"),
     ]
 )
+@InvokeArg
+class AuthorizeArgs {
+    var interactive: Boolean = false
+}
+
+@InvokeArg
+class TokenArgs {
+    var token: String = ""
+}
+
+/** Read-only YouTube access: the only scope MusicCore asks for. */
+private const val YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.readonly"
+
 class MusicCorePlugin(private val activity: Activity) : Plugin(activity) {
     private val main = Handler(Looper.getMainLooper())
     private var controller: MediaController? = null
@@ -388,5 +410,73 @@ class MusicCorePlugin(private val activity: Activity) : Plugin(activity) {
         val arr = JSArray()
         dirs.forEach { arr.put(it) }
         invoke.resolve(JSObject().put("dirs", arr))
+    }
+
+    // ------------------------------------------------------------- YouTube sign-in
+    //
+    // Google Identity Services AuthorizationClient: Google Play services keeps the grant and
+    // hands out short-lived access tokens. MusicCore never sees or stores a refresh token on
+    // Android. The OAuth client is the app's package name + signing certificate, registered
+    // in the Google Cloud console; no client ID or secret is in the app.
+
+    @Command
+    fun youtubeAuthorize(invoke: Invoke) {
+        val args = invoke.parseArgs(AuthorizeArgs::class.java)
+        val request = AuthorizationRequest.builder()
+            .setRequestedScopes(listOf(Scope(YOUTUBE_SCOPE)))
+            .build()
+        Identity.getAuthorizationClient(activity).authorize(request)
+            .addOnSuccessListener { result ->
+                val pending = result.pendingIntent
+                if (result.hasResolution() && pending != null) {
+                    if (!args.interactive) {
+                        invoke.reject("needsConsent")
+                    } else {
+                        startIntentSenderForResult(
+                            invoke,
+                            IntentSenderRequest.Builder(pending.intentSender).build(),
+                            "youtubeConsentResult"
+                        )
+                    }
+                } else {
+                    resolveToken(invoke, result)
+                }
+            }
+            .addOnFailureListener { e -> invoke.reject(e.message ?: "authorizeFailed") }
+    }
+
+    @ActivityCallback
+    private fun youtubeConsentResult(invoke: Invoke, result: ActivityResult) {
+        if (result.resultCode == Activity.RESULT_CANCELED) {
+            invoke.reject("cancelled")
+            return
+        }
+        try {
+            resolveToken(invoke, Identity.getAuthorizationClient(activity).getAuthorizationResultFromIntent(result.data))
+        } catch (e: ApiException) {
+            invoke.reject("authorizeFailed: ${e.statusCode}")
+        }
+    }
+
+    private fun resolveToken(invoke: Invoke, result: AuthorizationResult) {
+        val token = result.accessToken
+        if (token == null || !result.grantedScopes.contains(YOUTUBE_SCOPE)) {
+            invoke.reject("scopeDenied")
+        } else {
+            invoke.resolve(JSObject().put("accessToken", token))
+        }
+    }
+
+    /** Drops a token from Google Play services' cache (expired, or after revoking). */
+    @Command
+    fun youtubeClearToken(invoke: Invoke) {
+        val args = invoke.parseArgs(TokenArgs::class.java)
+        if (args.token.isEmpty()) {
+            invoke.resolve()
+            return
+        }
+        Identity.getAuthorizationClient(activity)
+            .clearToken(ClearTokenRequest.builder().setToken(args.token).build())
+            .addOnCompleteListener { invoke.resolve() }
     }
 }

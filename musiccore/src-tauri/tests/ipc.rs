@@ -69,7 +69,7 @@ fn library_queue_and_playlists_over_ipc() {
     let ok = |cmd: &str, body: Value| call(cmd, body).unwrap_or_else(|e| panic!("{cmd}: {e}"));
 
     let info = ok("api_info", json!({}));
-    assert_eq!(info["apiVersion"], "1.1.0");
+    assert_eq!(info["apiVersion"], tauri_plugin_musiccore::API_VERSION);
 
     // Folders: add, reject nested, scan.
     ok("add_folder", json!({ "path": music.to_string_lossy() }));

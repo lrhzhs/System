@@ -36,8 +36,20 @@ pub(crate) async fn api_info() -> ApiInfo {
     } else {
         std::env::consts::OS
     };
-    let mut capabilities =
-        vec!["library", "playlists", "queue", "shuffle", "repeat", "eq", "sleepTimer", "gapless", "events", "lyrics", "identify"];
+    let mut capabilities = vec![
+        "library",
+        "playlists",
+        "queue",
+        "shuffle",
+        "repeat",
+        "eq",
+        "sleepTimer",
+        "gapless",
+        "events",
+        "lyrics",
+        "identify",
+        "youtube",
+    ];
     if cfg!(desktop) {
         capabilities.push("transcribe");
     }
@@ -290,7 +302,7 @@ pub(crate) async fn play_playlist<R: Runtime>(
     let mc = app.state::<MusicCore<R>>();
     let ids = lib(&mc.lib).playlist_track_ids(&id)?;
     if ids.is_empty() {
-        return Err(Error::Other("playlist has no playable local tracks".into()));
+        return Err(Error::Other("playlist has no playable tracks".into()));
     }
     mc.player.play_ids(&ids, start_index.unwrap_or(0), shuffle);
     Ok(())
@@ -575,5 +587,152 @@ pub(crate) async fn cancel_transcription<R: Runtime>(app: AppHandle<R>) -> Resul
     if let Some(c) = mc.jobs.transcribe.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
         c.store(true, Ordering::Relaxed);
     }
+    Ok(())
+}
+
+// ------------------------------------------------------------------- YouTube
+
+pub const YOUTUBE_SYNC_EVENT: &str = "musiccore://youtube-sync";
+
+#[tauri::command]
+pub(crate) async fn youtube_status<R: Runtime>(app: AppHandle<R>) -> Result<crate::youtube::YtStatus> {
+    let mc = app.state::<MusicCore<R>>();
+    Ok(mc.yt.status(&mc.lib))
+}
+
+/// Opens Google's sign-in (system browser on desktop, Google Play services on Android) and
+/// waits for it. Then call `youtube_sync`.
+#[tauri::command]
+pub(crate) async fn youtube_sign_in<R: Runtime>(app: AppHandle<R>) -> Result<crate::youtube::YtStatus> {
+    blocking(app, |mc| {
+        mc.yt.sign_in(&mc.lib)?;
+        Ok(mc.yt.status(&mc.lib))
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn youtube_cancel_sign_in<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    app.state::<MusicCore<R>>().yt.cancel_sign_in();
+    Ok(())
+}
+
+/// Revokes access at Google and deletes all YouTube data. YouTube songs leave the queue.
+#[tauri::command]
+pub(crate) async fn youtube_sign_out<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    blocking(app.clone(), |mc| {
+        mc.yt.sign_out(&mc.lib)?;
+        mc.player.drop_missing();
+        Ok(())
+    })
+    .await?;
+    let _ = app.emit(YOUTUBE_SYNC_EVENT, crate::youtube::SyncReport::default());
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn youtube_sync<R: Runtime>(app: AppHandle<R>, force: Option<bool>) -> Result<crate::youtube::SyncReport> {
+    let r = blocking(app.clone(), move |mc| {
+        let r = mc.yt.sync(&mc.lib, force.unwrap_or(false))?;
+        mc.player.drop_missing();
+        Ok(r)
+    })
+    .await?;
+    let _ = app.emit(YOUTUBE_SYNC_EVENT, &r);
+    Ok(r)
+}
+
+#[tauri::command]
+pub(crate) async fn youtube_playlists<R: Runtime>(app: AppHandle<R>) -> Result<Vec<YtPlaylistRow>> {
+    let mc = app.state::<MusicCore<R>>();
+    let r = lib(&mc.lib).yt_playlists()?;
+    Ok(r)
+}
+
+/// The videos of a YouTube playlist. Loaded from YouTube the first time.
+#[tauri::command]
+pub(crate) async fn youtube_playlist_tracks<R: Runtime>(app: AppHandle<R>, id: String) -> Result<Vec<Track>> {
+    blocking(app, move |mc| {
+        let never = lib(&mc.lib).yt_playlist(&id)?.is_some_and(|p| p.items_at == 0);
+        if never {
+            mc.yt.load_playlist(&mc.lib, &id)?;
+        }
+        let r = lib(&mc.lib).yt_playlist_tracks(&id)?;
+        Ok(r)
+    })
+    .await
+}
+
+/// Plays a YouTube playlist. Videos matched to a local file play that file; videos whose
+/// owner forbids embedding are left out. `start_track_id`: the song clicked.
+#[tauri::command]
+pub(crate) async fn play_youtube_playlist<R: Runtime>(
+    app: AppHandle<R>,
+    id: String,
+    start_track_id: Option<i64>,
+    shuffle: Option<bool>,
+) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    let (ids, start) = {
+        let l = lib(&mc.lib);
+        let ids = l.yt_queue_ids(&id)?;
+        let start = start_track_id
+            .and_then(|s| l.track(s).ok().flatten())
+            .and_then(|t| musiccore_core::ytdb::queue_id(&t))
+            .and_then(|q| ids.iter().position(|i| *i == q))
+            .unwrap_or(0);
+        (ids, start)
+    };
+    if ids.is_empty() {
+        return Err(Error::Other("playlist has no playable tracks".into()));
+    }
+    mc.player.play_ids(&ids, start, shuffle);
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn youtube_match_candidates<R: Runtime>(app: AppHandle<R>, track_id: i64) -> Result<Vec<MatchCandidate>> {
+    blocking(app, move |mc| Ok(lib(&mc.lib).yt_match_candidates(track_id, 8)?)).await
+}
+
+/// `local_track_id`: the local file that is this video, or None to undo the match.
+#[tauri::command]
+pub(crate) async fn youtube_set_match<R: Runtime>(app: AppHandle<R>, track_id: i64, local_track_id: Option<i64>) -> Result<Option<Track>> {
+    let mc = app.state::<MusicCore<R>>();
+    let t = {
+        let l = lib(&mc.lib);
+        let v = l.track(track_id)?.and_then(|t| t.youtube).ok_or_else(|| Error::Other("not a YouTube video".into()))?;
+        match local_track_id {
+            Some(id) => {
+                let local = l.track(id)?.filter(|t| t.youtube.is_none()).ok_or_else(|| Error::Other("not a local song".into()))?;
+                l.yt_set_match(&v.video_id, &local.uid)?;
+            }
+            None => l.yt_clear_match(&v.video_id)?,
+        }
+        l.track(track_id)?
+    };
+    mc.player.refresh_tracks();
+    Ok(t)
+}
+
+/// Matches the videos of a playlist that clearly are one of the local songs.
+#[tauri::command]
+pub(crate) async fn youtube_auto_match<R: Runtime>(app: AppHandle<R>, playlist_id: String) -> Result<u32> {
+    let n = blocking(app.clone(), move |mc| Ok(lib(&mc.lib).yt_auto_match(&playlist_id)?)).await?;
+    app.state::<MusicCore<R>>().player.refresh_tracks();
+    Ok(n)
+}
+
+/// From the YouTube player in the UI: playing, paused, progress, ended, error.
+#[tauri::command]
+pub(crate) async fn youtube_report<R: Runtime>(app: AppHandle<R>, video_id: String, report: crate::player::YtReport) -> Result<()> {
+    app.state::<MusicCore<R>>().player.youtube_report(&video_id, report);
+    Ok(())
+}
+
+/// The UI shows (or stops showing) the YouTube player in a visible window.
+#[tauri::command]
+pub(crate) async fn youtube_set_ready<R: Runtime>(app: AppHandle<R>, ready: bool) -> Result<()> {
+    app.state::<MusicCore<R>>().player.set_youtube_ready(ready);
     Ok(())
 }

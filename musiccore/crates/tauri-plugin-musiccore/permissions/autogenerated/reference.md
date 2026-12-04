@@ -1,6 +1,6 @@
 ## Default Permission
 
-Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics and song recognition.
+Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics, song recognition and YouTube playlists.
 
 #### This default permission set includes the following:
 
@@ -61,6 +61,19 @@ Everything the MusicCore UI needs: library, playlists, queue, playback control, 
 - `allow-apply-identity`
 - `allow-transcribe-lyrics`
 - `allow-cancel-transcription`
+- `allow-youtube-status`
+- `allow-youtube-sign-in`
+- `allow-youtube-cancel-sign-in`
+- `allow-youtube-sign-out`
+- `allow-youtube-sync`
+- `allow-youtube-playlists`
+- `allow-youtube-playlist-tracks`
+- `allow-play-youtube-playlist`
+- `allow-youtube-match-candidates`
+- `allow-youtube-set-match`
+- `allow-youtube-auto-match`
+- `allow-youtube-report`
+- `allow-youtube-set-ready`
 
 ## Permission Table
 
@@ -795,6 +808,32 @@ Enables the play_tracks command without any pre-configured scope.
 <td>
 
 Denies the play_tracks command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-play-youtube-playlist`
+
+</td>
+<td>
+
+Enables the play_youtube_playlist command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-play-youtube-playlist`
+
+</td>
+<td>
+
+Denies the play_youtube_playlist command without any pre-configured scope.
 
 </td>
 </tr>
@@ -1549,6 +1588,318 @@ Enables the transcribe_lyrics command without any pre-configured scope.
 <td>
 
 Denies the transcribe_lyrics command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-youtube-auto-match`
+
+</td>
+<td>
+
+Enables the youtube_auto_match command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-youtube-auto-match`
+
+</td>
+<td>
+
+Denies the youtube_auto_match command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-youtube-cancel-sign-in`
+
+</td>
+<td>
+
+Enables the youtube_cancel_sign_in command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-youtube-cancel-sign-in`
+
+</td>
+<td>
+
+Denies the youtube_cancel_sign_in command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-youtube-match-candidates`
+
+</td>
+<td>
+
+Enables the youtube_match_candidates command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-youtube-match-candidates`
+
+</td>
+<td>
+
+Denies the youtube_match_candidates command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-youtube-playlist-tracks`
+
+</td>
+<td>
+
+Enables the youtube_playlist_tracks command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-youtube-playlist-tracks`
+
+</td>
+<td>
+
+Denies the youtube_playlist_tracks command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-youtube-playlists`
+
+</td>
+<td>
+
+Enables the youtube_playlists command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-youtube-playlists`
+
+</td>
+<td>
+
+Denies the youtube_playlists command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-youtube-report`
+
+</td>
+<td>
+
+Enables the youtube_report command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-youtube-report`
+
+</td>
+<td>
+
+Denies the youtube_report command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-youtube-set-match`
+
+</td>
+<td>
+
+Enables the youtube_set_match command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-youtube-set-match`
+
+</td>
+<td>
+
+Denies the youtube_set_match command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-youtube-set-ready`
+
+</td>
+<td>
+
+Enables the youtube_set_ready command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-youtube-set-ready`
+
+</td>
+<td>
+
+Denies the youtube_set_ready command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-youtube-sign-in`
+
+</td>
+<td>
+
+Enables the youtube_sign_in command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-youtube-sign-in`
+
+</td>
+<td>
+
+Denies the youtube_sign_in command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-youtube-sign-out`
+
+</td>
+<td>
+
+Enables the youtube_sign_out command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-youtube-sign-out`
+
+</td>
+<td>
+
+Denies the youtube_sign_out command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-youtube-status`
+
+</td>
+<td>
+
+Enables the youtube_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-youtube-status`
+
+</td>
+<td>
+
+Denies the youtube_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-youtube-sync`
+
+</td>
+<td>
+
+Enables the youtube_sync command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-youtube-sync`
+
+</td>
+<td>
+
+Denies the youtube_sync command without any pre-configured scope.
 
 </td>
 </tr>

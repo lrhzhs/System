@@ -56,6 +56,19 @@ const COMMANDS: &[&str] = &[
     "apply_identity",
     "transcribe_lyrics",
     "cancel_transcription",
+    "youtube_status",
+    "youtube_sign_in",
+    "youtube_cancel_sign_in",
+    "youtube_sign_out",
+    "youtube_sync",
+    "youtube_playlists",
+    "youtube_playlist_tracks",
+    "play_youtube_playlist",
+    "youtube_match_candidates",
+    "youtube_set_match",
+    "youtube_auto_match",
+    "youtube_report",
+    "youtube_set_ready",
 ];
 
 fn main() {

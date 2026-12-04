@@ -631,6 +631,18 @@
           "markdownDescription": "Denies the play_tracks command without any pre-configured scope."
         },
         {
+          "description": "Enables the play_youtube_playlist command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-play-youtube-playlist",
+          "markdownDescription": "Enables the play_youtube_playlist command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the play_youtube_playlist command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-play-youtube-playlist",
+          "markdownDescription": "Denies the play_youtube_playlist command without any pre-configured scope."
+        },
+        {
           "description": "Enables the playlist_items command without any pre-configured scope.",
           "type": "string",
           "const": "allow-playlist-items",
@@ -979,10 +991,154 @@
           "markdownDescription": "Denies the transcribe_lyrics command without any pre-configured scope."
         },
         {
-          "description": "Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics and song recognition.\n#### This default permission set includes:\n\n- `allow-api-info`\n- `allow-list-folders`\n- `allow-add-folder`\n- `allow-pick-folder`\n- `allow-remove-folder`\n- `allow-android-audio-dirs`\n- `allow-request-audio-permission`\n- `allow-scan`\n- `allow-cancel-scan`\n- `allow-query-tracks`\n- `allow-query-track-ids`\n- `allow-get-tracks`\n- `allow-list-albums`\n- `allow-list-artists`\n- `allow-set-favorite`\n- `allow-list-playlists`\n- `allow-create-playlist`\n- `allow-rename-playlist`\n- `allow-delete-playlist`\n- `allow-playlist-items`\n- `allow-add-to-playlist`\n- `allow-remove-from-playlist`\n- `allow-move-in-playlist`\n- `allow-play-tracks`\n- `allow-play-playlist`\n- `allow-play-query`\n- `allow-enqueue`\n- `allow-queue-page`\n- `allow-queue-remove`\n- `allow-queue-move`\n- `allow-queue-clear`\n- `allow-queue-jump`\n- `allow-play`\n- `allow-pause`\n- `allow-toggle`\n- `allow-stop`\n- `allow-next`\n- `allow-previous`\n- `allow-seek`\n- `allow-set-volume`\n- `allow-set-shuffle`\n- `allow-set-repeat`\n- `allow-get-state`\n- `allow-set-eq`\n- `allow-set-sleep-timer`\n- `allow-get-lyrics`\n- `allow-refresh-lyrics`\n- `allow-import-lyrics`\n- `allow-remove-lyrics`\n- `allow-set-lyrics-offset`\n- `allow-set-lyrics-source`\n- `allow-get-lyrics-settings`\n- `allow-set-lyrics-settings`\n- `allow-identify-track`\n- `allow-apply-identity`\n- `allow-transcribe-lyrics`\n- `allow-cancel-transcription`",
+          "description": "Enables the youtube_auto_match command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-youtube-auto-match",
+          "markdownDescription": "Enables the youtube_auto_match command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the youtube_auto_match command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-youtube-auto-match",
+          "markdownDescription": "Denies the youtube_auto_match command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the youtube_cancel_sign_in command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-youtube-cancel-sign-in",
+          "markdownDescription": "Enables the youtube_cancel_sign_in command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the youtube_cancel_sign_in command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-youtube-cancel-sign-in",
+          "markdownDescription": "Denies the youtube_cancel_sign_in command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the youtube_match_candidates command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-youtube-match-candidates",
+          "markdownDescription": "Enables the youtube_match_candidates command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the youtube_match_candidates command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-youtube-match-candidates",
+          "markdownDescription": "Denies the youtube_match_candidates command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the youtube_playlist_tracks command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-youtube-playlist-tracks",
+          "markdownDescription": "Enables the youtube_playlist_tracks command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the youtube_playlist_tracks command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-youtube-playlist-tracks",
+          "markdownDescription": "Denies the youtube_playlist_tracks command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the youtube_playlists command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-youtube-playlists",
+          "markdownDescription": "Enables the youtube_playlists command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the youtube_playlists command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-youtube-playlists",
+          "markdownDescription": "Denies the youtube_playlists command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the youtube_report command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-youtube-report",
+          "markdownDescription": "Enables the youtube_report command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the youtube_report command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-youtube-report",
+          "markdownDescription": "Denies the youtube_report command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the youtube_set_match command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-youtube-set-match",
+          "markdownDescription": "Enables the youtube_set_match command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the youtube_set_match command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-youtube-set-match",
+          "markdownDescription": "Denies the youtube_set_match command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the youtube_set_ready command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-youtube-set-ready",
+          "markdownDescription": "Enables the youtube_set_ready command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the youtube_set_ready command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-youtube-set-ready",
+          "markdownDescription": "Denies the youtube_set_ready command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the youtube_sign_in command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-youtube-sign-in",
+          "markdownDescription": "Enables the youtube_sign_in command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the youtube_sign_in command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-youtube-sign-in",
+          "markdownDescription": "Denies the youtube_sign_in command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the youtube_sign_out command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-youtube-sign-out",
+          "markdownDescription": "Enables the youtube_sign_out command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the youtube_sign_out command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-youtube-sign-out",
+          "markdownDescription": "Denies the youtube_sign_out command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the youtube_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-youtube-status",
+          "markdownDescription": "Enables the youtube_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the youtube_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-youtube-status",
+          "markdownDescription": "Denies the youtube_status command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the youtube_sync command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-youtube-sync",
+          "markdownDescription": "Enables the youtube_sync command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the youtube_sync command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-youtube-sync",
+          "markdownDescription": "Denies the youtube_sync command without any pre-configured scope."
+        },
+        {
+          "description": "Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics, song recognition and YouTube playlists.\n#### This default permission set includes:\n\n- `allow-api-info`\n- `allow-list-folders`\n- `allow-add-folder`\n- `allow-pick-folder`\n- `allow-remove-folder`\n- `allow-android-audio-dirs`\n- `allow-request-audio-permission`\n- `allow-scan`\n- `allow-cancel-scan`\n- `allow-query-tracks`\n- `allow-query-track-ids`\n- `allow-get-tracks`\n- `allow-list-albums`\n- `allow-list-artists`\n- `allow-set-favorite`\n- `allow-list-playlists`\n- `allow-create-playlist`\n- `allow-rename-playlist`\n- `allow-delete-playlist`\n- `allow-playlist-items`\n- `allow-add-to-playlist`\n- `allow-remove-from-playlist`\n- `allow-move-in-playlist`\n- `allow-play-tracks`\n- `allow-play-playlist`\n- `allow-play-query`\n- `allow-enqueue`\n- `allow-queue-page`\n- `allow-queue-remove`\n- `allow-queue-move`\n- `allow-queue-clear`\n- `allow-queue-jump`\n- `allow-play`\n- `allow-pause`\n- `allow-toggle`\n- `allow-stop`\n- `allow-next`\n- `allow-previous`\n- `allow-seek`\n- `allow-set-volume`\n- `allow-set-shuffle`\n- `allow-set-repeat`\n- `allow-get-state`\n- `allow-set-eq`\n- `allow-set-sleep-timer`\n- `allow-get-lyrics`\n- `allow-refresh-lyrics`\n- `allow-import-lyrics`\n- `allow-remove-lyrics`\n- `allow-set-lyrics-offset`\n- `allow-set-lyrics-source`\n- `allow-get-lyrics-settings`\n- `allow-set-lyrics-settings`\n- `allow-identify-track`\n- `allow-apply-identity`\n- `allow-transcribe-lyrics`\n- `allow-cancel-transcription`\n- `allow-youtube-status`\n- `allow-youtube-sign-in`\n- `allow-youtube-cancel-sign-in`\n- `allow-youtube-sign-out`\n- `allow-youtube-sync`\n- `allow-youtube-playlists`\n- `allow-youtube-playlist-tracks`\n- `allow-play-youtube-playlist`\n- `allow-youtube-match-candidates`\n- `allow-youtube-set-match`\n- `allow-youtube-auto-match`\n- `allow-youtube-report`\n- `allow-youtube-set-ready`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics and song recognition.\n#### This default permission set includes:\n\n- `allow-api-info`\n- `allow-list-folders`\n- `allow-add-folder`\n- `allow-pick-folder`\n- `allow-remove-folder`\n- `allow-android-audio-dirs`\n- `allow-request-audio-permission`\n- `allow-scan`\n- `allow-cancel-scan`\n- `allow-query-tracks`\n- `allow-query-track-ids`\n- `allow-get-tracks`\n- `allow-list-albums`\n- `allow-list-artists`\n- `allow-set-favorite`\n- `allow-list-playlists`\n- `allow-create-playlist`\n- `allow-rename-playlist`\n- `allow-delete-playlist`\n- `allow-playlist-items`\n- `allow-add-to-playlist`\n- `allow-remove-from-playlist`\n- `allow-move-in-playlist`\n- `allow-play-tracks`\n- `allow-play-playlist`\n- `allow-play-query`\n- `allow-enqueue`\n- `allow-queue-page`\n- `allow-queue-remove`\n- `allow-queue-move`\n- `allow-queue-clear`\n- `allow-queue-jump`\n- `allow-play`\n- `allow-pause`\n- `allow-toggle`\n- `allow-stop`\n- `allow-next`\n- `allow-previous`\n- `allow-seek`\n- `allow-set-volume`\n- `allow-set-shuffle`\n- `allow-set-repeat`\n- `allow-get-state`\n- `allow-set-eq`\n- `allow-set-sleep-timer`\n- `allow-get-lyrics`\n- `allow-refresh-lyrics`\n- `allow-import-lyrics`\n- `allow-remove-lyrics`\n- `allow-set-lyrics-offset`\n- `allow-set-lyrics-source`\n- `allow-get-lyrics-settings`\n- `allow-set-lyrics-settings`\n- `allow-identify-track`\n- `allow-apply-identity`\n- `allow-transcribe-lyrics`\n- `allow-cancel-transcription`"
+          "markdownDescription": "Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics, song recognition and YouTube playlists.\n#### This default permission set includes:\n\n- `allow-api-info`\n- `allow-list-folders`\n- `allow-add-folder`\n- `allow-pick-folder`\n- `allow-remove-folder`\n- `allow-android-audio-dirs`\n- `allow-request-audio-permission`\n- `allow-scan`\n- `allow-cancel-scan`\n- `allow-query-tracks`\n- `allow-query-track-ids`\n- `allow-get-tracks`\n- `allow-list-albums`\n- `allow-list-artists`\n- `allow-set-favorite`\n- `allow-list-playlists`\n- `allow-create-playlist`\n- `allow-rename-playlist`\n- `allow-delete-playlist`\n- `allow-playlist-items`\n- `allow-add-to-playlist`\n- `allow-remove-from-playlist`\n- `allow-move-in-playlist`\n- `allow-play-tracks`\n- `allow-play-playlist`\n- `allow-play-query`\n- `allow-enqueue`\n- `allow-queue-page`\n- `allow-queue-remove`\n- `allow-queue-move`\n- `allow-queue-clear`\n- `allow-queue-jump`\n- `allow-play`\n- `allow-pause`\n- `allow-toggle`\n- `allow-stop`\n- `allow-next`\n- `allow-previous`\n- `allow-seek`\n- `allow-set-volume`\n- `allow-set-shuffle`\n- `allow-set-repeat`\n- `allow-get-state`\n- `allow-set-eq`\n- `allow-set-sleep-timer`\n- `allow-get-lyrics`\n- `allow-refresh-lyrics`\n- `allow-import-lyrics`\n- `allow-remove-lyrics`\n- `allow-set-lyrics-offset`\n- `allow-set-lyrics-source`\n- `allow-get-lyrics-settings`\n- `allow-set-lyrics-settings`\n- `allow-identify-track`\n- `allow-apply-identity`\n- `allow-transcribe-lyrics`\n- `allow-cancel-transcription`\n- `allow-youtube-status`\n- `allow-youtube-sign-in`\n- `allow-youtube-cancel-sign-in`\n- `allow-youtube-sign-out`\n- `allow-youtube-sync`\n- `allow-youtube-playlists`\n- `allow-youtube-playlist-tracks`\n- `allow-play-youtube-playlist`\n- `allow-youtube-match-candidates`\n- `allow-youtube-set-match`\n- `allow-youtube-auto-match`\n- `allow-youtube-report`\n- `allow-youtube-set-ready`"
         }
       ]
     }
