@@ -94,6 +94,15 @@ export interface PlaylistItem {
   ref: string;
   /** Resolved local track, or null if this device does not have the file. */
   track: Track | null;
+  /** v1.3: what the song is (title, artist, length in ms), for entries whose file is not here. */
+  hint?: SongHint | null;
+}
+
+/** v1.3 */
+export interface SongHint {
+  t: string;
+  a: string;
+  d: number;
 }
 
 export interface QueueEntry {
@@ -189,6 +198,10 @@ export interface MusicCoreEvents {
   youtubeSeek: YtCommand;
   /** v1.2: YouTube playlists changed (sync, sign-out). */
   youtubeSync: SyncReport;
+  /** v1.3: Nextcloud sync status changed (started, finished, failed). Reload playlists after it. */
+  sync: SyncStatus;
+  /** v1.3: progress of a music-file upload or download. */
+  syncTransfer: SyncTransfer;
 }
 
 // ------------------------------------------------------------- lyrics (v1.1)
@@ -297,4 +310,74 @@ export type YtReport =
 
 export interface YtCommand {
   seekMs: number;
+}
+
+// --------------------------------------------------------- Nextcloud sync (v1.3)
+
+/**
+ * Error codes of the sync commands (in the error text): nextcloudLogin, nextcloudForbidden,
+ * nextcloudNotFound, nextcloudFull, nextcloudNoFolder, nextcloudBadAddress, nextcloudNeedsHttps,
+ * nextcloudMissing, syncNewerVersion, syncBusy, syncTransferRunning, network.
+ */
+export interface SyncStatus {
+  /** Server, user and app password are known. */
+  configured: boolean;
+  server: string;
+  user: string;
+  deviceId: string;
+  deviceName: string;
+  /** Music files of playlists and favorites are uploaded (off unless the user turns it on). */
+  uploadFiles: boolean;
+  /** The app password is kept by Windows Credential Manager / Android Keystore. */
+  secureStorage: boolean;
+  running: boolean;
+  lastSync: number;
+  /** Code of the last failure; null after a successful sync. */
+  lastError: string | null;
+  transfer: SyncTransfer | null;
+}
+
+export interface SyncTransfer {
+  kind: "upload" | "download";
+  done: number;
+  total: number;
+  bytes: number;
+  totalBytes: number;
+  title: string;
+}
+
+/**
+ * One line of the sync log. kind / detail:
+ * - "conflict": detail "playlist|<device>", "favorite|<device>", "settings|<device>" — whose version was kept ("this" = this device)
+ * - "sync": detail "<playlists>|<songs>" received
+ * - "upload" / "download": detail = number of files
+ * - "error": detail = error code
+ */
+export interface SyncLogEntry {
+  id: number;
+  at: number;
+  kind: "conflict" | "sync" | "upload" | "download" | "error";
+  item: string;
+  detail: string;
+}
+
+export interface SyncDevice {
+  id: string;
+  name: string;
+  platform: string;
+  updatedAt: number;
+  tracks: number;
+}
+
+/** A song of a playlist that is not on this device. */
+export interface MissingSong {
+  uid: string;
+  title: string;
+  artist: string;
+  ext: string;
+  size: number;
+  /** Device that has it. */
+  device: string | null;
+  /** Its file is in the Nextcloud and can be downloaded. */
+  available: boolean;
 }

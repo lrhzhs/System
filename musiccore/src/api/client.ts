@@ -27,6 +27,11 @@ import type {
   Track,
   TrackQuery,
   SyncReport,
+  SyncStatus,
+  SyncTransfer,
+  SyncLogEntry,
+  SyncDevice,
+  MissingSong,
   YtCommand,
   YtPlaylistRow,
   YtReport,
@@ -34,7 +39,7 @@ import type {
 } from "./types";
 
 /** Version of this interface. Major = breaking change; FocusForest checks it with `isCompatible`. */
-export const MUSICCORE_API_VERSION = "1.2.0";
+export const MUSICCORE_API_VERSION = "1.3.0";
 
 export function isCompatible(required: string, actual: string = MUSICCORE_API_VERSION): boolean {
   const [rMaj, rMin = 0] = required.split(".").map(Number);
@@ -88,6 +93,8 @@ export class MusicCore {
       listen<ScanReport>("musiccore://scan-done", (e) => this.emit("scanDone", e.payload)),
       listen<YtCommand>("musiccore://youtube", (e) => this.emit("youtubeSeek", e.payload)),
       listen<SyncReport>("musiccore://youtube-sync", (e) => this.emit("youtubeSync", e.payload)),
+      listen<SyncStatus>("musiccore://sync", (e) => this.emit("sync", e.payload)),
+      listen<SyncTransfer>("musiccore://sync-transfer", (e) => this.emit("syncTransfer", e.payload)),
     ]);
   }
 
@@ -197,6 +204,28 @@ export class MusicCore {
   /** faster-whisper transcription (desktop, when enabled). Can take minutes. */
   transcribeLyrics = (trackId: number) => call<Lyrics | null>("transcribe_lyrics", { trackId });
   cancelTranscription = () => call<void>("cancel_transcription");
+
+  // ------------------------------------------------- Nextcloud sync (v1.3)
+  // Playlists, favorites, play counts, lyrics fixes and settings travel between devices through
+  // the user's Nextcloud (FocusForest's account). Music files only if `uploadFiles` is on.
+
+  syncStatus = () => call<SyncStatus>("sync_status");
+  /** Checks the account with the server, keeps the app password in the system's protected storage, syncs. */
+  syncSetAccount = (server: string, user: string, appPassword: string) =>
+    call<SyncStatus>("sync_set_account", { server, user, appPassword });
+  /** Stops syncing on this device. Deletes nothing (neither here nor in the Nextcloud). */
+  syncForgetAccount = () => call<SyncStatus>("sync_forget_account");
+  syncNow = () => call<SyncStatus>("sync_now");
+  syncSetOptions = (options: { deviceName?: string; uploadFiles?: boolean }) =>
+    call<SyncStatus>("sync_set_options", { deviceName: options.deviceName, uploadFiles: options.uploadFiles });
+  syncLog = (limit = 100) => call<SyncLogEntry[]>("sync_log", { limit });
+  syncDevices = () => call<SyncDevice[]>("sync_devices");
+  syncMissing = (playlistId: string) => call<MissingSong[]>("sync_missing", { playlistId });
+  /** Downloads the playlist's missing songs another device uploaded; returns how many. */
+  syncDownloadMissing = (playlistId: string) => call<number>("sync_download_missing", { playlistId });
+  syncCancelTransfer = () => call<void>("sync_cancel_transfer");
+  /** Deletes the uploaded music files from the Nextcloud and turns uploading off. */
+  syncRemoveUploads = () => call<SyncStatus>("sync_remove_uploads");
 
   // ------------------------------------------------------ YouTube (v1.2)
   // Videos play only in the official YouTube player (<YouTubeDock>); nothing is downloaded.
