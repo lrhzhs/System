@@ -1,5 +1,11 @@
 //! Player: queue, play state, play counting, sleep timer and persistence.
 //! The engine only plays a list; every decision lives here, identical on desktop and Android.
+//!
+//! YouTube videos in the queue (negative ids) are not played by the engine: the official
+//! embedded player in the UI plays them and reports back ([`Player::youtube_report`]).
+//! The engine then holds only the run of local songs up to the next video ("segment"),
+//! so it stops there instead of playing past it. A queue without videos is handed over
+//! whole, as before (gapless, repeat).
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -18,6 +24,10 @@ use crate::API_VERSION;
 
 pub const STATE_EVENT: &str = "musiccore://state";
 pub const PLAYER_EVENT: &str = "musiccore://event";
+/// Commands for the YouTube player in the UI that the state cannot express (seek).
+pub const YOUTUBE_EVENT: &str = "musiccore://youtube";
+/// The position the UI reports may drift this far before everyone is told.
+const DRIFT_MS: i64 = 1_500;
 
 /// A play counts once it ran for half the song or four minutes (whichever is first).
 const COUNT_MAX_MS: u64 = 240_000;
@@ -74,6 +84,35 @@ pub enum PlayerEvent {
     Error { message: String, track: Option<Track> },
 }
 
+/// What the YouTube player in the UI reports.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum YtReport {
+    #[serde(rename_all = "camelCase")]
+    Playing {
+        position_ms: u64,
+    },
+    #[serde(rename_all = "camelCase")]
+    Paused {
+        position_ms: u64,
+    },
+    #[serde(rename_all = "camelCase")]
+    Progress {
+        position_ms: u64,
+    },
+    Ended,
+    /// The player's error code (101/150: the owner does not allow embedding; 100: removed).
+    Error {
+        code: i64,
+    },
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct YtCommand {
+    seek_ms: u64,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct QueueEntry {
@@ -105,6 +144,36 @@ struct State {
     queue_version: u64,
     current: Option<Track>,
     restore_ms: u64,
+    /// Queue index of the engine's entry 0, and how many entries the engine holds.
+    seg_start: usize,
+    seg_len: usize,
+    /// The current entry is a YouTube video, played by the UI.
+    external: bool,
+    ext_pos_ms: u64,
+    ext_pos_at: i64,
+    /// A visible window shows the YouTube player. YouTube may not play in the background,
+    /// so without it videos are paused or skipped.
+    yt_ready: bool,
+}
+
+fn is_video(id: i64) -> bool {
+    id < 0
+}
+
+/// The engine's part of the queue: all of it when there is no YouTube video in it,
+/// otherwise the local songs from the current one up to the next video.
+fn segment(q: &Queue) -> (usize, usize, Repeat) {
+    let ids = q.ids();
+    let Some(pos) = q.pos() else { return (0, 0, q.repeat()) };
+    if !ids.iter().copied().any(is_video) {
+        return (0, ids.len(), q.repeat());
+    }
+    let mut end = pos;
+    while end + 1 < ids.len() && !is_video(ids[end + 1]) {
+        end += 1;
+    }
+    let r = if q.repeat() == Repeat::One { Repeat::One } else { Repeat::Off };
+    (pos, end - pos + 1, r)
 }
 
 pub struct Player<R: Runtime> {
@@ -143,6 +212,12 @@ impl<R: Runtime> Player<R> {
                 queue_version: 1,
                 current,
                 restore_ms: p.position_ms,
+                seg_start: 0,
+                seg_len: 0,
+                external: false,
+                ext_pos_ms: 0,
+                ext_pos_at: 0,
+                yt_ready: false,
             }),
             sleep_token: AtomicU64::new(0),
         }
@@ -175,6 +250,14 @@ impl<R: Runtime> Player<R> {
     }
 
     fn position(&self, st: &State) -> u64 {
+        if st.external {
+            let mut p = st.ext_pos_ms;
+            if st.status == Status::Playing {
+                p += (now_ms() - st.ext_pos_at).max(0) as u64;
+            }
+            let dur = st.current.as_ref().map(|t| t.duration_ms).unwrap_or(0);
+            return if dur > 0 { p.min(dur) } else { p };
+        }
         if st.loaded {
             self.engine.position_ms()
         } else {
@@ -225,6 +308,41 @@ impl<R: Runtime> Player<R> {
         self.publish(&st, None);
     }
 
+    /// YouTube videos deleted from the library (disconnect, 30-day rule) leave the queue.
+    pub fn drop_missing(&self) {
+        let mut st = lock(&self.st);
+        let ids = st.queue.ids();
+        let videos: Vec<i64> = ids.iter().copied().filter(|i| is_video(*i)).collect();
+        let known: std::collections::HashSet<i64> =
+            lock(&self.lib).tracks_by_ids(&videos).unwrap_or_default().into_iter().map(|t| t.id).collect();
+        let gone: Vec<usize> = ids.iter().enumerate().filter(|(_, id)| is_video(**id) && !known.contains(id)).map(|(i, _)| i).collect();
+        if gone.is_empty() {
+            self.refresh_current(&mut st);
+            self.publish(&st, None);
+            return;
+        }
+        let mut was_current = false;
+        for i in gone.into_iter().rev() {
+            was_current |= st.queue.remove(i);
+        }
+        st.queue_version += 1;
+        if st.queue.is_empty() {
+            self.engine.stop();
+            st.loaded = false;
+            st.external = false;
+            st.status = Status::Stopped;
+            st.current = None;
+        } else if was_current {
+            st.external = false;
+            self.load(&mut st, 0, false);
+        } else {
+            self.resegment(&mut st);
+        }
+        self.persist(&st);
+        let ev = was_current.then(|| Self::changed_track(&st));
+        self.publish(&st, ev);
+    }
+
     /// Save on exit.
     pub fn save(&self) {
         let st = lock(&self.st);
@@ -244,21 +362,54 @@ impl<R: Runtime> Player<R> {
     /// Before leaving a song early: count it if it ran long enough.
     fn maybe_count(&self, st: &mut State) {
         let Some(dur) = st.current.as_ref().map(|t| t.duration_ms) else { return };
-        if dur > 0 && st.loaded && self.engine.position_ms() >= COUNT_MAX_MS.min(dur / 2) {
+        if dur > 0 && (st.loaded || st.external) && self.position(st) >= COUNT_MAX_MS.min(dur / 2) {
             self.record_play(st);
         }
     }
 
-    /// Hands the whole queue to the engine and starts the current entry.
+    /// Starts the current entry: hands the engine its segment, or the UI a YouTube video.
     fn load(&self, st: &mut State, start_ms: u64, play: bool) {
         let Some(pos) = st.queue.pos() else {
             self.engine.stop();
             st.loaded = false;
+            st.external = false;
             st.status = Status::Stopped;
             return;
         };
-        let items = self.items(&st.queue.ids());
-        self.engine.set_list(items, pos, start_ms, play, st.queue.repeat());
+        let ids = st.queue.ids();
+        if is_video(ids[pos]) {
+            if play && !st.yt_ready {
+                // No visible YouTube player (window hidden or minimised): play the next local
+                // song instead, or wait here paused.
+                let _ = self.app.emit(PLAYER_EVENT, &PlayerEvent::Error { message: "youtubeHidden".into(), track: None });
+                let n = ids.len();
+                let wrap = st.queue.repeat() == Repeat::All;
+                let next_local = (1..n).map(|k| pos + k).filter(|i| wrap || *i < n).map(|i| i % n).find(|i| !is_video(ids[*i]));
+                if let Some(i) = next_local {
+                    st.queue.jump(i);
+                    self.load(st, 0, true);
+                    return;
+                }
+                return self.load(st, start_ms, false);
+            }
+            self.engine.stop();
+            st.loaded = false;
+            st.external = true;
+            st.ext_pos_ms = start_ms;
+            st.ext_pos_at = now_ms();
+            st.awaiting_start = false;
+            st.counted = false;
+            st.restore_ms = 0;
+            st.status = if play { Status::Playing } else { Status::Paused };
+            self.refresh_current(st);
+            return;
+        }
+        st.external = false;
+        let (start, len, repeat) = segment(&st.queue);
+        let items = self.items(&ids[start..start + len]);
+        self.engine.set_list(items, pos - start, start_ms, play, repeat);
+        st.seg_start = start;
+        st.seg_len = len;
         st.loaded = true;
         st.awaiting_start = play;
         st.counted = false;
@@ -267,23 +418,33 @@ impl<R: Runtime> Player<R> {
         self.refresh_current(st);
     }
 
-    /// The queue changed around a song that keeps playing.
-    fn sync_list(&self, st: &mut State) {
-        st.queue_version += 1;
-        if st.loaded {
+    /// The queue or repeat mode changed around a song that keeps playing.
+    fn resegment(&self, st: &mut State) {
+        if st.loaded && !st.external {
             if let Some(pos) = st.queue.pos() {
-                self.engine.update_list(self.items(&st.queue.ids()), pos, st.queue.repeat());
+                let (start, len, repeat) = segment(&st.queue);
+                let ids = st.queue.ids();
+                self.engine.update_list(self.items(&ids[start..start + len]), pos - start, repeat);
+                st.seg_start = start;
+                st.seg_len = len;
             }
         }
     }
 
+    fn sync_list(&self, st: &mut State) {
+        st.queue_version += 1;
+        self.resegment(st);
+    }
+
     fn jump_engine(&self, st: &mut State, play: bool) {
-        if !st.loaded {
+        let Some(pos) = st.queue.pos() else { return };
+        let in_segment = st.loaded && !st.external && pos >= st.seg_start && pos < st.seg_start + st.seg_len;
+        if !in_segment {
             self.load(st, 0, play);
             return;
         }
-        if let Some(pos) = st.queue.pos() {
-            self.engine.jump(pos, play);
+        {
+            self.engine.jump(pos - st.seg_start, play);
             st.awaiting_start = play;
             st.counted = false;
             st.status = if play { Status::Playing } else { Status::Paused };
@@ -333,11 +494,14 @@ impl<R: Runtime> Player<R> {
         if st.queue.is_empty() || st.status == Status::Playing {
             return;
         }
-        if st.loaded {
+        if st.external && st.yt_ready {
+            st.status = Status::Playing;
+            st.ext_pos_at = now_ms();
+        } else if st.loaded {
             self.engine.play();
             st.status = Status::Playing;
         } else {
-            let start = st.restore_ms;
+            let start = if st.external { st.ext_pos_ms } else { st.restore_ms };
             self.load(&mut st, start, true);
         }
         let ev = PlayerEvent::Resumed { track: st.current.clone() };
@@ -348,6 +512,10 @@ impl<R: Runtime> Player<R> {
         let mut st = lock(&self.st);
         if st.status != Status::Playing {
             return;
+        }
+        if st.external {
+            st.ext_pos_ms = self.position(&st);
+            st.ext_pos_at = now_ms();
         }
         self.engine.pause();
         st.status = Status::Paused;
@@ -370,6 +538,7 @@ impl<R: Runtime> Player<R> {
         self.maybe_count(&mut st);
         self.engine.stop();
         st.loaded = false;
+        st.external = false;
         st.restore_ms = 0;
         st.status = Status::Stopped;
         self.persist(&st);
@@ -390,6 +559,10 @@ impl<R: Runtime> Player<R> {
 
     pub fn previous(&self) {
         let mut st = lock(&self.st);
+        if st.external && self.position(&st) > RESTART_THRESHOLD_MS {
+            self.seek_external(&mut st, 0);
+            return;
+        }
         if st.loaded && self.engine.position_ms() > RESTART_THRESHOLD_MS {
             self.engine.seek(0);
             self.publish(&st, None);
@@ -422,8 +595,18 @@ impl<R: Runtime> Player<R> {
         }
     }
 
+    fn seek_external(&self, st: &mut State, ms: u64) {
+        st.ext_pos_ms = ms;
+        st.ext_pos_at = now_ms();
+        let _ = self.app.emit(YOUTUBE_EVENT, &YtCommand { seek_ms: ms });
+        self.publish(st, None);
+    }
+
     pub fn seek(&self, ms: u64) {
         let mut st = lock(&self.st);
+        if st.external {
+            return self.seek_external(&mut st, ms);
+        }
         if st.loaded {
             self.engine.seek(ms);
         } else {
@@ -451,11 +634,7 @@ impl<R: Runtime> Player<R> {
     pub fn set_repeat(&self, r: Repeat) {
         let mut st = lock(&self.st);
         st.queue.set_repeat(r);
-        if st.loaded {
-            if let Some(pos) = st.queue.pos() {
-                self.engine.update_list(self.items(&st.queue.ids()), pos, r);
-            }
-        }
+        self.resegment(&mut st);
         self.persist(&st);
         self.publish(&st, None);
     }
@@ -485,6 +664,7 @@ impl<R: Runtime> Player<R> {
         if st.queue.is_empty() {
             self.engine.stop();
             st.loaded = false;
+            st.external = false;
             st.status = Status::Stopped;
             st.queue_version += 1;
             st.current = None;
@@ -514,6 +694,7 @@ impl<R: Runtime> Player<R> {
         self.engine.stop();
         st.queue.clear();
         st.loaded = false;
+        st.external = false;
         st.status = Status::Stopped;
         st.current = None;
         st.queue_version += 1;
@@ -561,10 +742,125 @@ impl<R: Runtime> Player<R> {
         self.publish(&st, None);
     }
 
+    // ---------------------------------------------------------------- YouTube
+
+    /// The UI shows (true) or no longer shows (false) the YouTube player in a visible window.
+    /// Hidden: a playing video pauses, as YouTube does not allow background playback.
+    pub fn set_youtube_ready(&self, ready: bool) {
+        let mut st = lock(&self.st);
+        if st.yt_ready == ready {
+            return;
+        }
+        st.yt_ready = ready;
+        if !ready && st.external && st.status == Status::Playing {
+            st.ext_pos_ms = self.position(&st);
+            st.ext_pos_at = now_ms();
+            st.status = Status::Paused;
+            self.persist(&st);
+            let ev = PlayerEvent::Paused { track: st.current.clone() };
+            self.publish(&st, Some(ev));
+        }
+    }
+
+    /// What the YouTube player reports about `video_id`. Reports about another video
+    /// (late, after a skip) are ignored.
+    pub fn youtube_report(&self, video_id: &str, r: YtReport) {
+        let mut st = lock(&self.st);
+        let current = st.current.as_ref().and_then(|t| t.youtube.as_ref()).map(|y| y.video_id.as_str());
+        if !st.external || current != Some(video_id) {
+            return;
+        }
+        let drift = |st: &State, p: u64| (self.position(st) as i64 - p as i64).abs() > DRIFT_MS;
+        match r {
+            YtReport::Playing { position_ms } => {
+                let moved = drift(&st, position_ms);
+                st.ext_pos_ms = position_ms;
+                st.ext_pos_at = now_ms();
+                if st.status != Status::Playing {
+                    // Started from the player's own controls.
+                    st.status = Status::Playing;
+                    let ev = PlayerEvent::Resumed { track: st.current.clone() };
+                    self.publish(&st, Some(ev));
+                } else if moved {
+                    self.publish(&st, None);
+                }
+            }
+            YtReport::Paused { position_ms } => {
+                st.ext_pos_ms = position_ms;
+                st.ext_pos_at = now_ms();
+                if st.status == Status::Playing {
+                    st.status = Status::Paused;
+                    self.persist(&st);
+                    let ev = PlayerEvent::Paused { track: st.current.clone() };
+                    self.publish(&st, Some(ev));
+                }
+            }
+            YtReport::Progress { position_ms } => {
+                let moved = drift(&st, position_ms);
+                st.ext_pos_ms = position_ms;
+                st.ext_pos_at = now_ms();
+                if moved {
+                    self.publish(&st, None);
+                }
+            }
+            YtReport::Ended => {
+                self.record_play(&mut st);
+                st.errors_in_row = 0;
+                let stop_here = st.sleep.as_ref().is_some_and(|s| s.end_of_track);
+                if stop_here {
+                    st.sleep = None;
+                    self.sleep_token.fetch_add(1, Ordering::SeqCst);
+                }
+                if st.queue.repeat() == Repeat::One {
+                    self.load(&mut st, 0, !stop_here);
+                    self.seek_external(&mut st, 0);
+                } else if st.queue.next_track().is_some() {
+                    self.load(&mut st, 0, !stop_here);
+                    self.persist(&st);
+                    let ev = Self::changed_track(&st);
+                    self.publish(&st, Some(ev));
+                } else {
+                    st.external = false;
+                    st.status = Status::Stopped;
+                    st.restore_ms = 0;
+                    st.queue.jump(0);
+                    self.refresh_current(&mut st);
+                    self.persist(&st);
+                    self.publish(&st, Some(PlayerEvent::Ended));
+                }
+            }
+            YtReport::Error { code } => {
+                let track = st.current.clone();
+                let _ = self.app.emit(PLAYER_EVENT, &PlayerEvent::Error { message: format!("youtube:{code}"), track });
+                st.errors_in_row += 1;
+                let give_up = st.errors_in_row >= st.queue.len().max(1);
+                if !give_up && st.queue.next_track().is_some() {
+                    self.load(&mut st, 0, true);
+                    let ev = Self::changed_track(&st);
+                    self.publish(&st, Some(ev));
+                } else {
+                    st.external = false;
+                    st.status = Status::Stopped;
+                    self.publish(&st, Some(PlayerEvent::Stopped));
+                }
+            }
+        }
+    }
+
     // ---------------------------------------------------------- engine events
 
     pub fn on_engine_event(&self, ev: EngineEvent) {
         let mut st = lock(&self.st);
+        if st.external || (!st.loaded && !matches!(ev, EngineEvent::External { .. })) {
+            // A late event from before a YouTube video took over, or after a stop.
+            return;
+        }
+        // Engine indices count from the start of its segment.
+        let ev = match ev {
+            EngineEvent::Started { index } => EngineEvent::Started { index: st.seg_start + index },
+            EngineEvent::Error { index, message } => EngineEvent::Error { index: st.seg_start + index, message },
+            e => e,
+        };
         match ev {
             EngineEvent::Started { index } => {
                 st.errors_in_row = 0;
@@ -603,6 +899,29 @@ impl<R: Runtime> Player<R> {
             }
             EngineEvent::Ended => {
                 self.record_play(&mut st);
+                // The segment ended at a YouTube video (or wraps around to one): go on there.
+                let seg_end = st.seg_start + st.seg_len;
+                let n = st.queue.len();
+                let next = if seg_end < n {
+                    Some(seg_end)
+                } else if st.queue.repeat() == Repeat::All && st.seg_len < n {
+                    Some(0)
+                } else {
+                    None
+                };
+                if let Some(i) = next {
+                    st.queue.jump(i);
+                    let stop_here = st.sleep.as_ref().is_some_and(|s| s.end_of_track);
+                    if stop_here {
+                        st.sleep = None;
+                        self.sleep_token.fetch_add(1, Ordering::SeqCst);
+                    }
+                    self.load(&mut st, 0, !stop_here);
+                    self.persist(&st);
+                    let ev = Self::changed_track(&st);
+                    self.publish(&st, Some(ev));
+                    return;
+                }
                 st.loaded = false;
                 st.status = Status::Stopped;
                 st.restore_ms = 0;
