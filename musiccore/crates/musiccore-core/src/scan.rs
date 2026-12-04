@@ -64,10 +64,7 @@ pub fn scan_folder(
     let mut pending: Vec<Pending> = Vec::with_capacity(BATCH);
     let mut prog = ScanProgress { folder: folder.path.clone(), ..Default::default() };
 
-    let walker = WalkDir::new(root)
-        .follow_links(false)
-        .into_iter()
-        .filter_entry(|e| e.depth() == 0 || !hidden(e.file_name()));
+    let walker = WalkDir::new(root).follow_links(false).into_iter().filter_entry(|e| e.depth() == 0 || !hidden(e.file_name()));
     for entry in walker {
         if cancel.load(Ordering::Relaxed) {
             break;
@@ -88,12 +85,7 @@ pub fn scan_folder(
         let key = path.to_string_lossy().to_string();
         let Ok(meta) = entry.metadata() else { continue };
         let size = meta.len();
-        let mtime = meta
-            .modified()
-            .ok()
-            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-            .map(|d| d.as_secs() as i64)
-            .unwrap_or(0);
+        let mtime = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0);
         seen.insert(key.clone());
         report.scanned += 1;
         prog.seen += 1;
@@ -120,7 +112,7 @@ pub fn scan_folder(
                 flush(lib, folder.id, &mut pending, report)?;
             }
         }
-        if prog.seen % PROGRESS_EVERY == 0 {
+        if prog.seen.is_multiple_of(PROGRESS_EVERY) {
             progress(prog.clone());
         }
     }

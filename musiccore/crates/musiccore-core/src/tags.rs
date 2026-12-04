@@ -15,9 +15,7 @@ use crate::{Error, Result};
 fn open(path: &Path, cover: bool) -> Result<lofty::file::TaggedFile> {
     let mut opts = ParseOptions::new();
     opts.read_cover_art(cover);
-    Probe::open(path)
-        .and_then(|p| p.options(opts).read())
-        .map_err(|e| Error::Tags(e.to_string()))
+    Probe::open(path).and_then(|p| p.options(opts).read()).map_err(|e| Error::Tags(e.to_string()))
 }
 
 fn best_tag(f: &lofty::file::TaggedFile) -> Option<&Tag> {
@@ -56,11 +54,8 @@ fn year_of(tag: &Tag) -> Option<u32> {
 pub fn read_tags(path: &Path) -> Result<TagInfo> {
     let f = open(path, false)?;
     let props = f.properties();
-    let mut info = TagInfo {
-        duration_ms: props.duration().as_millis() as u64,
-        codec: codec_name(f.file_type()).to_string(),
-        ..Default::default()
-    };
+    let mut info =
+        TagInfo { duration_ms: props.duration().as_millis() as u64, codec: codec_name(f.file_type()).to_string(), ..Default::default() };
     if let Some(tag) = best_tag(&f) {
         info.title = clean(tag.title());
         info.artist = clean(tag.artist());
@@ -82,9 +77,7 @@ pub fn read_tags(path: &Path) -> Result<TagInfo> {
 pub fn read_embedded_lyrics(path: &Path) -> Option<String> {
     let f = open(path, false).ok()?;
     let tag = best_tag(&f)?;
-    tag.get_string(ItemKey::Lyrics)
-        .or_else(|| tag.get_string(ItemKey::UnsyncLyrics))
-        .map(str::to_string)
+    tag.get_string(ItemKey::Lyrics).or_else(|| tag.get_string(ItemKey::UnsyncLyrics)).map(str::to_string)
 }
 
 const FOLDER_COVERS: &[&str] = &["cover", "folder", "front", "album", "albumart"];

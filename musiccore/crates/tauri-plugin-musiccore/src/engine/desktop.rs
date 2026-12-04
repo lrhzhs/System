@@ -233,11 +233,7 @@ impl Worker {
         let item = self.items.get(i)?.clone();
         let opened = File::open(&item.path).map_err(|e| e.to_string()).and_then(|f| {
             let len = f.metadata().map(|m| m.len()).unwrap_or(0);
-            let hint = std::path::Path::new(&item.path)
-                .extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or("")
-                .to_ascii_lowercase();
+            let hint = std::path::Path::new(&item.path).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
             Decoder::builder()
                 .with_data(BufReader::new(f))
                 .with_byte_len(len)

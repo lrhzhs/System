@@ -104,9 +104,6 @@ impl<R: Runtime> Engine for AndroidEngine<R> {
         self.call("setEq", serde_json::to_value(eq).unwrap_or_default());
     }
     fn position_ms(&self) -> u64 {
-        self.handle
-            .run_mobile_plugin::<Position>("position", serde_json::json!({}))
-            .map(|p| p.position_ms)
-            .unwrap_or(0)
+        self.handle.run_mobile_plugin::<Position>("position", serde_json::json!({})).map(|p| p.position_ms).unwrap_or(0)
     }
 }

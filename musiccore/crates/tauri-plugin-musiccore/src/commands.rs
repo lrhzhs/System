@@ -15,7 +15,6 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 use crate::player::{QueueEntry, Snapshot};
 use crate::{Error, MusicCore, Result, API_VERSION};
 
-
 fn lib<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
@@ -266,14 +265,24 @@ pub(crate) async fn move_in_playlist<R: Runtime>(app: AppHandle<R>, id: String, 
 // -------------------------------------------------------------------- queue
 
 #[tauri::command]
-pub(crate) async fn play_tracks<R: Runtime>(app: AppHandle<R>, track_ids: Vec<i64>, start_index: Option<usize>, shuffle: Option<bool>) -> Result<()> {
+pub(crate) async fn play_tracks<R: Runtime>(
+    app: AppHandle<R>,
+    track_ids: Vec<i64>,
+    start_index: Option<usize>,
+    shuffle: Option<bool>,
+) -> Result<()> {
     let mc = app.state::<MusicCore<R>>();
     mc.player.play_ids(&track_ids, start_index.unwrap_or(0), shuffle);
     Ok(())
 }
 
 #[tauri::command]
-pub(crate) async fn play_playlist<R: Runtime>(app: AppHandle<R>, id: String, start_index: Option<usize>, shuffle: Option<bool>) -> Result<()> {
+pub(crate) async fn play_playlist<R: Runtime>(
+    app: AppHandle<R>,
+    id: String,
+    start_index: Option<usize>,
+    shuffle: Option<bool>,
+) -> Result<()> {
     let mc = app.state::<MusicCore<R>>();
     let ids = lib(&mc.lib).playlist_track_ids(&id)?;
     if ids.is_empty() {
@@ -284,7 +293,12 @@ pub(crate) async fn play_playlist<R: Runtime>(app: AppHandle<R>, id: String, sta
 }
 
 #[tauri::command]
-pub(crate) async fn play_query<R: Runtime>(app: AppHandle<R>, query: TrackQuery, start_index: Option<usize>, shuffle: Option<bool>) -> Result<()> {
+pub(crate) async fn play_query<R: Runtime>(
+    app: AppHandle<R>,
+    query: TrackQuery,
+    start_index: Option<usize>,
+    shuffle: Option<bool>,
+) -> Result<()> {
     let mc = app.state::<MusicCore<R>>();
     let ids = lib(&mc.lib).query_ids(&query)?;
     mc.player.play_ids(&ids, start_index.unwrap_or(0), shuffle);

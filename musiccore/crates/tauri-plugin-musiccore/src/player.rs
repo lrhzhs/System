@@ -163,7 +163,9 @@ impl<R: Runtime> Player<R> {
                     album: t.album.clone(),
                     duration_ms: t.duration_ms,
                 },
-                None => EngineItem { path: String::new(), title: String::new(), artist: String::new(), album: String::new(), duration_ms: 0 },
+                None => {
+                    EngineItem { path: String::new(), title: String::new(), artist: String::new(), album: String::new(), duration_ms: 0 }
+                }
             })
             .collect()
     }
@@ -466,11 +468,7 @@ impl<R: Runtime> Player<R> {
         let slice = if offset < end { &ids[offset..end] } else { &[] };
         let tracks = lock(&self.lib).tracks_by_ids(slice).unwrap_or_default();
         let map: std::collections::HashMap<i64, Track> = tracks.into_iter().map(|t| (t.id, t)).collect();
-        let items = slice
-            .iter()
-            .enumerate()
-            .map(|(i, id)| QueueEntry { index: offset + i, track: map.get(id).cloned() })
-            .collect();
+        let items = slice.iter().enumerate().map(|(i, id)| QueueEntry { index: offset + i, track: map.get(id).cloned() }).collect();
         Page { total: total as u32, offset: offset as u32, items }
     }
 
@@ -530,10 +528,7 @@ impl<R: Runtime> Player<R> {
         };
         if let Some(SleepState { ends_at: Some(at), .. }) = st.sleep {
             let app = self.app.clone();
-            std::thread::Builder::new()
-                .name("musiccore-sleep".into())
-                .spawn(move || sleep_worker::<R>(app, token, at))
-                .ok();
+            std::thread::Builder::new().name("musiccore-sleep".into()).spawn(move || sleep_worker::<R>(app, token, at)).ok();
         }
         self.publish(&st, None);
     }

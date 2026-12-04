@@ -5,10 +5,10 @@ use musiccore_core::eq::EqSettings;
 use musiccore_core::queue::Repeat;
 use serde::Serialize;
 
-#[cfg(desktop)]
-pub mod desktop;
 #[cfg(target_os = "android")]
 pub mod android;
+#[cfg(desktop)]
+pub mod desktop;
 
 /// One entry of the play-order list handed to the engine.
 #[derive(Debug, Clone, Serialize)]

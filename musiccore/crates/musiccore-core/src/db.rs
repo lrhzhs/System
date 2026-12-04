@@ -120,10 +120,7 @@ fn like_escape(w: &str) -> String {
 
 fn new_id() -> String {
     static N: AtomicU64 = AtomicU64::new(0);
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     let seed = format!("{nanos}:{}:{}", N.fetch_add(1, Ordering::Relaxed), std::process::id());
     format!("{:016x}", xxh3_64(seed.as_bytes()))
 }
@@ -132,7 +129,11 @@ fn new_id() -> String {
 fn norm(p: &str) -> String {
     let s = p.replace('\\', "/");
     let s = s.trim_end_matches('/');
-    if s.is_empty() { "/".into() } else { s.to_string() }
+    if s.is_empty() {
+        "/".into()
+    } else {
+        s.to_string()
+    }
 }
 
 fn is_inside(child: &str, parent: &str) -> bool {
@@ -177,30 +178,23 @@ impl Library {
     // ---------------------------------------------------------------- settings
 
     pub fn get_setting<T: DeserializeOwned>(&self, key: &str) -> Option<T> {
-        let raw: Option<String> = self
-            .conn
-            .query_row("SELECT value FROM meta WHERE key=?1", [key], |r| r.get(0))
-            .optional()
-            .ok()
-            .flatten();
+        let raw: Option<String> = self.conn.query_row("SELECT value FROM meta WHERE key=?1", [key], |r| r.get(0)).optional().ok().flatten();
         raw.and_then(|s| serde_json::from_str(&s).ok())
     }
 
     pub fn set_setting<T: Serialize + ?Sized>(&self, key: &str, value: &T) -> Result<()> {
         let v = serde_json::to_string(value)?;
-        self.conn.execute(
-            "INSERT INTO meta(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-            params![key, v],
-        )?;
+        self.conn
+            .execute("INSERT INTO meta(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value", params![key, v])?;
         Ok(())
     }
 
     // ----------------------------------------------------------------- folders
 
     pub fn folders(&self) -> Result<Vec<Folder>> {
-        let mut st = self.conn.prepare(
-            "SELECT f.id, f.path, (SELECT COUNT(*) FROM tracks t WHERE t.folder_id=f.id) FROM folders f ORDER BY f.path",
-        )?;
+        let mut st = self
+            .conn
+            .prepare("SELECT f.id, f.path, (SELECT COUNT(*) FROM tracks t WHERE t.folder_id=f.id) FROM folders f ORDER BY f.path")?;
         let rows = st.query_map([], |r| Ok(Folder { id: r.get(0)?, path: r.get(1)?, tracks: r.get::<_, i64>(2)? as u32 }))?;
         let v = rows.collect::<rusqlite::Result<_>>()?;
         Ok(v)
@@ -217,8 +211,7 @@ impl Library {
                 return Err(Error::Other(format!("overlaps with library folder {}", f.path)));
             }
         }
-        self.conn
-            .execute("INSERT INTO folders(path, added_at) VALUES(?1, ?2)", params![path, now_ms()])?;
+        self.conn.execute("INSERT INTO folders(path, added_at) VALUES(?1, ?2)", params![path, now_ms()])?;
         Ok(Folder { id: self.conn.last_insert_rowid(), path: path.to_string(), tracks: 0 })
     }
 
@@ -245,20 +238,9 @@ impl Library {
     }
 
     /// Inserts or updates one file; returns true if it was new.
-    pub fn upsert_track(
-        tx: &Transaction,
-        folder_id: i64,
-        path: &Path,
-        size: u64,
-        mtime: i64,
-        uid: &str,
-        t: &TagInfo,
-    ) -> Result<bool> {
+    pub fn upsert_track(tx: &Transaction, folder_id: i64, path: &Path, size: u64, mtime: i64, uid: &str, t: &TagInfo) -> Result<bool> {
         let p = path.to_string_lossy();
-        let existed: bool = tx
-            .query_row("SELECT 1 FROM tracks WHERE path=?1", [p.as_ref()], |_| Ok(()))
-            .optional()?
-            .is_some();
+        let existed: bool = tx.query_row("SELECT 1 FROM tracks WHERE path=?1", [p.as_ref()], |_| Ok(())).optional()?.is_some();
         tx.execute(
             "INSERT INTO tracks(uid,path,folder_id,size,mtime,title,artist,album,album_artist,track_no,disc_no,year,genre,
                                 duration_ms,codec,has_lyrics,added_at,search)
@@ -363,7 +345,9 @@ impl Library {
         match sort {
             SortKey::Artist => format!("ORDER BY {AA} COLLATE NOCASE {dir}, {album_order}"),
             SortKey::Title => format!("ORDER BY t.title COLLATE NOCASE {dir}, t.artist COLLATE NOCASE"),
-            SortKey::Album => format!("ORDER BY t.album COLLATE NOCASE {dir}, COALESCE(t.disc_no,0), COALESCE(t.track_no,0), t.title COLLATE NOCASE"),
+            SortKey::Album => {
+                format!("ORDER BY t.album COLLATE NOCASE {dir}, COALESCE(t.disc_no,0), COALESCE(t.track_no,0), t.title COLLATE NOCASE")
+            }
             SortKey::Added => format!("ORDER BY t.added_at {dir}, t.id {dir}"),
             SortKey::Duration => format!("ORDER BY t.duration_ms {dir}"),
             SortKey::PlayCount => format!("ORDER BY COALESCE(s.play_count,0) {dir}, t.title COLLATE NOCASE"),
@@ -374,11 +358,10 @@ impl Library {
     pub fn query(&self, q: &TrackQuery) -> Result<Page<Track>> {
         let (wh, p) = Self::where_clause(q);
         let refs: Vec<&dyn ToSql> = p.iter().map(|b| b.as_ref()).collect();
-        let total: i64 = self.conn.query_row(
-            &format!("SELECT COUNT(*) FROM tracks t LEFT JOIN stats s ON s.uid=t.uid {wh}"),
-            refs.as_slice(),
-            |r| r.get(0),
-        )?;
+        let total: i64 =
+            self.conn.query_row(&format!("SELECT COUNT(*) FROM tracks t LEFT JOIN stats s ON s.uid=t.uid {wh}"), refs.as_slice(), |r| {
+                r.get(0)
+            })?;
         let limit = if q.limit == 0 { 100 } else { q.limit.min(500) };
         let sql = format!(
             "SELECT {TRACK_COLS} FROM tracks t LEFT JOIN stats s ON s.uid=t.uid {wh} {} LIMIT {limit} OFFSET {}",
@@ -491,10 +474,7 @@ impl Library {
         }
         let id = new_id();
         let now = now_ms();
-        self.conn.execute(
-            "INSERT INTO playlists(id,name,created_at,updated_at) VALUES(?1,?2,?3,?3)",
-            params![id, name, now],
-        )?;
+        self.conn.execute("INSERT INTO playlists(id,name,created_at,updated_at) VALUES(?1,?2,?3,?3)", params![id, name, now])?;
         Ok(Playlist { id, name: name.into(), items: 0, duration_ms: 0, updated_at: now })
     }
 
@@ -503,8 +483,7 @@ impl Library {
         if name.is_empty() {
             return Err(Error::Other("empty playlist name".into()));
         }
-        self.conn
-            .execute("UPDATE playlists SET name=?2, updated_at=?3 WHERE id=?1", params![id, name, now_ms()])?;
+        self.conn.execute("UPDATE playlists SET name=?2, updated_at=?3 WHERE id=?1", params![id, name, now_ms()])?;
         Ok(())
     }
 
@@ -521,8 +500,7 @@ impl Library {
     }
 
     fn write_items(&mut self, id: &str, items: &[(String, String)]) -> Result<()> {
-        let exists: bool =
-            self.conn.query_row("SELECT 1 FROM playlists WHERE id=?1", [id], |_| Ok(())).optional()?.is_some();
+        let exists: bool = self.conn.query_row("SELECT 1 FROM playlists WHERE id=?1", [id], |_| Ok(())).optional()?.is_some();
         if !exists {
             return Err(Error::Other("playlist not found".into()));
         }
@@ -549,13 +527,8 @@ impl Library {
     }
 
     pub fn remove_from_playlist(&mut self, id: &str, positions: &[u32]) -> Result<()> {
-        let items: Vec<_> = self
-            .raw_items(id)?
-            .into_iter()
-            .enumerate()
-            .filter(|(i, _)| !positions.contains(&(*i as u32)))
-            .map(|(_, x)| x)
-            .collect();
+        let items: Vec<_> =
+            self.raw_items(id)?.into_iter().enumerate().filter(|(i, _)| !positions.contains(&(*i as u32))).map(|(_, x)| x).collect();
         self.write_items(id, &items)
     }
 
@@ -574,9 +547,7 @@ impl Library {
         let mut map = HashMap::new();
         for chunk in uids.chunks(500) {
             let marks = vec!["?"; chunk.len()].join(",");
-            let sql = format!(
-                "SELECT {TRACK_COLS} FROM tracks t LEFT JOIN stats s ON s.uid=t.uid WHERE t.uid IN ({marks}) ORDER BY t.id"
-            );
+            let sql = format!("SELECT {TRACK_COLS} FROM tracks t LEFT JOIN stats s ON s.uid=t.uid WHERE t.uid IN ({marks}) ORDER BY t.id");
             let mut st = self.conn.prepare(&sql)?;
             for t in st.query_map(params_from_iter(chunk.iter()), track_from_row)? {
                 let t = t?;
@@ -625,12 +596,8 @@ mod tests {
     fn seed(lib: &mut Library) -> i64 {
         let f = lib.add_folder("/music").unwrap();
         let tx = lib.transaction().unwrap();
-        let rows = [
-            ("Song B", "Zed", "Second", 2),
-            ("Song A", "Zed", "Second", 1),
-            ("Über", "Ärzte", "First", 1),
-            ("Lonely", "Abba", "", 1),
-        ];
+        let rows =
+            [("Song B", "Zed", "Second", 2), ("Song A", "Zed", "Second", 1), ("Über", "Ärzte", "First", 1), ("Lonely", "Abba", "", 1)];
         for (i, (t, a, al, n)) in rows.iter().enumerate() {
             let p = format!("/music/{i}.mp3");
             Library::upsert_track(&tx, f.id, Path::new(&p), 10, 1, &format!("uid{i}"), &info(t, a, al, *n)).unwrap();
@@ -656,9 +623,7 @@ mod tests {
         assert_eq!(s.total, 2);
         assert_eq!(lib.query(&TrackQuery { search: "100%".into(), ..Default::default() }).unwrap().total, 0);
 
-        let alb = lib
-            .query(&TrackQuery { album: Some("Second".into()), album_artist: Some("Zed".into()), ..Default::default() })
-            .unwrap();
+        let alb = lib.query(&TrackQuery { album: Some("Second".into()), album_artist: Some("Zed".into()), ..Default::default() }).unwrap();
         assert_eq!(alb.items.iter().map(|t| t.title.as_str()).collect::<Vec<_>>(), ["Song A", "Song B"]);
 
         let ids = lib.query_ids(&TrackQuery { sort: SortKey::Title, ..Default::default() }).unwrap();
@@ -672,8 +637,7 @@ mod tests {
         let mut lib = Library::open_in_memory().unwrap();
         let fid = seed(&mut lib);
         let tx = lib.transaction().unwrap();
-        let new = Library::upsert_track(&tx, fid, Path::new("/music/0.mp3"), 11, 2, "uidX", &info("Renamed", "Zed", "Second", 2))
-            .unwrap();
+        let new = Library::upsert_track(&tx, fid, Path::new("/music/0.mp3"), 11, 2, "uidX", &info("Renamed", "Zed", "Second", 2)).unwrap();
         tx.commit().unwrap();
         assert!(!new);
         assert_eq!(lib.track_count().unwrap(), 4);
