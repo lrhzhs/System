@@ -6,6 +6,11 @@ import type {
   ArtistRow,
   EqSettings,
   Folder,
+  IdentifyCandidate,
+  Lyrics,
+  LyricsSettings,
+  LyricsSettingsView,
+  LyricsSource,
   MusicCoreEvents,
   NowPlaying,
   Page,
@@ -23,7 +28,7 @@ import type {
 } from "./types";
 
 /** Version of this interface. Major = breaking change; FocusForest checks it with `isCompatible`. */
-export const MUSICCORE_API_VERSION = "1.0.0";
+export const MUSICCORE_API_VERSION = "1.1.0";
 
 export function isCompatible(required: string, actual: string = MUSICCORE_API_VERSION): boolean {
   const [rMaj, rMin = 0] = required.split(".").map(Number);
@@ -152,6 +157,38 @@ export class MusicCore {
   addToPlaylist = (id: string, trackIds: number[]) => call<void>("add_to_playlist", { id, trackIds });
   removeFromPlaylist = (id: string, positions: number[]) => call<void>("remove_from_playlist", { id, positions });
   moveInPlaylist = (id: string, from: number, to: number) => call<void>("move_in_playlist", { id, from, to });
+
+  // ------------------------------------------------------- lyrics (v1.1)
+
+  /** Lyrics to show (null: none found). `online` allows an LRCLIB lookup if enabled in the settings. */
+  getLyrics = (trackId: number, online = true) => call<Lyrics | null>("get_lyrics", { trackId, online });
+  /** Ask LRCLIB again, even after an earlier miss. */
+  refreshLyrics = (trackId: number) => call<Lyrics | null>("refresh_lyrics", { trackId });
+  /** LRC or plain text chosen by the user; wins over other sources. */
+  importLyrics = (trackId: number, text: string) => call<Lyrics | null>("import_lyrics", { trackId, text });
+  removeLyrics = (trackId: number, source: LyricsSource) => call<Lyrics | null>("remove_lyrics", { trackId, source });
+  setLyricsOffset = (trackId: number, offsetMs: number) => call<void>("set_lyrics_offset", { trackId, offsetMs: Math.round(offsetMs) });
+  /** Prefer this source for the song (null: automatic). */
+  setLyricsSource = (trackId: number, source: LyricsSource | null) => call<Lyrics | null>("set_lyrics_source", { trackId, source });
+  getLyricsSettings = () => call<LyricsSettingsView>("get_lyrics_settings");
+  setLyricsSettings = (s: LyricsSettings) =>
+    call<void>("set_lyrics_settings", {
+      settings: {
+        online: s.online,
+        acoustidKey: s.acoustidKey,
+        whisperEnabled: s.whisperEnabled,
+        whisperCommand: s.whisperCommand,
+        whisperModel: s.whisperModel,
+        whisperLanguage: s.whisperLanguage,
+      },
+    });
+  /** Song recognition (sends an audio fingerprint, not audio, to AcoustID). */
+  identifyTrack = (trackId: number) => call<{ candidates: IdentifyCandidate[] }>("identify_track", { trackId }).then((r) => r.candidates);
+  /** Use a recognised title / artist / album for this song (the file is not changed). */
+  applyIdentity = (trackId: number, candidate: IdentifyCandidate) => call<Track | null>("apply_identity", { trackId, candidate });
+  /** faster-whisper transcription (desktop, when enabled). Can take minutes. */
+  transcribeLyrics = (trackId: number) => call<Lyrics | null>("transcribe_lyrics", { trackId });
+  cancelTranscription = () => call<void>("cancel_transcription");
 }
 
 /** Position now, extrapolated from a snapshot. */

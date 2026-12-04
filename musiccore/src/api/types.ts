@@ -172,3 +172,55 @@ export interface MusicCoreEvents {
   scan: ScanProgress;
   scanDone: ScanReport;
 }
+
+// ------------------------------------------------------------- lyrics (v1.1)
+
+/** Where lyrics come from. Files (embedded, sidecar .lrc) are never changed by MusicCore. */
+export type LyricsSource = "imported" | "embedded" | "sidecar" | "lrclib" | "transcribed";
+
+export interface LyricLine {
+  /** Start in ms; null for plain (unsynced) lyrics. */
+  timeMs: number | null;
+  text: string;
+}
+
+export interface Lyrics {
+  trackId: number;
+  source: LyricsSource;
+  synced: boolean;
+  lines: LyricLine[];
+  /** The song has no vocals (LRCLIB). */
+  instrumental: boolean;
+  /** Timing correction in ms; positive = lines appear later. */
+  offsetMs: number;
+  /** Every source that has lyrics for this song. */
+  available: LyricsSource[];
+}
+
+export interface LyricsSettings {
+  /** Look lyrics up on LRCLIB (sends title, artist, album and length). */
+  online: boolean;
+  /** Own AcoustID application key; optional when the build has one. */
+  acoustidKey: string;
+  whisperEnabled: boolean;
+  whisperCommand: string;
+  whisperModel: string;
+  /** Empty = detect. */
+  whisperLanguage: string;
+}
+
+export interface LyricsSettingsView extends LyricsSettings {
+  builtinAcoustidKey: boolean;
+  transcriptionSupported: boolean;
+}
+
+/** A possible identity of a song (AcoustID / MusicBrainz). */
+export interface IdentifyCandidate {
+  /** MusicBrainz recording id. */
+  recordingId: string;
+  title: string;
+  artist: string;
+  album: string;
+  /** 0…1 */
+  score: number;
+}
