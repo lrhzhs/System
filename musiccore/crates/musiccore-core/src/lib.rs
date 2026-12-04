@@ -10,6 +10,7 @@
 //! * [`net`]           LRCLIB and AcoustID clients
 //! * [`fingerprint`]   Chromaprint fingerprints for song recognition
 //! * [`dav`]           minimal WebDAV client for the user's Nextcloud
+//! * [`sync`]          sync between devices through Nextcloud (merge, conflict log)
 //! * [`youtube`]       Google OAuth token calls, YouTube Data API (read-only), song matching
 //!
 //! Kept free of platform code so it builds and tests on any host, and so the
@@ -28,6 +29,7 @@ pub mod model;
 pub mod net;
 pub mod queue;
 pub mod scan;
+pub mod sync;
 pub mod tags;
 pub mod uid;
 pub mod youtube;
