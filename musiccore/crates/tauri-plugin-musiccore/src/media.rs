@@ -32,16 +32,16 @@ mod imp {
             return false;
         }
         let Some(mc) = app.try_state::<MusicCore<R>>() else { return false };
-        #[allow(unused_mut)]
-        let mut hwnd = None;
         #[cfg(windows)]
-        {
+        let hwnd = {
             let Some(w) = app.get_webview_window(&mc.window_label) else { return false };
             match w.hwnd() {
-                Ok(h) => hwnd = Some(h.0 as *mut std::ffi::c_void),
+                Ok(h) => Some(h.0),
                 Err(_) => return false,
             }
-        }
+        };
+        #[cfg(not(windows))]
+        let hwnd = None;
         let config = PlatformConfig { display_name: &mc.display_name, dbus_name: &mc.dbus_name, hwnd };
         let created = MediaControls::new(config).ok().and_then(|mut c| {
             let tx = mc.pump.clone();
