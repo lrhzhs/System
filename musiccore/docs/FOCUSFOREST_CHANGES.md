@@ -1,5 +1,7 @@
 # What FocusForest needs to change to host MusicCore
 
+For the order of the steps, a flag-based rollout and how to undo it, see [MIGRATION.md](MIGRATION.md).
+
 For the FocusForest owner. These are all the changes needed so FocusForest can
 load MusicCore (Phase 2: local library, queue, tags; Phase 3: lyrics; Phase 4:
 YouTube, see §5). Nothing in FocusForest is removed: the old YouTube `VideoPanel`
