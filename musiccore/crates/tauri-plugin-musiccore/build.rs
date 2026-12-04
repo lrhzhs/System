@@ -44,6 +44,18 @@ const COMMANDS: &[&str] = &[
     "get_state",
     "set_eq",
     "set_sleep_timer",
+    "get_lyrics",
+    "refresh_lyrics",
+    "import_lyrics",
+    "remove_lyrics",
+    "set_lyrics_offset",
+    "set_lyrics_source",
+    "get_lyrics_settings",
+    "set_lyrics_settings",
+    "identify_track",
+    "apply_identity",
+    "transcribe_lyrics",
+    "cancel_transcription",
 ];
 
 fn main() {

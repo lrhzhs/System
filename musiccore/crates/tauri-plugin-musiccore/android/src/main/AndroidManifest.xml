@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Merged into the host app's manifest (FocusForest or the standalone MusicCore app). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Lyrics (LRCLIB) and song recognition (AcoustID) -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Read music files: Android 13+ / up to Android 12 -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />

@@ -218,6 +218,13 @@ impl<R: Runtime> Player<R> {
         let _ = lock(&self.lib).set_setting("player", &p);
     }
 
+    /// Song details changed in the library (e.g. recognition): show them in the player too.
+    pub fn refresh_tracks(&self) {
+        let mut st = lock(&self.st);
+        self.refresh_current(&mut st);
+        self.publish(&st, None);
+    }
+
     /// Save on exit.
     pub fn save(&self) {
         let st = lock(&self.st);

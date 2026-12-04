@@ -1,6 +1,6 @@
 ## Default Permission
 
-Everything the MusicCore UI needs: library, playlists, queue and playback control.
+Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics and song recognition.
 
 #### This default permission set includes the following:
 
@@ -49,6 +49,18 @@ Everything the MusicCore UI needs: library, playlists, queue and playback contro
 - `allow-get-state`
 - `allow-set-eq`
 - `allow-set-sleep-timer`
+- `allow-get-lyrics`
+- `allow-refresh-lyrics`
+- `allow-import-lyrics`
+- `allow-remove-lyrics`
+- `allow-set-lyrics-offset`
+- `allow-set-lyrics-source`
+- `allow-get-lyrics-settings`
+- `allow-set-lyrics-settings`
+- `allow-identify-track`
+- `allow-apply-identity`
+- `allow-transcribe-lyrics`
+- `allow-cancel-transcription`
 
 ## Permission Table
 
@@ -166,6 +178,32 @@ Denies the api_info command without any pre-configured scope.
 <tr>
 <td>
 
+`musiccore:allow-apply-identity`
+
+</td>
+<td>
+
+Enables the apply_identity command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-apply-identity`
+
+</td>
+<td>
+
+Denies the apply_identity command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `musiccore:allow-cancel-scan`
 
 </td>
@@ -185,6 +223,32 @@ Enables the cancel_scan command without any pre-configured scope.
 <td>
 
 Denies the cancel_scan command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-cancel-transcription`
+
+</td>
+<td>
+
+Enables the cancel_transcription command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-cancel-transcription`
+
+</td>
+<td>
+
+Denies the cancel_transcription command without any pre-configured scope.
 
 </td>
 </tr>
@@ -270,6 +334,58 @@ Denies the enqueue command without any pre-configured scope.
 <tr>
 <td>
 
+`musiccore:allow-get-lyrics`
+
+</td>
+<td>
+
+Enables the get_lyrics command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-get-lyrics`
+
+</td>
+<td>
+
+Denies the get_lyrics command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-get-lyrics-settings`
+
+</td>
+<td>
+
+Enables the get_lyrics_settings command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-get-lyrics-settings`
+
+</td>
+<td>
+
+Denies the get_lyrics_settings command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `musiccore:allow-get-state`
 
 </td>
@@ -315,6 +431,58 @@ Enables the get_tracks command without any pre-configured scope.
 <td>
 
 Denies the get_tracks command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-identify-track`
+
+</td>
+<td>
+
+Enables the identify_track command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-identify-track`
+
+</td>
+<td>
+
+Denies the identify_track command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-import-lyrics`
+
+</td>
+<td>
+
+Enables the import_lyrics command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-import-lyrics`
+
+</td>
+<td>
+
+Denies the import_lyrics command without any pre-configured scope.
 
 </td>
 </tr>
@@ -868,6 +1036,32 @@ Denies the queue_remove command without any pre-configured scope.
 <tr>
 <td>
 
+`musiccore:allow-refresh-lyrics`
+
+</td>
+<td>
+
+Enables the refresh_lyrics command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-refresh-lyrics`
+
+</td>
+<td>
+
+Denies the refresh_lyrics command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `musiccore:allow-remove-folder`
 
 </td>
@@ -913,6 +1107,32 @@ Enables the remove_from_playlist command without any pre-configured scope.
 <td>
 
 Denies the remove_from_playlist command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-remove-lyrics`
+
+</td>
+<td>
+
+Enables the remove_lyrics command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-remove-lyrics`
+
+</td>
+<td>
+
+Denies the remove_lyrics command without any pre-configured scope.
 
 </td>
 </tr>
@@ -1076,6 +1296,84 @@ Denies the set_favorite command without any pre-configured scope.
 <tr>
 <td>
 
+`musiccore:allow-set-lyrics-offset`
+
+</td>
+<td>
+
+Enables the set_lyrics_offset command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-set-lyrics-offset`
+
+</td>
+<td>
+
+Denies the set_lyrics_offset command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-set-lyrics-settings`
+
+</td>
+<td>
+
+Enables the set_lyrics_settings command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-set-lyrics-settings`
+
+</td>
+<td>
+
+Denies the set_lyrics_settings command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-set-lyrics-source`
+
+</td>
+<td>
+
+Enables the set_lyrics_source command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-set-lyrics-source`
+
+</td>
+<td>
+
+Denies the set_lyrics_source command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `musiccore:allow-set-repeat`
 
 </td>
@@ -1225,6 +1523,32 @@ Enables the toggle command without any pre-configured scope.
 <td>
 
 Denies the toggle command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-transcribe-lyrics`
+
+</td>
+<td>
+
+Enables the transcribe_lyrics command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-transcribe-lyrics`
+
+</td>
+<td>
+
+Denies the transcribe_lyrics command without any pre-configured scope.
 
 </td>
 </tr>

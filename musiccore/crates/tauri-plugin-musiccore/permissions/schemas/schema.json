@@ -343,6 +343,18 @@
           "markdownDescription": "Denies the api_info command without any pre-configured scope."
         },
         {
+          "description": "Enables the apply_identity command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-apply-identity",
+          "markdownDescription": "Enables the apply_identity command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the apply_identity command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-apply-identity",
+          "markdownDescription": "Denies the apply_identity command without any pre-configured scope."
+        },
+        {
           "description": "Enables the cancel_scan command without any pre-configured scope.",
           "type": "string",
           "const": "allow-cancel-scan",
@@ -353,6 +365,18 @@
           "type": "string",
           "const": "deny-cancel-scan",
           "markdownDescription": "Denies the cancel_scan command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the cancel_transcription command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-cancel-transcription",
+          "markdownDescription": "Enables the cancel_transcription command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the cancel_transcription command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-cancel-transcription",
+          "markdownDescription": "Denies the cancel_transcription command without any pre-configured scope."
         },
         {
           "description": "Enables the create_playlist command without any pre-configured scope.",
@@ -391,6 +415,30 @@
           "markdownDescription": "Denies the enqueue command without any pre-configured scope."
         },
         {
+          "description": "Enables the get_lyrics command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-lyrics",
+          "markdownDescription": "Enables the get_lyrics command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_lyrics command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-lyrics",
+          "markdownDescription": "Denies the get_lyrics command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_lyrics_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-lyrics-settings",
+          "markdownDescription": "Enables the get_lyrics_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_lyrics_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-lyrics-settings",
+          "markdownDescription": "Denies the get_lyrics_settings command without any pre-configured scope."
+        },
+        {
           "description": "Enables the get_state command without any pre-configured scope.",
           "type": "string",
           "const": "allow-get-state",
@@ -413,6 +461,30 @@
           "type": "string",
           "const": "deny-get-tracks",
           "markdownDescription": "Denies the get_tracks command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the identify_track command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-identify-track",
+          "markdownDescription": "Enables the identify_track command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the identify_track command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-identify-track",
+          "markdownDescription": "Denies the identify_track command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the import_lyrics command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-import-lyrics",
+          "markdownDescription": "Enables the import_lyrics command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the import_lyrics command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-import-lyrics",
+          "markdownDescription": "Denies the import_lyrics command without any pre-configured scope."
         },
         {
           "description": "Enables the list_albums command without any pre-configured scope.",
@@ -667,6 +739,18 @@
           "markdownDescription": "Denies the queue_remove command without any pre-configured scope."
         },
         {
+          "description": "Enables the refresh_lyrics command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-refresh-lyrics",
+          "markdownDescription": "Enables the refresh_lyrics command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the refresh_lyrics command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-refresh-lyrics",
+          "markdownDescription": "Denies the refresh_lyrics command without any pre-configured scope."
+        },
+        {
           "description": "Enables the remove_folder command without any pre-configured scope.",
           "type": "string",
           "const": "allow-remove-folder",
@@ -689,6 +773,18 @@
           "type": "string",
           "const": "deny-remove-from-playlist",
           "markdownDescription": "Denies the remove_from_playlist command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the remove_lyrics command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remove-lyrics",
+          "markdownDescription": "Enables the remove_lyrics command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remove_lyrics command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remove-lyrics",
+          "markdownDescription": "Denies the remove_lyrics command without any pre-configured scope."
         },
         {
           "description": "Enables the rename_playlist command without any pre-configured scope.",
@@ -763,6 +859,42 @@
           "markdownDescription": "Denies the set_favorite command without any pre-configured scope."
         },
         {
+          "description": "Enables the set_lyrics_offset command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-lyrics-offset",
+          "markdownDescription": "Enables the set_lyrics_offset command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_lyrics_offset command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-lyrics-offset",
+          "markdownDescription": "Denies the set_lyrics_offset command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_lyrics_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-lyrics-settings",
+          "markdownDescription": "Enables the set_lyrics_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_lyrics_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-lyrics-settings",
+          "markdownDescription": "Denies the set_lyrics_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_lyrics_source command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-lyrics-source",
+          "markdownDescription": "Enables the set_lyrics_source command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_lyrics_source command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-lyrics-source",
+          "markdownDescription": "Denies the set_lyrics_source command without any pre-configured scope."
+        },
+        {
           "description": "Enables the set_repeat command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-repeat",
@@ -835,10 +967,22 @@
           "markdownDescription": "Denies the toggle command without any pre-configured scope."
         },
         {
-          "description": "Everything the MusicCore UI needs: library, playlists, queue and playback control.\n#### This default permission set includes:\n\n- `allow-api-info`\n- `allow-list-folders`\n- `allow-add-folder`\n- `allow-pick-folder`\n- `allow-remove-folder`\n- `allow-android-audio-dirs`\n- `allow-request-audio-permission`\n- `allow-scan`\n- `allow-cancel-scan`\n- `allow-query-tracks`\n- `allow-query-track-ids`\n- `allow-get-tracks`\n- `allow-list-albums`\n- `allow-list-artists`\n- `allow-set-favorite`\n- `allow-list-playlists`\n- `allow-create-playlist`\n- `allow-rename-playlist`\n- `allow-delete-playlist`\n- `allow-playlist-items`\n- `allow-add-to-playlist`\n- `allow-remove-from-playlist`\n- `allow-move-in-playlist`\n- `allow-play-tracks`\n- `allow-play-playlist`\n- `allow-play-query`\n- `allow-enqueue`\n- `allow-queue-page`\n- `allow-queue-remove`\n- `allow-queue-move`\n- `allow-queue-clear`\n- `allow-queue-jump`\n- `allow-play`\n- `allow-pause`\n- `allow-toggle`\n- `allow-stop`\n- `allow-next`\n- `allow-previous`\n- `allow-seek`\n- `allow-set-volume`\n- `allow-set-shuffle`\n- `allow-set-repeat`\n- `allow-get-state`\n- `allow-set-eq`\n- `allow-set-sleep-timer`",
+          "description": "Enables the transcribe_lyrics command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-transcribe-lyrics",
+          "markdownDescription": "Enables the transcribe_lyrics command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the transcribe_lyrics command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-transcribe-lyrics",
+          "markdownDescription": "Denies the transcribe_lyrics command without any pre-configured scope."
+        },
+        {
+          "description": "Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics and song recognition.\n#### This default permission set includes:\n\n- `allow-api-info`\n- `allow-list-folders`\n- `allow-add-folder`\n- `allow-pick-folder`\n- `allow-remove-folder`\n- `allow-android-audio-dirs`\n- `allow-request-audio-permission`\n- `allow-scan`\n- `allow-cancel-scan`\n- `allow-query-tracks`\n- `allow-query-track-ids`\n- `allow-get-tracks`\n- `allow-list-albums`\n- `allow-list-artists`\n- `allow-set-favorite`\n- `allow-list-playlists`\n- `allow-create-playlist`\n- `allow-rename-playlist`\n- `allow-delete-playlist`\n- `allow-playlist-items`\n- `allow-add-to-playlist`\n- `allow-remove-from-playlist`\n- `allow-move-in-playlist`\n- `allow-play-tracks`\n- `allow-play-playlist`\n- `allow-play-query`\n- `allow-enqueue`\n- `allow-queue-page`\n- `allow-queue-remove`\n- `allow-queue-move`\n- `allow-queue-clear`\n- `allow-queue-jump`\n- `allow-play`\n- `allow-pause`\n- `allow-toggle`\n- `allow-stop`\n- `allow-next`\n- `allow-previous`\n- `allow-seek`\n- `allow-set-volume`\n- `allow-set-shuffle`\n- `allow-set-repeat`\n- `allow-get-state`\n- `allow-set-eq`\n- `allow-set-sleep-timer`\n- `allow-get-lyrics`\n- `allow-refresh-lyrics`\n- `allow-import-lyrics`\n- `allow-remove-lyrics`\n- `allow-set-lyrics-offset`\n- `allow-set-lyrics-source`\n- `allow-get-lyrics-settings`\n- `allow-set-lyrics-settings`\n- `allow-identify-track`\n- `allow-apply-identity`\n- `allow-transcribe-lyrics`\n- `allow-cancel-transcription`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Everything the MusicCore UI needs: library, playlists, queue and playback control.\n#### This default permission set includes:\n\n- `allow-api-info`\n- `allow-list-folders`\n- `allow-add-folder`\n- `allow-pick-folder`\n- `allow-remove-folder`\n- `allow-android-audio-dirs`\n- `allow-request-audio-permission`\n- `allow-scan`\n- `allow-cancel-scan`\n- `allow-query-tracks`\n- `allow-query-track-ids`\n- `allow-get-tracks`\n- `allow-list-albums`\n- `allow-list-artists`\n- `allow-set-favorite`\n- `allow-list-playlists`\n- `allow-create-playlist`\n- `allow-rename-playlist`\n- `allow-delete-playlist`\n- `allow-playlist-items`\n- `allow-add-to-playlist`\n- `allow-remove-from-playlist`\n- `allow-move-in-playlist`\n- `allow-play-tracks`\n- `allow-play-playlist`\n- `allow-play-query`\n- `allow-enqueue`\n- `allow-queue-page`\n- `allow-queue-remove`\n- `allow-queue-move`\n- `allow-queue-clear`\n- `allow-queue-jump`\n- `allow-play`\n- `allow-pause`\n- `allow-toggle`\n- `allow-stop`\n- `allow-next`\n- `allow-previous`\n- `allow-seek`\n- `allow-set-volume`\n- `allow-set-shuffle`\n- `allow-set-repeat`\n- `allow-get-state`\n- `allow-set-eq`\n- `allow-set-sleep-timer`"
+          "markdownDescription": "Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics and song recognition.\n#### This default permission set includes:\n\n- `allow-api-info`\n- `allow-list-folders`\n- `allow-add-folder`\n- `allow-pick-folder`\n- `allow-remove-folder`\n- `allow-android-audio-dirs`\n- `allow-request-audio-permission`\n- `allow-scan`\n- `allow-cancel-scan`\n- `allow-query-tracks`\n- `allow-query-track-ids`\n- `allow-get-tracks`\n- `allow-list-albums`\n- `allow-list-artists`\n- `allow-set-favorite`\n- `allow-list-playlists`\n- `allow-create-playlist`\n- `allow-rename-playlist`\n- `allow-delete-playlist`\n- `allow-playlist-items`\n- `allow-add-to-playlist`\n- `allow-remove-from-playlist`\n- `allow-move-in-playlist`\n- `allow-play-tracks`\n- `allow-play-playlist`\n- `allow-play-query`\n- `allow-enqueue`\n- `allow-queue-page`\n- `allow-queue-remove`\n- `allow-queue-move`\n- `allow-queue-clear`\n- `allow-queue-jump`\n- `allow-play`\n- `allow-pause`\n- `allow-toggle`\n- `allow-stop`\n- `allow-next`\n- `allow-previous`\n- `allow-seek`\n- `allow-set-volume`\n- `allow-set-shuffle`\n- `allow-set-repeat`\n- `allow-get-state`\n- `allow-set-eq`\n- `allow-set-sleep-timer`\n- `allow-get-lyrics`\n- `allow-refresh-lyrics`\n- `allow-import-lyrics`\n- `allow-remove-lyrics`\n- `allow-set-lyrics-offset`\n- `allow-set-lyrics-source`\n- `allow-get-lyrics-settings`\n- `allow-set-lyrics-settings`\n- `allow-identify-track`\n- `allow-apply-identity`\n- `allow-transcribe-lyrics`\n- `allow-cancel-transcription`"
         }
       ]
     }

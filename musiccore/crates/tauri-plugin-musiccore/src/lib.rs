@@ -24,15 +24,18 @@ use tauri::{AppHandle, Manager, RunEvent, Runtime};
 mod commands;
 mod engine;
 mod error;
+mod lyrics;
 mod media;
 mod player;
+#[cfg(desktop)]
+mod transcribe;
 
 pub use error::{Error, Result};
 pub use player::{PlayerEvent, Snapshot, Status, PLAYER_EVENT, STATE_EVENT};
 
 /// Version of the public interface (commands, events, TS client). Semantic versioning:
 /// additions bump the minor, anything that could break a caller bumps the major.
-pub const API_VERSION: &str = "1.0.0";
+pub const API_VERSION: &str = "1.1.0";
 
 /// Requests from system media controls, handled on the pump thread.
 #[derive(Debug, Clone, Copy)]
@@ -54,6 +57,15 @@ pub(crate) enum Pump {
     Control(Control),
 }
 
+/// Debug builds only: lets tests point the online lookups at a local server.
+fn test_url(var: &str) -> Option<String> {
+    if cfg!(debug_assertions) {
+        std::env::var(var).ok().filter(|v| !v.is_empty())
+    } else {
+        None
+    }
+}
+
 pub struct MusicCore<R: Runtime> {
     pub(crate) lib: Arc<Mutex<Library>>,
     pub(crate) db_path: PathBuf,
@@ -70,6 +82,10 @@ pub struct MusicCore<R: Runtime> {
     pub(crate) dbus_name: String,
     #[cfg(target_os = "android")]
     pub(crate) mobile: tauri::plugin::PluginHandle<R>,
+    pub(crate) lrclib: musiccore_core::net::Lrclib,
+    /// Test builds only: another AcoustID server.
+    pub(crate) acoustid_base: Option<String>,
+    pub(crate) jobs: lyrics::Jobs,
 }
 
 impl<R: Runtime> MusicCore<R> {
@@ -191,6 +207,18 @@ impl Builder {
                 commands::get_state,
                 commands::set_eq,
                 commands::set_sleep_timer,
+                commands::get_lyrics,
+                commands::refresh_lyrics,
+                commands::import_lyrics,
+                commands::remove_lyrics,
+                commands::set_lyrics_offset,
+                commands::set_lyrics_source,
+                commands::get_lyrics_settings,
+                commands::set_lyrics_settings,
+                commands::identify_track,
+                commands::apply_identity,
+                commands::transcribe_lyrics,
+                commands::cancel_transcription,
             ])
             .setup(move |app, _api| {
                 let data = app.path().app_data_dir()?.join("musiccore");
@@ -238,6 +266,11 @@ impl Builder {
                     dbus_name,
                     #[cfg(target_os = "android")]
                     mobile,
+                    lrclib: musiccore_core::net::Lrclib::new(
+                        &test_url("MUSICCORE_LRCLIB_URL").unwrap_or_else(|| "https://lrclib.net".into()),
+                    ),
+                    acoustid_base: test_url("MUSICCORE_ACOUSTID_URL"),
+                    jobs: Default::default(),
                 });
 
                 // Engine and media-key events are handled here, never on the audio thread.

@@ -1,7 +1,7 @@
 "$schema" = "schemas/schema.json"
 
 [default]
-description = "Everything the MusicCore UI needs: library, playlists, queue and playback control."
+description = "Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics and song recognition."
 permissions = [
   "allow-api-info",
   "allow-list-folders",
@@ -48,4 +48,16 @@ permissions = [
   "allow-get-state",
   "allow-set-eq",
   "allow-set-sleep-timer",
+  "allow-get-lyrics",
+  "allow-refresh-lyrics",
+  "allow-import-lyrics",
+  "allow-remove-lyrics",
+  "allow-set-lyrics-offset",
+  "allow-set-lyrics-source",
+  "allow-get-lyrics-settings",
+  "allow-set-lyrics-settings",
+  "allow-identify-track",
+  "allow-apply-identity",
+  "allow-transcribe-lyrics",
+  "allow-cancel-transcription",
 ]

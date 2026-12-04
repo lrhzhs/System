@@ -36,7 +36,11 @@ pub(crate) async fn api_info() -> ApiInfo {
     } else {
         std::env::consts::OS
     };
-    let mut capabilities = vec!["library", "playlists", "queue", "shuffle", "repeat", "eq", "sleepTimer", "gapless", "events"];
+    let mut capabilities =
+        vec!["library", "playlists", "queue", "shuffle", "repeat", "eq", "sleepTimer", "gapless", "events", "lyrics", "identify"];
+    if cfg!(desktop) {
+        capabilities.push("transcribe");
+    }
     if cfg!(desktop) || cfg!(target_os = "android") {
         capabilities.push("mediaControls");
     }
@@ -435,5 +439,141 @@ pub(crate) async fn set_eq<R: Runtime>(app: AppHandle<R>, eq: EqSettings) -> Res
 pub(crate) async fn set_sleep_timer<R: Runtime>(app: AppHandle<R>, minutes: Option<u32>, end_of_track: Option<bool>) -> Result<()> {
     let mc = app.state::<MusicCore<R>>();
     mc.player.set_sleep(minutes, end_of_track.unwrap_or(false));
+    Ok(())
+}
+
+// -------------------------------------------------------------------- lyrics
+
+use musiccore_core::lyrics::{Lyrics, LyricsSource};
+use musiccore_core::net::Candidate;
+
+use crate::lyrics::{self as ly, Identification, LyricsSettings};
+
+/// Runs slow work (files, network, decoding) off the async runtime.
+async fn blocking<R: Runtime, T: Send + 'static>(
+    app: AppHandle<R>,
+    f: impl FnOnce(&MusicCore<R>) -> Result<T> + Send + 'static,
+) -> Result<T> {
+    tauri::async_runtime::spawn_blocking(move || f(&app.state::<MusicCore<R>>())).await.map_err(|e| Error::Other(e.to_string()))?
+}
+
+/// `online`: allow an LRCLIB lookup (default true; it only happens if switched on in the settings).
+#[tauri::command]
+pub(crate) async fn get_lyrics<R: Runtime>(app: AppHandle<R>, track_id: i64, online: Option<bool>) -> Result<Option<Lyrics>> {
+    blocking(app, move |mc| ly::get(&mc.lib, &mc.lrclib, track_id, online.unwrap_or(true), false)).await
+}
+
+/// Asks LRCLIB again, even if it had nothing before.
+#[tauri::command]
+pub(crate) async fn refresh_lyrics<R: Runtime>(app: AppHandle<R>, track_id: i64) -> Result<Option<Lyrics>> {
+    blocking(app, move |mc| ly::get(&mc.lib, &mc.lrclib, track_id, true, true)).await
+}
+
+#[tauri::command]
+pub(crate) async fn import_lyrics<R: Runtime>(app: AppHandle<R>, track_id: i64, text: String) -> Result<Option<Lyrics>> {
+    blocking(app, move |mc| {
+        ly::import(&mc.lib, track_id, &text)?;
+        ly::get(&mc.lib, &mc.lrclib, track_id, false, false)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn remove_lyrics<R: Runtime>(app: AppHandle<R>, track_id: i64, source: LyricsSource) -> Result<Option<Lyrics>> {
+    blocking(app, move |mc| {
+        ly::remove(&mc.lib, track_id, source)?;
+        ly::get(&mc.lib, &mc.lrclib, track_id, false, false)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn set_lyrics_offset<R: Runtime>(app: AppHandle<R>, track_id: i64, offset_ms: i64) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    ly::set_offset(&mc.lib, track_id, offset_ms)
+}
+
+/// Shows lyrics from this source when it exists (`null`: automatic choice).
+#[tauri::command]
+pub(crate) async fn set_lyrics_source<R: Runtime>(
+    app: AppHandle<R>,
+    track_id: i64,
+    source: Option<LyricsSource>,
+) -> Result<Option<Lyrics>> {
+    blocking(app, move |mc| {
+        ly::set_source(&mc.lib, track_id, source)?;
+        ly::get(&mc.lib, &mc.lrclib, track_id, false, false)
+    })
+    .await
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LyricsSettingsView {
+    #[serde(flatten)]
+    settings: LyricsSettings,
+    /// This build already carries an AcoustID key; the user needs none.
+    builtin_acoustid_key: bool,
+    transcription_supported: bool,
+}
+
+#[tauri::command]
+pub(crate) async fn get_lyrics_settings<R: Runtime>(app: AppHandle<R>) -> Result<LyricsSettingsView> {
+    let mc = app.state::<MusicCore<R>>();
+    Ok(LyricsSettingsView {
+        settings: ly::settings(&mc.lib),
+        builtin_acoustid_key: ly::builtin_acoustid_key().is_some(),
+        transcription_supported: cfg!(desktop),
+    })
+}
+
+#[tauri::command]
+pub(crate) async fn set_lyrics_settings<R: Runtime>(app: AppHandle<R>, settings: LyricsSettings) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    ly::save_settings(&mc.lib, &settings)
+}
+
+/// Song recognition: Chromaprint fingerprint → AcoustID → MusicBrainz recordings.
+#[tauri::command]
+pub(crate) async fn identify_track<R: Runtime>(app: AppHandle<R>, track_id: i64) -> Result<Identification> {
+    blocking(app, move |mc| ly::identify(&mc.lib, track_id, mc.acoustid_base.as_deref())).await
+}
+
+/// Takes over title, artist and album of a recognised song (the file is not changed).
+#[tauri::command]
+pub(crate) async fn apply_identity<R: Runtime>(app: AppHandle<R>, track_id: i64, candidate: Candidate) -> Result<Option<Track>> {
+    let mc = app.state::<MusicCore<R>>();
+    ly::apply_identity(&mc.lib, track_id, &candidate)?;
+    let t = lib(&mc.lib).track(track_id)?;
+    mc.player.refresh_tracks();
+    Ok(t)
+}
+
+#[tauri::command]
+pub(crate) async fn transcribe_lyrics<R: Runtime>(app: AppHandle<R>, track_id: i64) -> Result<Option<Lyrics>> {
+    let cancel = Arc::new(AtomicBool::new(false));
+    {
+        let mc = app.state::<MusicCore<R>>();
+        let mut job = mc.jobs.transcribe.lock().unwrap_or_else(|e| e.into_inner());
+        if job.is_some() {
+            return Err(Error::Other("a transcription is already running".into()));
+        }
+        *job = Some(cancel.clone());
+    }
+    let r = blocking(app.clone(), move |mc| {
+        ly::transcribe(&mc.lib, track_id, &cancel)?;
+        ly::get(&mc.lib, &mc.lrclib, track_id, false, false)
+    })
+    .await;
+    *app.state::<MusicCore<R>>().jobs.transcribe.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    r
+}
+
+#[tauri::command]
+pub(crate) async fn cancel_transcription<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    if let Some(c) = mc.jobs.transcribe.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        c.store(true, Ordering::Relaxed);
+    }
     Ok(())
 }
