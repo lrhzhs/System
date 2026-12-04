@@ -1,0 +1,130 @@
+# MusicCore – Benutzerhandbuch
+
+MusicCore ist der Musik-Player von FocusForest. Er spielt deine eigenen Musikdateien und (auf Wunsch) deine
+YouTube-Playlists und richtet sich nach deinen Fokus-Runden. Er funktioniert offline, zeigt keine Werbung und sammelt nichts.
+English version: [USER_GUIDE.md](USER_GUIDE.md).
+
+## Erste Schritte
+
+1. Öffne **Einstellungen → Musikordner**.
+   - **Windows**: „Ordner hinzufügen“ und den Ordner mit deiner Musik wählen (z. B. `Musik`).
+   - **Android**: Zugriff auf Audiodateien erlauben, wenn gefragt wird, dann einen der angebotenen Ordner wählen
+     (z. B. `Music`, `Download`).
+2. MusicCore liest den Ordner ein (Formate: MP3, FLAC, M4A, OGG, WAV). Wenn du später Dateien hinzufügst oder änderst,
+   tippe auf **Jetzt einlesen** (Einstellungen → Musikordner). Deine Dateien werden nie verändert.
+3. Deine Musik findest du unter **Titel**, **Alben** und **Interpreten**. Die Suche durchsucht Titel, Interpreten und
+   Alben.
+
+## Abspielen
+
+- Ein Klick auf einen Titel spielt ihn und die Liste drumherum. Die Leiste unten zeigt den Titel, die Position,
+  Zufallswiedergabe, Wiederholen und die Lautstärke.
+- Das **⋯**-Menü eines Titels: als Nächstes abspielen, zur Warteschlange, zur Playlist hinzufügen, Favorit,
+  Songtext, Titel erkennen.
+- **Warteschlange**: was als Nächstes kommt. Titel nach oben oder unten schieben, entfernen, direkt hinspringen.
+- Medientasten und die Medienanzeige von Windows funktionieren. Unter Android zeigen die Benachrichtigung und der
+  Sperrbildschirm die Steuerung, und die Musik läuft bei ausgeschaltetem Bildschirm weiter.
+
+## Playlists
+
+**Playlists → Neue Playlist**. Titel fügst du über das ⋯-Menü hinzu. Umbenennen, löschen und umsortieren in der
+Playlist. Mit Synchronisierung kann eine Playlist Titel enthalten, die nur auf deinem anderen Gerät liegen; sie
+erscheinen ausgegraut (siehe „Synchronisierung“).
+
+## Klang
+
+- **Equalizer** (Einstellungen): 10 Bänder, Voreinstellungen (Mehr Bass, Stimme, Fokus (weich), …) und Vorverstärkung.
+- **Schlaf-Timer** (Einstellungen): nach 15–90 Minuten oder am Ende des Titels wird die Musik ausgeblendet und pausiert.
+
+## Songtexte
+
+Den Songtext öffnest du über das ⋯-Menü oder die Leiste unten. Synchronisierte Texte laufen mit; im Vollbild lässt sich
+gut mitlesen.
+
+Quellen: die Datei selbst, eine `.lrc`-Datei daneben, eingefügter Text und, wenn du es erlaubst, **LRCLIB**
+(Einstellungen → Songtexte → „Songtexte online suchen“; sendet Titel, Interpret, Album und Länge). Läuft der Text zu früh
+oder zu spät, korrigierst du es mit den Versatz-Tasten. Songtexte sind urheberrechtlich geschützt: MusicCore zeigt sie
+nur dir.
+
+Unter Windows kann ein Songtext auch aus dem Ton **transkribiert** werden, mit faster-whisper (separat installieren
+und unter Einstellungen → Songtexte einschalten). Das läuft auf deinem PC und dauert eine Weile.
+
+## Titel erkennen
+
+⋯ → **Titel erkennen** sendet einen Audio-Fingerabdruck (nicht die Musik) an AcoustID und zeigt die Treffer von
+MusicBrainz. Was du auswählst, ändert nur die Anzeige in MusicCore, nicht die Datei. Dafür wird ein AcoustID-Schlüssel gebraucht
+(eingebaut oder ein eigener unter Einstellungen → Songtexte).
+
+## YouTube (optional)
+
+1. **YouTube → Mit Google verbinden** und anmelden. MusicCore bittet nur um Lesezugriff auf dein YouTube-Konto.
+2. Deine Playlists und „Mag ich“-Videos erscheinen. Videos laufen im offiziellen YouTube-Player, der sichtbar bleiben
+   muss (Regel von YouTube). Es wird nichts heruntergeladen.
+3. Hast du einen Titel auch als Datei, spielt ⋯ → **Mit lokaler Datei verknüpfen …** stattdessen die Datei (besserer
+   Klang, offline). **Lokale Dateien finden** macht das für eine ganze Playlist, wo es eindeutig ist.
+
+**Trennen** widerruft den Zugriff bei Google und löscht alle YouTube-Daten vom Gerät. YouTube-Daten, die 30 Tage nicht
+aktualisiert wurden, löscht MusicCore von selbst.
+
+## Synchronisierung zwischen PC und Handy (optional)
+
+Läuft über deine **Nextcloud** (dieselbe, mit der FocusForest synchronisiert). Unter Einstellungen → Synchronisierung
+trägst du die Serveradresse, deinen Benutzernamen und ein **App-Passwort** ein (Nextcloud → Einstellungen → Sicherheit →
+„Neues App-Passwort erstellen“). Dann bleiben Playlists, Favoriten, Wiedergabezähler, korrigierte Songtexte, der
+Equalizer und die Fokus-Modus-Einstellungen auf allen Geräten gleich. Gleichzeitige Änderungen auf zwei Geräten werden
+zusammengeführt; was entschieden wurde, steht im Sync-Protokoll.
+
+Musikdateien werden nur hochgeladen, wenn du **Auch Musikdateien hochladen** einschaltest. Dann kann ein Titel, der auf einem
+Gerät fehlt, dort geladen werden („Fehlende laden“ in der Playlist). Nur für Musik, die dir gehört, für dich privat;
+gib diesen Nextcloud-Ordner nicht frei.
+
+**Trennen** beendet die Synchronisierung auf diesem Gerät und vergisst das Passwort; gelöscht wird nichts.
+
+## Fokus-Modus
+
+MusicCore folgt dem Timer von FocusForest. Unter **Einstellungen → Fokus-Modus** legst du für jede Art von Runde fest,
+was die Musik macht:
+
+| Runde | Standard | Möglich |
+|---|---|---|
+| Fokus | Playlist spielen (die zuletzt genutzte oder eine feste) | Playlist spielen · Weiterlaufen lassen · Leiser weiterspielen · Pausieren · Nichts tun |
+| Rückblick | Weiterlaufen lassen | (wie oben) |
+| Kurze Pause | Pausieren | (wie oben) |
+| Lange Pause | Pausieren | (wie oben) |
+
+- **Playlist spielen** mit „Zuletzt genutzte“ spielt, was du zuletzt in dieser Art Runde gehört hast. Wähle eine eigene
+  oder eine YouTube-Playlist, um immer dieselbe zu hören. „Zufallswiedergabe“ mischt sie.
+- Kommt dieselbe Playlist wieder (nach einer Pause), **geht sie dort weiter, wo sie aufgehört hat**. Ohne Haken beginnt
+  sie von vorn.
+- **Leiser weiterspielen** senkt die Lautstärke auf den eingestellten Anteil (Standard 30 %). Wechsel werden
+  ein- und ausgeblendet (Standard 1,5 s).
+- Hältst du den Timer an, pausiert die Musik; geht er weiter, die Musik auch.
+- Änderst du während einer Runde selbst die Lautstärke, bleibt es bei deiner Wahl.
+- Schalte den Fokus-Modus aus, wenn du die Musik nur selbst steuern willst.
+
+FocusForest spielt in den Pausen eigene Entspannungsklänge. Lass die Pausen auf „Pausieren“, wenn nicht beides
+gleichzeitig laufen soll.
+
+## Sprache und Aussehen
+
+MusicCore übernimmt Sprache (Deutsch oder Englisch) und Farben von FocusForest. In der eigenständigen App stellst du
+die Sprache unter Einstellungen ein.
+
+## Datenschutz
+
+Keine Telemetrie, keine Werbung. Ins Internet geht MusicCore nur für das, was du einschaltest: Songtext-Suche (LRCLIB),
+Titelerkennung (AcoustID, MusicBrainz), YouTube und deine Nextcloud. Passwörter und Anmeldungen verwahrt die
+Windows-Anmeldeinformationsverwaltung bzw. der Android-Keystore. Einzelheiten: [PRIVACY.md](PRIVACY.md).
+
+## Probleme
+
+| Problem | Lösung |
+|---|---|
+| Titel fehlen nach dem Hinzufügen eines Ordners | Warten, bis das Einlesen fertig ist (Fortschritt in den Einstellungen), oder „Jetzt einlesen“. Gelesen werden nur MP3, FLAC, M4A, OGG und WAV. |
+| Android findet keine Titel | In den Android-Einstellungen der App den Zugriff auf „Musik und Audio“ erlauben. |
+| Kein Ton unter Windows | Ausgabegerät in Windows prüfen; MusicCore nutzt das Standardgerät. |
+| YouTube: „in diesem Build nicht eingerichtet“ | Die App wurde ohne Google-Zugangsdaten gebaut. Frag den Betreuer der App. |
+| YouTube will nach 7 Tagen neu verbunden werden | Die App ist bei Google noch im Testmodus; der Betreuer muss sie veröffentlichen. |
+| Sync: „Benutzername oder App-Passwort abgelehnt“ | In der Nextcloud ein neues App-Passwort erstellen; das normale Passwort wird nicht angenommen. |
+| Sync: „Ein anderes Gerät nutzt eine neuere MusicCore-Version“ | MusicCore auf diesem Gerät aktualisieren. |
+| Der Fokus-Modus tut nichts | Prüfen, ob er eingeschaltet ist und die Regel der Runde nicht „Nichts tun“ ist. „Playlist spielen“ braucht eine Playlist (oder eine, die in dieser Art Runde schon lief). |
