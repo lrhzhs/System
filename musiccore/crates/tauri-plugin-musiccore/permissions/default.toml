@@ -1,7 +1,7 @@
 "$schema" = "schemas/schema.json"
 
 [default]
-description = "Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics, song recognition and YouTube playlists."
+description = "Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics, song recognition, YouTube playlists and Nextcloud sync."
 permissions = [
   "allow-api-info",
   "allow-list-folders",
@@ -74,4 +74,15 @@ permissions = [
   "allow-youtube-report",
   "allow-youtube-set-ready",
   "allow-open-external",
+  "allow-sync-status",
+  "allow-sync-set-account",
+  "allow-sync-forget-account",
+  "allow-sync-now",
+  "allow-sync-set-options",
+  "allow-sync-log",
+  "allow-sync-devices",
+  "allow-sync-missing",
+  "allow-sync-download-missing",
+  "allow-sync-cancel-transfer",
+  "allow-sync-remove-uploads",
 ]

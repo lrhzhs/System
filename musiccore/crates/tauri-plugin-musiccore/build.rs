@@ -70,6 +70,17 @@ const COMMANDS: &[&str] = &[
     "youtube_report",
     "youtube_set_ready",
     "open_external",
+    "sync_status",
+    "sync_set_account",
+    "sync_forget_account",
+    "sync_now",
+    "sync_set_options",
+    "sync_log",
+    "sync_devices",
+    "sync_missing",
+    "sync_download_missing",
+    "sync_cancel_transfer",
+    "sync_remove_uploads",
 ];
 
 fn main() {

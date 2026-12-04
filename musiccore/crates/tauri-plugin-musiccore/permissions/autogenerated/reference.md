@@ -1,6 +1,6 @@
 ## Default Permission
 
-Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics, song recognition and YouTube playlists.
+Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics, song recognition, YouTube playlists and Nextcloud sync.
 
 #### This default permission set includes the following:
 
@@ -75,6 +75,17 @@ Everything the MusicCore UI needs: library, playlists, queue, playback control, 
 - `allow-youtube-report`
 - `allow-youtube-set-ready`
 - `allow-open-external`
+- `allow-sync-status`
+- `allow-sync-set-account`
+- `allow-sync-forget-account`
+- `allow-sync-now`
+- `allow-sync-set-options`
+- `allow-sync-log`
+- `allow-sync-devices`
+- `allow-sync-missing`
+- `allow-sync-download-missing`
+- `allow-sync-cancel-transfer`
+- `allow-sync-remove-uploads`
 
 ## Permission Table
 
@@ -1563,6 +1574,292 @@ Enables the stop command without any pre-configured scope.
 <td>
 
 Denies the stop command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-sync-cancel-transfer`
+
+</td>
+<td>
+
+Enables the sync_cancel_transfer command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-sync-cancel-transfer`
+
+</td>
+<td>
+
+Denies the sync_cancel_transfer command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-sync-devices`
+
+</td>
+<td>
+
+Enables the sync_devices command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-sync-devices`
+
+</td>
+<td>
+
+Denies the sync_devices command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-sync-download-missing`
+
+</td>
+<td>
+
+Enables the sync_download_missing command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-sync-download-missing`
+
+</td>
+<td>
+
+Denies the sync_download_missing command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-sync-forget-account`
+
+</td>
+<td>
+
+Enables the sync_forget_account command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-sync-forget-account`
+
+</td>
+<td>
+
+Denies the sync_forget_account command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-sync-log`
+
+</td>
+<td>
+
+Enables the sync_log command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-sync-log`
+
+</td>
+<td>
+
+Denies the sync_log command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-sync-missing`
+
+</td>
+<td>
+
+Enables the sync_missing command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-sync-missing`
+
+</td>
+<td>
+
+Denies the sync_missing command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-sync-now`
+
+</td>
+<td>
+
+Enables the sync_now command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-sync-now`
+
+</td>
+<td>
+
+Denies the sync_now command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-sync-remove-uploads`
+
+</td>
+<td>
+
+Enables the sync_remove_uploads command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-sync-remove-uploads`
+
+</td>
+<td>
+
+Denies the sync_remove_uploads command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-sync-set-account`
+
+</td>
+<td>
+
+Enables the sync_set_account command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-sync-set-account`
+
+</td>
+<td>
+
+Denies the sync_set_account command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-sync-set-options`
+
+</td>
+<td>
+
+Enables the sync_set_options command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-sync-set-options`
+
+</td>
+<td>
+
+Denies the sync_set_options command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-sync-status`
+
+</td>
+<td>
+
+Enables the sync_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-sync-status`
+
+</td>
+<td>
+
+Denies the sync_status command without any pre-configured scope.
 
 </td>
 </tr>

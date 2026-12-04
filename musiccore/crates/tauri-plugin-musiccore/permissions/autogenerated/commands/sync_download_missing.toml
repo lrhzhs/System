@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-sync-download-missing"
+description = "Enables the sync_download_missing command without any pre-configured scope."
+commands.allow = ["sync_download_missing"]
+
+[[permission]]
+identifier = "deny-sync-download-missing"
+description = "Denies the sync_download_missing command without any pre-configured scope."
+commands.deny = ["sync_download_missing"]

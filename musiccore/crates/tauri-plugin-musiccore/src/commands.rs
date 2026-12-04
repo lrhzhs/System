@@ -49,6 +49,7 @@ pub(crate) async fn api_info() -> ApiInfo {
         "lyrics",
         "identify",
         "youtube",
+        "sync",
     ];
     if cfg!(desktop) {
         capabilities.push("transcribe");
@@ -135,6 +136,10 @@ pub(crate) async fn request_audio_permission<R: Runtime>(app: AppHandle<R>) -> R
 /// Starts a background scan of all folders. Progress: `musiccore://scan`, result: `musiccore://scan-done`.
 #[tauri::command]
 pub(crate) async fn scan<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    start_scan(app)
+}
+
+pub(crate) fn start_scan<R: Runtime>(app: AppHandle<R>) -> Result<()> {
     let mc = app.state::<MusicCore<R>>();
     let cancel = {
         let mut slot = lib(&mc.scan_cancel);
@@ -160,6 +165,10 @@ pub(crate) async fn scan<R: Runtime>(app: AppHandle<R>) -> Result<()> {
             state.covers.clear_misses();
             *lib(&state.scan_cancel) = None;
             let report = result.unwrap_or_else(|e| ScanReport { errors: vec![e.to_string()], ..Default::default() });
+            if report.added + report.updated + report.removed > 0 {
+                // Other devices learn what this one has (library index).
+                state.sync.changed();
+            }
             let _ = app.emit("musiccore://scan-done", &report);
         })
         .map_err(|e| Error::Other(e.to_string()))?;
@@ -217,7 +226,9 @@ pub(crate) async fn set_favorite<R: Runtime>(app: AppHandle<R>, track_id: i64, f
     let mc = app.state::<MusicCore<R>>();
     let l = lib(&mc.lib);
     let t = l.track(track_id)?.ok_or_else(|| Error::Other("track not found".into()))?;
-    Ok(l.set_favorite(&t.uid, favorite)?)
+    l.set_favorite(&t.uid, favorite)?;
+    mc.sync.changed();
+    Ok(())
 }
 
 // ----------------------------------------------------------------- playlists
@@ -233,6 +244,7 @@ pub(crate) async fn list_playlists<R: Runtime>(app: AppHandle<R>) -> Result<Vec<
 pub(crate) async fn create_playlist<R: Runtime>(app: AppHandle<R>, name: String) -> Result<Playlist> {
     let mc = app.state::<MusicCore<R>>();
     let r = lib(&mc.lib).create_playlist(&name)?;
+    mc.sync.changed();
     Ok(r)
 }
 
@@ -240,6 +252,7 @@ pub(crate) async fn create_playlist<R: Runtime>(app: AppHandle<R>, name: String)
 pub(crate) async fn rename_playlist<R: Runtime>(app: AppHandle<R>, id: String, name: String) -> Result<()> {
     let mc = app.state::<MusicCore<R>>();
     lib(&mc.lib).rename_playlist(&id, &name)?;
+    mc.sync.changed();
     Ok(())
 }
 
@@ -247,6 +260,7 @@ pub(crate) async fn rename_playlist<R: Runtime>(app: AppHandle<R>, id: String, n
 pub(crate) async fn delete_playlist<R: Runtime>(app: AppHandle<R>, id: String) -> Result<()> {
     let mc = app.state::<MusicCore<R>>();
     lib(&mc.lib).delete_playlist(&id)?;
+    mc.sync.changed();
     Ok(())
 }
 
@@ -261,6 +275,7 @@ pub(crate) async fn playlist_items<R: Runtime>(app: AppHandle<R>, id: String) ->
 pub(crate) async fn add_to_playlist<R: Runtime>(app: AppHandle<R>, id: String, track_ids: Vec<i64>) -> Result<()> {
     let mc = app.state::<MusicCore<R>>();
     lib(&mc.lib).add_tracks_to_playlist(&id, &track_ids)?;
+    mc.sync.changed();
     Ok(())
 }
 
@@ -268,6 +283,7 @@ pub(crate) async fn add_to_playlist<R: Runtime>(app: AppHandle<R>, id: String, t
 pub(crate) async fn remove_from_playlist<R: Runtime>(app: AppHandle<R>, id: String, positions: Vec<u32>) -> Result<()> {
     let mc = app.state::<MusicCore<R>>();
     lib(&mc.lib).remove_from_playlist(&id, &positions)?;
+    mc.sync.changed();
     Ok(())
 }
 
@@ -275,6 +291,7 @@ pub(crate) async fn remove_from_playlist<R: Runtime>(app: AppHandle<R>, id: Stri
 pub(crate) async fn move_in_playlist<R: Runtime>(app: AppHandle<R>, id: String, from: u32, to: u32) -> Result<()> {
     let mc = app.state::<MusicCore<R>>();
     lib(&mc.lib).move_in_playlist(&id, from, to)?;
+    mc.sync.changed();
     Ok(())
 }
 
@@ -444,6 +461,7 @@ pub(crate) async fn get_state<R: Runtime>(app: AppHandle<R>) -> Result<Snapshot>
 pub(crate) async fn set_eq<R: Runtime>(app: AppHandle<R>, eq: EqSettings) -> Result<()> {
     let mc = app.state::<MusicCore<R>>();
     mc.player.set_eq(eq);
+    mc.sync.changed();
     Ok(())
 }
 
@@ -485,6 +503,7 @@ pub(crate) async fn refresh_lyrics<R: Runtime>(app: AppHandle<R>, track_id: i64)
 pub(crate) async fn import_lyrics<R: Runtime>(app: AppHandle<R>, track_id: i64, text: String) -> Result<Option<Lyrics>> {
     blocking(app, move |mc| {
         ly::import(&mc.lib, track_id, &text)?;
+        mc.sync.changed();
         ly::get(&mc.lib, &mc.lrclib, track_id, false, false)
     })
     .await
@@ -494,6 +513,7 @@ pub(crate) async fn import_lyrics<R: Runtime>(app: AppHandle<R>, track_id: i64, 
 pub(crate) async fn remove_lyrics<R: Runtime>(app: AppHandle<R>, track_id: i64, source: LyricsSource) -> Result<Option<Lyrics>> {
     blocking(app, move |mc| {
         ly::remove(&mc.lib, track_id, source)?;
+        mc.sync.changed();
         ly::get(&mc.lib, &mc.lrclib, track_id, false, false)
     })
     .await
@@ -502,7 +522,9 @@ pub(crate) async fn remove_lyrics<R: Runtime>(app: AppHandle<R>, track_id: i64, 
 #[tauri::command]
 pub(crate) async fn set_lyrics_offset<R: Runtime>(app: AppHandle<R>, track_id: i64, offset_ms: i64) -> Result<()> {
     let mc = app.state::<MusicCore<R>>();
-    ly::set_offset(&mc.lib, track_id, offset_ms)
+    ly::set_offset(&mc.lib, track_id, offset_ms)?;
+    mc.sync.changed();
+    Ok(())
 }
 
 /// Shows lyrics from this source when it exists (`null`: automatic choice).
@@ -514,6 +536,7 @@ pub(crate) async fn set_lyrics_source<R: Runtime>(
 ) -> Result<Option<Lyrics>> {
     blocking(app, move |mc| {
         ly::set_source(&mc.lib, track_id, source)?;
+        mc.sync.changed();
         ly::get(&mc.lib, &mc.lrclib, track_id, false, false)
     })
     .await
@@ -542,7 +565,9 @@ pub(crate) async fn get_lyrics_settings<R: Runtime>(app: AppHandle<R>) -> Result
 #[tauri::command]
 pub(crate) async fn set_lyrics_settings<R: Runtime>(app: AppHandle<R>, settings: LyricsSettings) -> Result<()> {
     let mc = app.state::<MusicCore<R>>();
-    ly::save_settings(&mc.lib, &settings)
+    ly::save_settings(&mc.lib, &settings)?;
+    mc.sync.changed();
+    Ok(())
 }
 
 /// Song recognition: Chromaprint fingerprint → AcoustID → MusicBrainz recordings.
@@ -556,6 +581,7 @@ pub(crate) async fn identify_track<R: Runtime>(app: AppHandle<R>, track_id: i64)
 pub(crate) async fn apply_identity<R: Runtime>(app: AppHandle<R>, track_id: i64, candidate: Candidate) -> Result<Option<Track>> {
     let mc = app.state::<MusicCore<R>>();
     ly::apply_identity(&mc.lib, track_id, &candidate)?;
+    mc.sync.changed();
     let t = lib(&mc.lib).track(track_id)?;
     mc.player.refresh_tracks();
     Ok(t)
@@ -759,4 +785,102 @@ pub(crate) async fn open_external<R: Runtime>(app: AppHandle<R>, url: String) ->
         let _ = app;
         Err(Error::Other("not supported".into()))
     }
+}
+
+// ---------------------------------------------------------------------- sync
+
+use crate::sync::{Missing, SyncStatus};
+use musiccore_core::sync::{LogEntry, RemoteDevice};
+
+#[tauri::command]
+pub(crate) async fn sync_status<R: Runtime>(app: AppHandle<R>) -> Result<SyncStatus> {
+    let mc = app.state::<MusicCore<R>>();
+    Ok(mc.sync.status(&mc.lib))
+}
+
+/// The Nextcloud account (FocusForest passes its own). Checked with the server first.
+#[tauri::command]
+pub(crate) async fn sync_set_account<R: Runtime>(app: AppHandle<R>, server: String, user: String, app_password: String) -> Result<SyncStatus> {
+    blocking(app, move |mc| {
+        mc.sync.set_account(&mc.lib, &server, &user, &app_password)?;
+        Ok(mc.sync.status(&mc.lib))
+    })
+    .await
+}
+
+/// Stops syncing on this device and forgets the app password. Deletes nothing.
+#[tauri::command]
+pub(crate) async fn sync_forget_account<R: Runtime>(app: AppHandle<R>) -> Result<SyncStatus> {
+    blocking(app, move |mc| {
+        mc.sync.forget(&mc.lib)?;
+        Ok(mc.sync.status(&mc.lib))
+    })
+    .await
+}
+
+/// Syncs now and waits for the result.
+#[tauri::command]
+pub(crate) async fn sync_now<R: Runtime>(app: AppHandle<R>) -> Result<SyncStatus> {
+    let app2 = app.clone();
+    blocking(app, move |mc| {
+        mc.sync.run(&app2, false)?;
+        Ok(mc.sync.status(&mc.lib))
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn sync_set_options<R: Runtime>(
+    app: AppHandle<R>,
+    device_name: Option<String>,
+    upload_files: Option<bool>,
+) -> Result<SyncStatus> {
+    let mc = app.state::<MusicCore<R>>();
+    mc.sync.set_options(&mc.lib, device_name, upload_files)?;
+    Ok(mc.sync.status(&mc.lib))
+}
+
+/// The newest entries of the sync log (conflicts, errors, transfers).
+#[tauri::command]
+pub(crate) async fn sync_log<R: Runtime>(app: AppHandle<R>, limit: Option<u32>) -> Result<Vec<LogEntry>> {
+    let mc = app.state::<MusicCore<R>>();
+    let r = lib(&mc.lib).sync_log(limit.unwrap_or(100).min(300))?;
+    Ok(r)
+}
+
+/// The other devices of this account.
+#[tauri::command]
+pub(crate) async fn sync_devices<R: Runtime>(app: AppHandle<R>) -> Result<Vec<RemoteDevice>> {
+    let mc = app.state::<MusicCore<R>>();
+    let r = lib(&mc.lib).remote_devices()?;
+    Ok(r)
+}
+
+/// Songs of a playlist that are not on this device, and whether they can be downloaded.
+#[tauri::command]
+pub(crate) async fn sync_missing<R: Runtime>(app: AppHandle<R>, playlist_id: String) -> Result<Vec<Missing>> {
+    blocking(app, move |mc| mc.sync.missing(mc, &playlist_id)).await
+}
+
+/// Starts downloading a playlist's missing songs; returns how many. Progress: `musiccore://sync-transfer`.
+#[tauri::command]
+pub(crate) async fn sync_download_missing<R: Runtime>(app: AppHandle<R>, playlist_id: String) -> Result<u32> {
+    let app2 = app.clone();
+    blocking(app, move |mc| mc.sync.download_missing(&app2, &playlist_id)).await
+}
+
+#[tauri::command]
+pub(crate) async fn sync_cancel_transfer<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    app.state::<MusicCore<R>>().sync.cancel_transfer();
+    Ok(())
+}
+
+/// Deletes the uploaded music files from the Nextcloud and turns uploading off.
+#[tauri::command]
+pub(crate) async fn sync_remove_uploads<R: Runtime>(app: AppHandle<R>) -> Result<SyncStatus> {
+    blocking(app, move |mc| {
+        mc.sync.remove_uploads(mc)?;
+        Ok(mc.sync.status(&mc.lib))
+    })
+    .await
 }

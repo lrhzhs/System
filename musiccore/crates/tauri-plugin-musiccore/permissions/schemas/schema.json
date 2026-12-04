@@ -979,6 +979,138 @@
           "markdownDescription": "Denies the stop command without any pre-configured scope."
         },
         {
+          "description": "Enables the sync_cancel_transfer command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sync-cancel-transfer",
+          "markdownDescription": "Enables the sync_cancel_transfer command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sync_cancel_transfer command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sync-cancel-transfer",
+          "markdownDescription": "Denies the sync_cancel_transfer command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sync_devices command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sync-devices",
+          "markdownDescription": "Enables the sync_devices command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sync_devices command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sync-devices",
+          "markdownDescription": "Denies the sync_devices command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sync_download_missing command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sync-download-missing",
+          "markdownDescription": "Enables the sync_download_missing command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sync_download_missing command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sync-download-missing",
+          "markdownDescription": "Denies the sync_download_missing command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sync_forget_account command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sync-forget-account",
+          "markdownDescription": "Enables the sync_forget_account command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sync_forget_account command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sync-forget-account",
+          "markdownDescription": "Denies the sync_forget_account command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sync_log command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sync-log",
+          "markdownDescription": "Enables the sync_log command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sync_log command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sync-log",
+          "markdownDescription": "Denies the sync_log command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sync_missing command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sync-missing",
+          "markdownDescription": "Enables the sync_missing command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sync_missing command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sync-missing",
+          "markdownDescription": "Denies the sync_missing command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sync_now command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sync-now",
+          "markdownDescription": "Enables the sync_now command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sync_now command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sync-now",
+          "markdownDescription": "Denies the sync_now command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sync_remove_uploads command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sync-remove-uploads",
+          "markdownDescription": "Enables the sync_remove_uploads command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sync_remove_uploads command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sync-remove-uploads",
+          "markdownDescription": "Denies the sync_remove_uploads command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sync_set_account command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sync-set-account",
+          "markdownDescription": "Enables the sync_set_account command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sync_set_account command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sync-set-account",
+          "markdownDescription": "Denies the sync_set_account command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sync_set_options command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sync-set-options",
+          "markdownDescription": "Enables the sync_set_options command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sync_set_options command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sync-set-options",
+          "markdownDescription": "Denies the sync_set_options command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sync_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sync-status",
+          "markdownDescription": "Enables the sync_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sync_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sync-status",
+          "markdownDescription": "Denies the sync_status command without any pre-configured scope."
+        },
+        {
           "description": "Enables the toggle command without any pre-configured scope.",
           "type": "string",
           "const": "allow-toggle",
@@ -1147,10 +1279,10 @@
           "markdownDescription": "Denies the youtube_sync command without any pre-configured scope."
         },
         {
-          "description": "Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics, song recognition and YouTube playlists.\n#### This default permission set includes:\n\n- `allow-api-info`\n- `allow-list-folders`\n- `allow-add-folder`\n- `allow-pick-folder`\n- `allow-remove-folder`\n- `allow-android-audio-dirs`\n- `allow-request-audio-permission`\n- `allow-scan`\n- `allow-cancel-scan`\n- `allow-query-tracks`\n- `allow-query-track-ids`\n- `allow-get-tracks`\n- `allow-list-albums`\n- `allow-list-artists`\n- `allow-set-favorite`\n- `allow-list-playlists`\n- `allow-create-playlist`\n- `allow-rename-playlist`\n- `allow-delete-playlist`\n- `allow-playlist-items`\n- `allow-add-to-playlist`\n- `allow-remove-from-playlist`\n- `allow-move-in-playlist`\n- `allow-play-tracks`\n- `allow-play-playlist`\n- `allow-play-query`\n- `allow-enqueue`\n- `allow-queue-page`\n- `allow-queue-remove`\n- `allow-queue-move`\n- `allow-queue-clear`\n- `allow-queue-jump`\n- `allow-play`\n- `allow-pause`\n- `allow-toggle`\n- `allow-stop`\n- `allow-next`\n- `allow-previous`\n- `allow-seek`\n- `allow-set-volume`\n- `allow-set-shuffle`\n- `allow-set-repeat`\n- `allow-get-state`\n- `allow-set-eq`\n- `allow-set-sleep-timer`\n- `allow-get-lyrics`\n- `allow-refresh-lyrics`\n- `allow-import-lyrics`\n- `allow-remove-lyrics`\n- `allow-set-lyrics-offset`\n- `allow-set-lyrics-source`\n- `allow-get-lyrics-settings`\n- `allow-set-lyrics-settings`\n- `allow-identify-track`\n- `allow-apply-identity`\n- `allow-transcribe-lyrics`\n- `allow-cancel-transcription`\n- `allow-youtube-status`\n- `allow-youtube-sign-in`\n- `allow-youtube-cancel-sign-in`\n- `allow-youtube-sign-out`\n- `allow-youtube-sync`\n- `allow-youtube-playlists`\n- `allow-youtube-playlist-tracks`\n- `allow-play-youtube-playlist`\n- `allow-youtube-match-candidates`\n- `allow-youtube-set-match`\n- `allow-youtube-auto-match`\n- `allow-youtube-report`\n- `allow-youtube-set-ready`\n- `allow-open-external`",
+          "description": "Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics, song recognition, YouTube playlists and Nextcloud sync.\n#### This default permission set includes:\n\n- `allow-api-info`\n- `allow-list-folders`\n- `allow-add-folder`\n- `allow-pick-folder`\n- `allow-remove-folder`\n- `allow-android-audio-dirs`\n- `allow-request-audio-permission`\n- `allow-scan`\n- `allow-cancel-scan`\n- `allow-query-tracks`\n- `allow-query-track-ids`\n- `allow-get-tracks`\n- `allow-list-albums`\n- `allow-list-artists`\n- `allow-set-favorite`\n- `allow-list-playlists`\n- `allow-create-playlist`\n- `allow-rename-playlist`\n- `allow-delete-playlist`\n- `allow-playlist-items`\n- `allow-add-to-playlist`\n- `allow-remove-from-playlist`\n- `allow-move-in-playlist`\n- `allow-play-tracks`\n- `allow-play-playlist`\n- `allow-play-query`\n- `allow-enqueue`\n- `allow-queue-page`\n- `allow-queue-remove`\n- `allow-queue-move`\n- `allow-queue-clear`\n- `allow-queue-jump`\n- `allow-play`\n- `allow-pause`\n- `allow-toggle`\n- `allow-stop`\n- `allow-next`\n- `allow-previous`\n- `allow-seek`\n- `allow-set-volume`\n- `allow-set-shuffle`\n- `allow-set-repeat`\n- `allow-get-state`\n- `allow-set-eq`\n- `allow-set-sleep-timer`\n- `allow-get-lyrics`\n- `allow-refresh-lyrics`\n- `allow-import-lyrics`\n- `allow-remove-lyrics`\n- `allow-set-lyrics-offset`\n- `allow-set-lyrics-source`\n- `allow-get-lyrics-settings`\n- `allow-set-lyrics-settings`\n- `allow-identify-track`\n- `allow-apply-identity`\n- `allow-transcribe-lyrics`\n- `allow-cancel-transcription`\n- `allow-youtube-status`\n- `allow-youtube-sign-in`\n- `allow-youtube-cancel-sign-in`\n- `allow-youtube-sign-out`\n- `allow-youtube-sync`\n- `allow-youtube-playlists`\n- `allow-youtube-playlist-tracks`\n- `allow-play-youtube-playlist`\n- `allow-youtube-match-candidates`\n- `allow-youtube-set-match`\n- `allow-youtube-auto-match`\n- `allow-youtube-report`\n- `allow-youtube-set-ready`\n- `allow-open-external`\n- `allow-sync-status`\n- `allow-sync-set-account`\n- `allow-sync-forget-account`\n- `allow-sync-now`\n- `allow-sync-set-options`\n- `allow-sync-log`\n- `allow-sync-devices`\n- `allow-sync-missing`\n- `allow-sync-download-missing`\n- `allow-sync-cancel-transfer`\n- `allow-sync-remove-uploads`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics, song recognition and YouTube playlists.\n#### This default permission set includes:\n\n- `allow-api-info`\n- `allow-list-folders`\n- `allow-add-folder`\n- `allow-pick-folder`\n- `allow-remove-folder`\n- `allow-android-audio-dirs`\n- `allow-request-audio-permission`\n- `allow-scan`\n- `allow-cancel-scan`\n- `allow-query-tracks`\n- `allow-query-track-ids`\n- `allow-get-tracks`\n- `allow-list-albums`\n- `allow-list-artists`\n- `allow-set-favorite`\n- `allow-list-playlists`\n- `allow-create-playlist`\n- `allow-rename-playlist`\n- `allow-delete-playlist`\n- `allow-playlist-items`\n- `allow-add-to-playlist`\n- `allow-remove-from-playlist`\n- `allow-move-in-playlist`\n- `allow-play-tracks`\n- `allow-play-playlist`\n- `allow-play-query`\n- `allow-enqueue`\n- `allow-queue-page`\n- `allow-queue-remove`\n- `allow-queue-move`\n- `allow-queue-clear`\n- `allow-queue-jump`\n- `allow-play`\n- `allow-pause`\n- `allow-toggle`\n- `allow-stop`\n- `allow-next`\n- `allow-previous`\n- `allow-seek`\n- `allow-set-volume`\n- `allow-set-shuffle`\n- `allow-set-repeat`\n- `allow-get-state`\n- `allow-set-eq`\n- `allow-set-sleep-timer`\n- `allow-get-lyrics`\n- `allow-refresh-lyrics`\n- `allow-import-lyrics`\n- `allow-remove-lyrics`\n- `allow-set-lyrics-offset`\n- `allow-set-lyrics-source`\n- `allow-get-lyrics-settings`\n- `allow-set-lyrics-settings`\n- `allow-identify-track`\n- `allow-apply-identity`\n- `allow-transcribe-lyrics`\n- `allow-cancel-transcription`\n- `allow-youtube-status`\n- `allow-youtube-sign-in`\n- `allow-youtube-cancel-sign-in`\n- `allow-youtube-sign-out`\n- `allow-youtube-sync`\n- `allow-youtube-playlists`\n- `allow-youtube-playlist-tracks`\n- `allow-play-youtube-playlist`\n- `allow-youtube-match-candidates`\n- `allow-youtube-set-match`\n- `allow-youtube-auto-match`\n- `allow-youtube-report`\n- `allow-youtube-set-ready`\n- `allow-open-external`"
+          "markdownDescription": "Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics, song recognition, YouTube playlists and Nextcloud sync.\n#### This default permission set includes:\n\n- `allow-api-info`\n- `allow-list-folders`\n- `allow-add-folder`\n- `allow-pick-folder`\n- `allow-remove-folder`\n- `allow-android-audio-dirs`\n- `allow-request-audio-permission`\n- `allow-scan`\n- `allow-cancel-scan`\n- `allow-query-tracks`\n- `allow-query-track-ids`\n- `allow-get-tracks`\n- `allow-list-albums`\n- `allow-list-artists`\n- `allow-set-favorite`\n- `allow-list-playlists`\n- `allow-create-playlist`\n- `allow-rename-playlist`\n- `allow-delete-playlist`\n- `allow-playlist-items`\n- `allow-add-to-playlist`\n- `allow-remove-from-playlist`\n- `allow-move-in-playlist`\n- `allow-play-tracks`\n- `allow-play-playlist`\n- `allow-play-query`\n- `allow-enqueue`\n- `allow-queue-page`\n- `allow-queue-remove`\n- `allow-queue-move`\n- `allow-queue-clear`\n- `allow-queue-jump`\n- `allow-play`\n- `allow-pause`\n- `allow-toggle`\n- `allow-stop`\n- `allow-next`\n- `allow-previous`\n- `allow-seek`\n- `allow-set-volume`\n- `allow-set-shuffle`\n- `allow-set-repeat`\n- `allow-get-state`\n- `allow-set-eq`\n- `allow-set-sleep-timer`\n- `allow-get-lyrics`\n- `allow-refresh-lyrics`\n- `allow-import-lyrics`\n- `allow-remove-lyrics`\n- `allow-set-lyrics-offset`\n- `allow-set-lyrics-source`\n- `allow-get-lyrics-settings`\n- `allow-set-lyrics-settings`\n- `allow-identify-track`\n- `allow-apply-identity`\n- `allow-transcribe-lyrics`\n- `allow-cancel-transcription`\n- `allow-youtube-status`\n- `allow-youtube-sign-in`\n- `allow-youtube-cancel-sign-in`\n- `allow-youtube-sign-out`\n- `allow-youtube-sync`\n- `allow-youtube-playlists`\n- `allow-youtube-playlist-tracks`\n- `allow-play-youtube-playlist`\n- `allow-youtube-match-candidates`\n- `allow-youtube-set-match`\n- `allow-youtube-auto-match`\n- `allow-youtube-report`\n- `allow-youtube-set-ready`\n- `allow-open-external`\n- `allow-sync-status`\n- `allow-sync-set-account`\n- `allow-sync-forget-account`\n- `allow-sync-now`\n- `allow-sync-set-options`\n- `allow-sync-log`\n- `allow-sync-devices`\n- `allow-sync-missing`\n- `allow-sync-download-missing`\n- `allow-sync-cancel-transfer`\n- `allow-sync-remove-uploads`"
         }
       ]
     }

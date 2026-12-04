@@ -6,7 +6,8 @@
 //! * Commands: `plugin:musiccore|<name>` (see `commands.rs`; wrapped by the TS client).
 //! * Events:   `musiccore://state` (full snapshot), `musiccore://event` (trackChanged, paused,
 //!   resumed, stopped, ended, error), `musiccore://scan`, `musiccore://scan-done`,
-//!   `musiccore://youtube` (seek requests for the YouTube player), `musiccore://youtube-sync`.
+//!   `musiccore://youtube` (seek requests for the YouTube player), `musiccore://youtube-sync`,
+//!   `musiccore://sync` (Nextcloud sync status), `musiccore://sync-transfer` (file progress).
 //! * Covers:   `musiccore://localhost/cover/<trackId>` (Windows/Android:
 //!   `http://musiccore.localhost/cover/<trackId>`), small cached JPEGs.
 
@@ -28,6 +29,8 @@ mod error;
 mod lyrics;
 mod media;
 mod player;
+mod secrets;
+mod sync;
 #[cfg(desktop)]
 mod transcribe;
 mod youtube;
@@ -37,7 +40,7 @@ pub use player::{PlayerEvent, Snapshot, Status, PLAYER_EVENT, STATE_EVENT};
 
 /// Version of the public interface (commands, events, TS client). Semantic versioning:
 /// additions bump the minor, anything that could break a caller bumps the major.
-pub const API_VERSION: &str = "1.2.0";
+pub const API_VERSION: &str = "1.3.0";
 
 /// Requests from system media controls, handled on the pump thread.
 #[derive(Debug, Clone, Copy)]
@@ -89,6 +92,7 @@ pub struct MusicCore<R: Runtime> {
     pub(crate) acoustid_base: Option<String>,
     pub(crate) jobs: lyrics::Jobs,
     pub(crate) yt: youtube::YouTubeSession,
+    pub(crate) sync: sync::SyncSession,
 }
 
 impl<R: Runtime> MusicCore<R> {
@@ -236,6 +240,17 @@ impl Builder {
                 commands::youtube_report,
                 commands::youtube_set_ready,
                 commands::open_external,
+                commands::sync_status,
+                commands::sync_set_account,
+                commands::sync_forget_account,
+                commands::sync_now,
+                commands::sync_set_options,
+                commands::sync_log,
+                commands::sync_devices,
+                commands::sync_missing,
+                commands::sync_download_missing,
+                commands::sync_cancel_transfer,
+                commands::sync_remove_uploads,
             ])
             .setup(move |app, _api| {
                 let data = app.path().app_data_dir()?.join("musiccore");
@@ -298,8 +313,17 @@ impl Builder {
                 let yt_auth: Box<dyn youtube::Authorizer> = Box::new(youtube::PlayServicesAuth { handle: mobile.clone() });
                 #[cfg(target_os = "ios")]
                 let yt_auth: Box<dyn youtube::Authorizer> = Box::new(youtube::Unsupported);
-                let yt = youtube::YouTubeSession::new(yt_ep, yt_auth, youtube::default_store());
+                let yt = youtube::YouTubeSession::new(yt_ep, yt_auth, secrets::desktop_store(youtube::SECRET_KEY));
                 youtube::YouTubeSession::maintain(&lib);
+
+                #[cfg(target_os = "android")]
+                let sync_store: Box<dyn secrets::SecretStore> =
+                    Box::new(secrets::AndroidStore { handle: mobile.clone(), key: sync::SECRET_KEY.into() });
+                #[cfg(not(target_os = "android"))]
+                let sync_store = secrets::desktop_store(sync::SECRET_KEY);
+                let sync = sync::SyncSession::new(sync_store);
+                let (sync_tx, sync_rx) = mpsc::channel::<sync::Wake>();
+                sync.attach(sync_tx);
 
                 let player = player::Player::new(app.clone(), engine, lib.clone());
                 let dbus_name = format!("musiccore.{}", app.config().identifier.replace(['-', ' '], "_"));
@@ -321,7 +345,9 @@ impl Builder {
                     acoustid_base: test_url("MUSICCORE_ACOUSTID_URL"),
                     jobs: Default::default(),
                     yt,
+                    sync,
                 });
+                sync::start(app.clone(), sync_rx)?;
 
                 // Keep YouTube data fresh (30-day rule) without the user opening the tab.
                 let handle = app.clone();
