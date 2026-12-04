@@ -2,8 +2,8 @@
 
 Music player module for FocusForest. Targets Windows and Android with shared code (Tauri 2, Rust and React).
 
-**Status: Phase 5. Local library, queue, playlists, tags, EQ, sleep timer, lyrics, song recognition, YouTube playlists
-and Nextcloud sync between devices.** Not yet built: focus mode (6).
+**Status: Phase 6. Local library, queue, playlists, tags, EQ, sleep timer, lyrics, song recognition, YouTube playlists,
+Nextcloud sync between devices and focus mode for FocusForest's timer.**
 
 ## Layout
 
@@ -97,7 +97,19 @@ Through the user's own Nextcloud, with the account FocusForest already uses for 
   app's private storage); elsewhere in memory only. Never in the database or in this repository. `https://` is required
   except for addresses in the home network.
 
-## Interface for FocusForest (v1.3.0)
+## Focus mode
+
+FocusForest reports its timer (focus, review, short break, long break, paused, stopped) with `useFocusSession`
+or `createFocusBridge`; each session type has a rule chosen in Settings → Focus mode: play a playlist (a fixed
+one or the last used in that type), keep playing, play quieter, pause, or do nothing. Volume changes fade. A volume the user sets
+by hand wins. The last playlist per session type is remembered, and the rules sync with the other settings.
+Code: `crates/tauri-plugin-musiccore/src/focus.rs`, `src/api/focus.ts`, `src/ui/FocusSection.tsx`.
+
+## Interface for FocusForest (v1.4.0)
+
+MusicCore runs inside FocusForest's process as a Tauri plugin, so the interface is a shared module (this package's
+TypeScript client plus the plugin's commands and events), not a local network API: no port is opened, nothing else
+on the machine can control the music.
 
 ```ts
 import { getMusicCore, MusicPanel, isCompatible } from "musiccore";
@@ -109,11 +121,13 @@ mc.on("trackChanged", e => …); mc.on("paused", …); mc.on("ended", …);
 v1.1.0 adds lyrics and recognition (`getLyrics`, `importLyrics`, `identifyTrack`, …). v1.2.0 adds YouTube
 (`youtubeSignIn`, `youtubePlaylists`, `playYoutubePlaylist`, `youtubeSetMatch`, …, the `<YouTubeDock>` component,
 `Track.youtube`). v1.3.0 adds Nextcloud sync (`syncSetAccount`, `syncStatus`, `syncNow`, `syncLog`, `syncMissing`,
-`syncDownloadMissing`, …, the `sync` and `syncTransfer` events, `PlaylistItem.hint`). Only additions: code written for 1.0.0
+`syncDownloadMissing`, …, the `sync` and `syncTransfer` events, `PlaylistItem.hint`). v1.4.0 adds focus mode
+(`focusSessionStart/Pause/Resume/End`, `focusStatus`, `focusSettings`, `setFocusSettings`, the `focus` event,
+`useFocusSession`, `createFocusBridge`). Only additions: code written for 1.0.0
 keeps working.
 
 Raw Tauri events: `musiccore://state` (full snapshot), `musiccore://event`, `musiccore://scan`, `musiccore://scan-done`,
-`musiccore://youtube` (seek command for the player), `musiccore://youtube-sync`, `musiccore://sync`, `musiccore://sync-transfer`.
+`musiccore://youtube` (seek command for the player), `musiccore://youtube-sync`, `musiccore://sync`, `musiccore://sync-transfer`, `musiccore://focus`.
 
 ## Privacy
 

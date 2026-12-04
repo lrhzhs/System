@@ -129,29 +129,51 @@ Notes:
 - **Translation**: MusicCore marks its root `translate="no"`, so FocusForest's translation observer (`startTranslation` in `src/i18n.ts`) leaves it alone. MusicCore has its own German and English texts.
 - **Colours**: MusicCore reads FocusForest's CSS variables (`--bg`, `--panel`, `--accent`, `--text`, `--border`, …), so it follows the dark and light themes automatically.
 
-### 2.4 Focus timer (simple version now, full version in Phase 6)
+### 2.4 Focus timer → focus mode (Phase 6)
 
-Phase 6 adds "focus playlist per session type", lower volume on breaks, and so on. Until then, this reproduces what `VideoPanel` does today (play during focus and review, pause otherwise):
+FocusForest only *reports* its timer; what the music does is a MusicCore setting
+(Settings → Focus mode, one rule per session type: play a playlist, keep playing, play quieter, pause, do nothing).
+Add one hook call in `App` (the component that owns `timer`, `tasks` and `settings`), next to `wantMusic` (line 1721):
 
 ```tsx
-import { getMusicCore } from "musiccore";
+import { useFocusSession } from "musiccore";
 
-const mc = getMusicCore();
-useEffect(() => {
-  (wantMusic ? mc.play() : mc.pause()).catch(() => {});
-}, [wantMusic]);
+useFocusSession(
+  timer && {
+    mode: timer.mode,                                   // "focus" | "review" | "break"
+    paused: timer.pausedAt !== null,
+    key: timer.startedAt,                               // a new round of the same type counts as a new session
+    long: timer.mode === "break" && settings.longBreakMin > settings.breakMin
+      && timer.durationMs >= settings.longBreakMin * 60_000,
+    label: tasks.find((t) => t.id === timer.taskId)?.title ?? null,
+  },
+);
 ```
 
-If nothing is queued, `play()` does nothing. To react to the music in FocusForest, use the client's events:
+That is all. The hook turns changes of `timer` into the calls `focusSessionStart`, `focusSessionPause`,
+`focusSessionResume` and `focusSessionEnd` (when `timer` becomes `null`). It must live in a component that stays
+mounted (`App`), not in the music view. Outside React, use `createFocusBridge(mc).update(sameObject)`.
+
+Defaults, which the user can change: focus → play (the playlist chosen for focus, or the last one used in focus),
+review → keep playing, short and long break → fade out and pause. Volume changes fade (1.5 s). MusicCore remembers the last
+playlist per session type; the user's own volume changes are respected. With focus mode switched off, the
+timer does not touch the music.
+
+When MusicCore replaces `VideoPanel`, remove `wantPlay={wantMusic}` with it: both must not steer music at the same time
+(see `docs/MIGRATION.md`).
+
+To react to the music in FocusForest, use the client's events:
 
 ```ts
 mc.on("trackChanged", e => …)
 mc.on("paused", …)
 mc.on("ended", …)
+mc.on("focus", status => …)   // session, playlist, lowered
 ```
 
-The interface is versioned: check `isCompatible("1.0.0", (await mc.info()).apiVersion)`.
-Phase 3 raised it to 1.1.0 (lyrics, recognition), Phase 4 to 1.2.0 (YouTube). Only additions, so code written for 1.0.0 keeps working.
+The interface is versioned: check `isCompatible("1.4.0", (await mc.info()).apiVersion)`.
+Phase 3 raised it to 1.1.0 (lyrics, recognition), Phase 4 to 1.2.0 (YouTube), Phase 5 to 1.3.0 (sync), Phase 6 to 1.4.0
+(focus mode). Only additions, so code written for 1.0.0 keeps working.
 
 ---
 
@@ -325,7 +347,7 @@ Nextcloud" removes the folder `musiccore/files` again. Nothing else uploads audi
 - [ ] `npm install ../System/musiccore`
 - [ ] `vite.config.ts`: `resolve.dedupe` and `server.fs.allow`
 - [ ] `App.tsx`: `<MusicPanel lang={getLang()} />` behind a flag, plus `import "musiccore/styles.css"`
-- [ ] `App.tsx`: `wantMusic` → `mc.play()` / `mc.pause()` (optional until Phase 6)
+- [ ] `App.tsx`: `useFocusSession(…)` with the timer (§2.4)
 - [ ] Android: `requestLegacyExternalStorage="true"` (only for Android 10 devices)
 - [ ] YouTube: Google Cloud project, Desktop and Android clients, consent screen (§5.1)
 - [ ] YouTube: `MUSICCORE_GOOGLE_CLIENT_ID` / `MUSICCORE_GOOGLE_CLIENT_SECRET` in the release build (§5.2)
