@@ -542,7 +542,8 @@ const en: Record<TextKey, string> = {
   focusResume: "Continue the same playlist where it stopped",
 };
 
-const dicts: Record<Lang, Record<TextKey, string>> = { de, en };
+/** Both languages (exported for the tests that check they match). */
+export const dicts: Record<Lang, Record<TextKey, string>> = { de, en };
 
 function detect(): Lang {
   try {
