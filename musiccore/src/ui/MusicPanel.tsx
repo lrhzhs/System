@@ -73,9 +73,12 @@ export function MusicPanel({ client, lang: hostLang, className = "", youtubeDock
       toast(text !== e.message ? (e.track ? e.track.title + ": " : "") + text : tr("error") + ": " + (e.track ? e.track.title + " – " : "") + e.message);
     });
     const b = mc.on("scanDone", () => bumpLibrary());
+    // Playlists, favorites or names may have come from another device.
+    const c = mc.on("sync", (s) => !s.running && bumpLibrary());
     return () => {
       a();
       b();
+      c();
     };
   }, [mc, lang, toast, bumpLibrary]);
 

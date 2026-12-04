@@ -16,6 +16,7 @@ export function TrackRow({
   onFavorite,
   showCover = true,
   missingLabel,
+  missingSub,
 }: {
   track: Track | null | undefined;
   active?: boolean;
@@ -24,6 +25,8 @@ export function TrackRow({
   onFavorite?: (t: Track) => void;
   showCover?: boolean;
   missingLabel?: string;
+  /** Second line of a missing entry (e.g. on which device the song is). */
+  missingSub?: string;
 }) {
   const t = useT();
   const { mc } = useMc();
@@ -34,6 +37,7 @@ export function TrackRow({
       <div className="mc-row mc-row-missing">
         <div className="mc-row-main">
           <div className="mc-row-title">{missingLabel ?? t("missingFile")}</div>
+          {missingSub && <div className="mc-row-sub">{missingSub}</div>}
         </div>
         {actions && <div className="mc-row-actions">{actions}</div>}
       </div>

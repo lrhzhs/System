@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Playlist, PlaylistItem } from "../api/types";
+import type { MissingSong, Playlist, PlaylistItem, SyncTransfer } from "../api/types";
 import { useAction, useMc, useT } from "./context";
-import { fmtTotal } from "./format";
+import { fmtTime, fmtTotal } from "./format";
 import { Icon } from "./icons";
 import { TrackRow } from "./TrackRow";
 import { isPlayable } from "./yt";
@@ -69,17 +69,41 @@ export function PlaylistsView({ currentTrackId }: { currentTrackId: number | nul
 
 function PlaylistDetail({ playlist, onBack, currentTrackId }: { playlist: Playlist; onBack: () => void; currentTrackId: number | null }) {
   const t = useT();
-  const { mc, toast } = useMc();
+  const { mc, toast, libraryVersion } = useMc();
   const run = useAction();
   const [items, setItems] = useState<PlaylistItem[] | null>(null);
   const [title, setTitle] = useState(playlist.name);
   const [renaming, setRenaming] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const reload = useCallback(() => mc.playlistItems(playlist.id).then(setItems, (e) => toast(String(e))), [mc, playlist.id, toast]);
+  const [missing, setMissing] = useState<Map<string, MissingSong>>(new Map());
+  const [transfer, setTransfer] = useState<SyncTransfer | null>(null);
+
+  const reload = useCallback(
+    () =>
+      mc.playlistItems(playlist.id).then((its) => {
+        setItems(its);
+        // Where the songs that are not on this device are (needs sync; quietly nothing without it).
+        if (its.some((i) => i.kind === "local" && !i.track))
+          mc.syncMissing(playlist.id).then((m) => setMissing(new Map(m.map((x) => [x.uid, x]))), () => setMissing(new Map()));
+        else setMissing(new Map());
+      }, (e) => toast(String(e))),
+    [mc, playlist.id, toast],
+  );
   useEffect(() => {
     reload();
-  }, [reload]);
+  }, [reload, libraryVersion]);
+  useEffect(() => mc.on("syncTransfer", (tr) => setTransfer(tr.kind === "download" ? tr : null)), [mc]);
+  useEffect(() => mc.on("sync", (s) => !s.transfer && setTransfer(null)), [mc]);
+  const downloadable = [...missing.values()].filter((m) => m.available).length;
+  const missingSub = (it: PlaylistItem) => {
+    const m = missing.get(it.ref);
+    if (!m?.device && !it.hint) return undefined; // the title already says the file is missing
+    const len = it.hint?.d ? " · " + fmtTime(it.hint.d) : "";
+    return (m?.device ? t("missingOn", { device: m.device }) : t("missingHere")) + len;
+  };
+  const missingLabel = (it: PlaylistItem) =>
+    it.kind === "local" && it.hint ? [it.hint.t, it.hint.a].filter(Boolean).join(" – ") : undefined;
 
   // Index among playable items (missing files and YouTube-only videos are skipped when playing).
   const playableIndex = (pos: number) => (items ?? []).filter((x) => isPlayable(x.track) && x.pos < pos).length;
@@ -122,6 +146,19 @@ function PlaylistDetail({ playlist, onBack, currentTrackId }: { playlist: Playli
             {t("rename")}
           </button>
         )}
+        {downloadable > 0 && !transfer && (
+          <button
+            className="mc-btn"
+            onClick={() => run(mc.syncDownloadMissing(playlist.id).then((n) => toast(t("downloadStarted", { n }))))}
+          >
+            <Icon name="download" size={16} /> {t("downloadMissing", { n: downloadable })}
+          </button>
+        )}
+        {transfer && (
+          <span className="mc-muted mc-ellipsis">
+            {t("syncDownloading", { done: transfer.done, total: transfer.total, title: transfer.title })}
+          </span>
+        )}
         <button
           className={"mc-btn" + (confirmDelete ? " mc-danger" : "")}
           onClick={() => (confirmDelete ? run(mc.deletePlaylist(playlist.id).then(onBack)) : setConfirmDelete(true))}
@@ -136,6 +173,8 @@ function PlaylistDetail({ playlist, onBack, currentTrackId }: { playlist: Playli
           <TrackRow
             key={it.pos}
             track={it.track}
+            missingLabel={missingLabel(it)}
+            missingSub={it.kind === "local" && !it.track ? missingSub(it) : undefined}
             active={it.track?.id === currentTrackId}
             onPlay={isPlayable(it.track) ? () => run(mc.playPlaylist(playlist.id, { startIndex: playableIndex(it.pos) })) : undefined}
             onFavorite={reload}

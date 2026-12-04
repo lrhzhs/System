@@ -5,6 +5,7 @@ import { useAction, useMc, useT } from "./context";
 import { useDebounced } from "./hooks";
 import { Icon } from "./icons";
 import { ExtLink } from "./YouTubeView";
+import { SyncSection } from "./SyncSection";
 import { GOOGLE_PERMISSIONS, GOOGLE_PRIVACY, YT_TERMS } from "./yt";
 
 const BANDS = ["31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
@@ -42,6 +43,7 @@ export function SettingsView({
       <EqSection snap={snap} />
       <SleepSection snap={snap} />
       <LyricsSection />
+      <SyncSection />
       <YouTubeSection />
       {!langControlled && (
         <section>

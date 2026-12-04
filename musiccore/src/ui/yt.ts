@@ -1,5 +1,6 @@
 import type { Track } from "../api/types";
 import type { TextKey } from "../i18n";
+import { syncErrorText } from "./sync";
 
 type T = (key: TextKey, vars?: Record<string, string | number>) => string;
 
@@ -33,6 +34,8 @@ export function errorText(t: T, message: string): string {
   if (code === "101" || code === "150") return t("ytErrNotEmbeddable");
   if (code === "100") return t("ytErrRemoved");
   if (code) return t("ytErrOther", { code });
+  const sync = syncErrorText(t, message);
+  if (sync && !message.startsWith("network: ")) return sync;
   if (message.startsWith("network: ")) return t("ytOffline");
   return message;
 }
