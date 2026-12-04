@@ -44,7 +44,7 @@ pub struct Dav {
     agent: Agent,
 }
 
-/// The server address as typed by the user: scheme required, http only for local addresses.
+/// The server address as typed by the user ("https://" added if missing; plain http only for local addresses).
 pub fn normalize_server(server: &str) -> Result<String> {
     let s = server.trim().trim_end_matches('/');
     let s = s.strip_suffix("/index.php").unwrap_or(s);

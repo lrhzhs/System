@@ -158,8 +158,12 @@ fn handle(store: &Mutex<Store>, user: &str, password: &str, method: &str, target
             }
         }
         "DELETE" => {
-            let gone = s.files.remove(&path).is_some();
-            (if gone { 204 } else { 404 }, vec![], vec![])
+            // A folder goes with everything in it.
+            let pre = format!("{path}/");
+            let before = s.files.len() + s.dirs.len();
+            s.files.retain(|k, _| *k != path && !k.starts_with(&pre));
+            s.dirs.retain(|k| *k != path && !k.starts_with(&pre));
+            (if s.files.len() + s.dirs.len() < before { 204 } else { 404 }, vec![], vec![])
         }
         "PROPFIND" => {
             let is_dir = path.is_empty() || s.dirs.contains(&path);

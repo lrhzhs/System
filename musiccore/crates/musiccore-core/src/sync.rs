@@ -827,7 +827,8 @@ impl Library {
         Ok(v)
     }
 
-    fn remove_remote_device(&self, id: &str) -> Result<()> {
+    /// Forgets another device's index (it is gone, or this device left the account).
+    pub fn forget_remote_device(&self, id: &str) -> Result<()> {
         self.conn.execute("DELETE FROM remote_tracks WHERE device=?1", [id])?;
         self.conn.execute("DELETE FROM remote_devices WHERE id=?1", [id])?;
         Ok(())
@@ -890,7 +891,7 @@ pub fn sync_index(lib: &Mutex<Library>, dav: &Dav, me: &Me) -> Result<u32> {
     }
     let l = lock(lib);
     for id in known.keys().filter(|id| !present.contains(*id)) {
-        l.remove_remote_device(id)?;
+        l.forget_remote_device(id)?;
     }
     Ok(others)
 }
@@ -973,6 +974,7 @@ impl Library {
 mod tests {
     use super::*;
     use crate::fakedav::FakeDav;
+    use std::sync::atomic::AtomicBool;
     use crate::model::TagInfo;
     use std::path::Path;
 
@@ -1301,5 +1303,61 @@ mod tests {
         assert_eq!(canonical(&m1), canonical(&m2));
         assert_eq!(m1.songs["u"].plays["x"].n, 3);
         assert_eq!(m1.songs["u"].plays["y"].n, 1);
+    }
+
+    /// Against a real WebDAV server: `MUSICCORE_TEST_DAV=http://127.0.0.1:8099 MUSICCORE_TEST_DAV_USER=anna
+    /// MUSICCORE_TEST_DAV_PASSWORD=app-pass cargo test -p musiccore-core real_server -- --ignored`
+    /// (needs an empty account; tried with WsgiDAV mounted at /remote.php/dav/files/<user>).
+    #[test]
+    #[ignore]
+    fn real_server() {
+        let env = |k: &str| std::env::var(k).unwrap_or_else(|_| panic!("{k} not set"));
+        let dav = Dav::new(&env("MUSICCORE_TEST_DAV"), &env("MUSICCORE_TEST_DAV_USER"), &env("MUSICCORE_TEST_DAV_PASSWORD")).unwrap();
+        dav.check().unwrap();
+        let a = device("PC", SONGS);
+        let b = device("Phone", &SONGS[..1]);
+        let id = a.lib.lock().unwrap().create_playlist("Focus").unwrap().id;
+        let (t1, t2) = (track_id(&a, "u1"), track_id(&a, "u2"));
+        a.lib.lock().unwrap().add_tracks_to_playlist(&id, &[t1, t2]).unwrap();
+        a.lib.lock().unwrap().set_favorite("u2", true).unwrap();
+        for d in [&a, &b, &a] {
+            sync_index(&d.lib, &dav, &d.me).unwrap();
+            sync_state(&d.lib, &dav, &d.me).unwrap();
+        }
+        assert_eq!(sql::<String>(&b, "SELECT name FROM playlists"), "Focus");
+        assert_eq!(b.lib.lock().unwrap().remote_devices().unwrap()[0].name, "PC");
+        assert_eq!(a.lib.lock().unwrap().remote_devices().unwrap()[0].name, "Phone");
+        // If-Match: a stale ETag is refused.
+        let (_, tag) = dav.get(STATE_FILE).unwrap().unwrap();
+        let tag = tag.expect("server sends ETags");
+        assert!(matches!(dav.put(STATE_FILE, br#"{"version":1}"#, Some("\"stale\"")).unwrap(), Put::Changed));
+        assert_eq!(dav.etag(STATE_FILE).unwrap().as_deref(), Some(tag.as_str()));
+        // Conflict, logged on the device that syncs second.
+        let t = now_ms() + 1000;
+        exec(&a, &format!("UPDATE playlists SET name='Work', updated_at={t}, changed_by=''"));
+        exec(&b, &format!("UPDATE playlists SET name='Study', updated_at={}, changed_by=''", t + 5));
+        sync_state(&a.lib, &dav, &a.me).unwrap();
+        assert_eq!(sync_state(&b.lib, &dav, &b.me).unwrap().conflicts, 1);
+        sync_state(&a.lib, &dav, &a.me).unwrap();
+        assert_eq!(sql::<String>(&a, "SELECT name FROM playlists"), "Study");
+        // A file up and down, with a name that needs encoding, then the folder removed.
+        let dir = std::env::temp_dir().join(format!("mc-real-{}", now_ms()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("a b ü.bin");
+        let data: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
+        std::fs::write(&src, &data).unwrap();
+        dav.ensure_dir(FILES_DIR).unwrap();
+        let path = format!("{FILES_DIR}/a b ü.bin");
+        let mut seen = 0;
+        dav.upload(&path, &src, &AtomicBool::new(false), &mut |n| seen = n).unwrap();
+        assert_eq!(seen, data.len() as u64);
+        let listed = dav.list(FILES_DIR).unwrap();
+        assert_eq!((listed[0].name.as_str(), listed[0].size), ("a b ü.bin", data.len() as u64));
+        let dst = dir.join("back.bin");
+        dav.download(&path, &dst, &AtomicBool::new(false), &mut |_| {}).unwrap();
+        assert_eq!(std::fs::read(&dst).unwrap(), data);
+        dav.delete(&format!("{FILES_DIR}/")).unwrap();
+        assert!(dav.list(FILES_DIR).unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(dir);
     }
 }
