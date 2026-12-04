@@ -6,6 +6,9 @@
 //! * [`art`]           lazy, cached album-art thumbnails
 //! * [`queue::Queue`]  play queue with shuffle / repeat
 //! * [`eq`]            10-band peaking equalizer (RBJ biquads)
+//! * [`lyrics`]        LRC / SRT parsing, lyrics sources and choice
+//! * [`net`]           LRCLIB and AcoustID clients
+//! * [`fingerprint`]   Chromaprint fingerprints for song recognition
 //!
 //! Kept free of platform code so it builds and tests on any host, and so the
 //! Android and Windows engines share exactly the same library and queue logic.
@@ -14,7 +17,10 @@ pub mod art;
 pub mod db;
 pub mod eq;
 pub mod error;
+pub mod fingerprint;
+pub mod lyrics;
 pub mod model;
+pub mod net;
 pub mod queue;
 pub mod scan;
 pub mod tags;
