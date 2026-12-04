@@ -1,0 +1,93 @@
+# Privacy policy: MusicCore (music player in FocusForest)
+
+> **Draft.** Fill in the parts in [brackets], have it checked, and publish it at a public URL
+> (Google's OAuth consent screen needs that URL). This draft describes what the code does; it is not legal advice.
+
+*Last updated: [date]*
+
+**Who is responsible:** [name of the person or company that publishes FocusForest], [postal address], [e-mail].
+
+MusicCore is the music player inside FocusForest. It runs on your device. It has **no ads, no analytics and no
+telemetry**, and the developer receives no data about you or your music.
+
+## What stays on your device
+
+- Your music library: file paths, tags (title, artist, album, …), cover thumbnails, play counts, favorites,
+  playlists, lyrics you import or that were found for you, and settings.
+- If you connect YouTube: the titles and IDs of your YouTube playlists and liked videos, video titles, channel
+  names, lengths, thumbnail addresses, and which local file you linked to which video. Your YouTube channel name.
+
+This data is stored in a local database in the app's data folder. It is not uploaded anywhere by MusicCore.
+Uninstalling the app deletes it.
+
+## When MusicCore connects to the internet
+
+Only for the following, and only in the situations described:
+
+| Service | When | What is sent |
+| --- | --- | --- |
+| **LRCLIB** (lrclib.net) | Looking up lyrics, if "Search lyrics online" is on (can be switched off in the settings) | Title, artist, album and length of the song |
+| **AcoustID / MusicBrainz** | Only when you click "Identify song" | An audio fingerprint (a short code computed from the sound, not the audio itself) and the song's length |
+| **Google / YouTube** | Only after you connect YouTube | See below |
+
+Each of these services sees your IP address, as any website does. Their own privacy policies apply.
+
+## YouTube
+
+MusicCore uses the **YouTube API Services**. By connecting YouTube you agree to the
+[YouTube Terms of Service](https://www.youtube.com/t/terms). Google's handling of your data is described in the
+[Google Privacy Policy](https://policies.google.com/privacy).
+
+- **Access**: MusicCore asks Google only for *read-only* access to your YouTube account
+  (`youtube.readonly`). It reads your channel name, your playlists, your liked videos and the videos in them.
+  It cannot change, post or delete anything.
+- **Sign-in**: on Windows, you sign in on Google's page in your browser. The sign-in (a refresh token) is kept in
+  the Windows Credential Manager, protected by your Windows account. On other desktop systems it is kept only in
+  memory until the app closes. On Android, Google Play services handles the sign-in; MusicCore keeps no token.
+- **Playback**: videos play in YouTube's own embedded player (privacy-enhanced mode, `youtube-nocookie.com`).
+  YouTube receives what it needs to play the video, as on its own website. MusicCore does not download or record
+  videos or their audio.
+- **Storage limit**: YouTube data that has not been refreshed from YouTube for 30 days is deleted automatically.
+- **Disconnect**: "Disconnect" in the YouTube tab revokes MusicCore's access at Google and deletes all YouTube data
+  from your device. You can also remove access at any time in your Google account:
+  [security.google.com/settings/security/permissions](https://security.google.com/settings/security/permissions).
+  After that, MusicCore can no longer read your account; the YouTube data saved on your device is deleted after
+  30 days at the latest, or right away with "Disconnect".
+
+MusicCore's use of information received from Google APIs follows the
+[Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
+including the Limited Use requirements. The data is used only to show and play your playlists in the app. It is
+not sold, not used for advertising, and not shared with anyone.
+
+## Your rights
+
+As the data stays on your device, you control it: you can delete it by disconnecting YouTube, removing music
+folders, or uninstalling the app. For questions, contact [e-mail]. If you live in the EU, you have the rights
+of the GDPR (access, deletion, complaint to a supervisory authority).
+
+## Changes
+
+Changes to this policy will be published at this address with a new date.
+
+---
+
+# Datenschutzerklärung: MusicCore (Musikplayer in FocusForest), Kurzfassung
+
+*Entwurf. Die englische Fassung oben ist ausführlicher; Angaben in [Klammern] ergänzen.*
+
+**Verantwortlich:** [Name], [Anschrift], [E-Mail].
+
+- Keine Werbung, keine Statistiken, keine Telemetrie. Deine Bibliothek, Playlists, Songtexte und Einstellungen
+  bleiben in einer lokalen Datenbank auf deinem Gerät.
+- **Internet** nur für: die Songtext-Suche bei LRCLIB (Titel, Interpret, Album, Länge; abschaltbar), die
+  Titelerkennung bei AcoustID (nur auf Klick; ein Audio-Fingerabdruck, nicht die Musik) und YouTube (nur wenn du
+  es verbindest).
+- **YouTube**: MusicCore nutzt die YouTube API Services; mit dem Verbinden stimmst du den
+  [YouTube-Nutzungsbedingungen](https://www.youtube.com/t/terms) zu, es gilt die
+  [Google-Datenschutzerklärung](https://policies.google.com/privacy). Nur Lesezugriff (`youtube.readonly`).
+  Gespeichert werden Playlist- und Videotitel, Kanalnamen und Vorschaubild-Adressen, höchstens 30 Tage ohne
+  Aktualisierung. Videos laufen im offiziellen YouTube-Player; nichts wird heruntergeladen. Die Anmeldung liegt
+  unter Windows in der Anmeldeinformationsverwaltung, unter Android bei den Google Play-Diensten.
+- **Trennen** widerruft den Zugriff bei Google und löscht alle YouTube-Daten. Zugriff entfernen geht auch unter
+  [security.google.com/settings/security/permissions](https://security.google.com/settings/security/permissions).
+- Fragen: [E-Mail]. In der EU gelten die Rechte der DSGVO.

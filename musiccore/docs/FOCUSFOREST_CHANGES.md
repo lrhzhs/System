@@ -1,8 +1,9 @@
 # What FocusForest needs to change to host MusicCore
 
 For the FocusForest owner. These are all the changes needed so FocusForest can
-load MusicCore (Phase 2: local library, queue, tags). Nothing in FocusForest is
-removed: the old YouTube `VideoPanel` stays until you switch it off.
+load MusicCore (Phase 2: local library, queue, tags; Phase 3: lyrics; Phase 4:
+YouTube, see §5). Nothing in FocusForest is removed: the old YouTube `VideoPanel`
+stays until you switch it off.
 
 MusicCore lives in `musiccore/` of `github.com/lrhzhs/System`. It comes in two parts:
 
@@ -150,7 +151,7 @@ mc.on("ended", …)
 ```
 
 The interface is versioned: check `isCompatible("1.0.0", (await mc.info()).apiVersion)`.
-Phase 3 raised it to 1.1.0 (lyrics, recognition). Only additions, so code written for 1.0.0 keeps working.
+Phase 3 raised it to 1.1.0 (lyrics, recognition), Phase 4 to 1.2.0 (YouTube). Only additions, so code written for 1.0.0 keeps working.
 
 ---
 
@@ -161,7 +162,8 @@ The plugin's own manifest is merged in automatically. It adds:
 - the `READ_MEDIA_AUDIO` / `READ_EXTERNAL_STORAGE` permissions
 - the foreground-service media-playback permissions
 - `WAKE_LOCK`
-- `INTERNET` (Phase 3: LRCLIB lyrics and AcoustID recognition; FocusForest already uses the network for Nextcloud and YouTube)
+- `INTERNET` (Phase 3: LRCLIB lyrics and AcoustID recognition; Phase 4: YouTube; FocusForest already uses the network for Nextcloud and YouTube)
+- Phase 4: the `com.google.android.gms:play-services-auth` library (Google sign-in). The phone needs Google Play services for YouTube; everything else works without it.
 - the playback service
 
 There is **one manual change**, for Android 10 phones only. In `app/src/main/AndroidManifest.xml`, add this attribute to `<application>`:
@@ -183,15 +185,92 @@ No changes. Media keys and the Windows media overlay (SMTC) work through the mai
 
 ---
 
-## 5. Recommended, not required
+## 5. YouTube (Phase 4)
 
-- **Nextcloud app password**: FocusForest stores it in plain text in `localStorage` (`ff.sync`, `App.tsx` line 465). MusicCore's sync (Phase 5) will keep its own credentials in Windows Credential Manager or the Android Keystore. It would be good to move FocusForest's password there too. MusicCore can share that code once Phase 5 is done.
-- **AcoustID key (optional)**: to have "Identify song" work without users entering their own key, register FocusForest at acoustid.org/new-application and set the environment variable `MUSICCORE_ACOUSTID_KEY` when building the release. Do not commit the key. Without it, users can enter their own key in the settings.
-- **YouTube audio-only mode**: `VideoPanel` hides the YouTube player and plays only the sound (`picture: false`). YouTube's terms require the player to stay visible. MusicCore's YouTube part (Phase 4) will keep the official player visible. Consider changing or removing the hidden mode in `VideoPanel`.
+### 5.1 Google Cloud project (once, by the FocusForest owner)
+
+MusicCore reads the user's YouTube playlists with the YouTube Data API. Google needs to know the app:
+
+1. In the Google Cloud console, create a project (for example "FocusForest").
+2. **APIs & Services → Library**: enable **YouTube Data API v3**.
+3. **OAuth consent screen** (Google Auth Platform): user type *External*; app name, support e-mail, and the
+   **privacy policy URL** (publish `musiccore/docs/PRIVACY.md` after filling in the contact; see §5.6).
+   Add the scope `https://www.googleapis.com/auth/youtube.readonly`. Nothing else.
+4. **Clients → Create client → Desktop app.** You get a client ID and a client secret. Google treats a desktop
+   app's secret as not confidential, but keep it out of git anyway.
+5. **Clients → Create client → Android**: package name of the FocusForest Android app and the **SHA-1** of the
+   signing certificate. Add one client for the debug key and one for the release key (with Play App Signing,
+   the SHA-1 from Play Console → App integrity). The Android app needs no client ID in code.
+
+**Testing vs. published**: while the consent screen is in *Testing*, only the test users you list (up to 100)
+can sign in, and Google ends their sign-in after **7 days** (MusicCore then shows "Please connect again").
+`youtube.readonly` is a *sensitive* scope: to publish the app for everyone, Google has to verify it
+(privacy policy, a short video of the sign-in, domain verification). Plan a few weeks for that.
+
+### 5.2 Build settings
+
+Set these when building the Windows (desktop) release. They can also be set at run time.
+
+```
+MUSICCORE_GOOGLE_CLIENT_ID=<desktop client id>.apps.googleusercontent.com
+MUSICCORE_GOOGLE_CLIENT_SECRET=<desktop client secret>
+```
+
+Without them, the YouTube tab says that YouTube is not set up; everything else works. Do not commit them.
+For a CI build, store them as CI secrets.
+
+### 5.3 Where the YouTube player appears
+
+YouTube only allows its videos in the official player, **visible**, at least 200×200 px, and not in the
+background. `<MusicPanel>` contains this player (`<YouTubeDock>`) above the player bar while a video plays.
+
+- With the setup from §2.3 (panel shown only while `view === "video"`), switching to another view unmounts the
+  panel: **a playing YouTube video pauses**, and when the queue reaches a video while no player is shown, it skips
+  to the next local song. Local songs keep playing as before.
+- If videos should keep playing while the user looks at the timer, mount exactly one dock somewhere that stays
+  visible (for example under the timer) and tell the panel not to show its own:
+
+```tsx
+import { MusicPanel, YouTubeDock } from "musiccore";
+
+<YouTubeDock lang={getLang()} />            {/* always mounted, visible; renders nothing for local songs */}
+<MusicPanel lang={getLang()} youtubeDock={false} />
+```
+
+Minimised or hidden windows pause videos either way.
+
+### 5.4 Content Security Policy
+
+FocusForest has `"csp": null`, so nothing to do. If you add a CSP later, it needs
+`frame-src https://www.youtube-nocookie.com` and `img-src https://i.ytimg.com https://*.ytimg.com`
+(plus MusicCore's `http://musiccore.localhost musiccore:` for covers).
+
+### 5.5 Quota
+
+The YouTube Data API allows **10,000 units per day per Google project**, shared by all users of the app.
+A sync costs about 1 unit per 50 playlists or videos (a user with 20 playlists of 100 videos each: about 80 units).
+MusicCore syncs at most once a day in the background, and on "Refresh". If many people use FocusForest, ask
+Google for more quota (needs the app to pass an audit). When the quota is used up, users see a message and
+their saved playlists stay.
+
+### 5.6 Privacy policy and terms
+
+Google requires a privacy policy for the consent screen, and the YouTube API Services terms require that the app
+links the YouTube Terms of Service and the Google Privacy Policy and lets users revoke access. MusicCore shows
+these links on the YouTube tab and in its settings. `musiccore/docs/PRIVACY.md` is a draft: fill in who runs the
+app and a contact address, check it (it is not legal advice), and publish it at a public URL.
 
 ---
 
-## 6. Checklist
+## 6. Recommended, not required
+
+- **Nextcloud app password**: FocusForest stores it in plain text in `localStorage` (`ff.sync`, `App.tsx` line 465). MusicCore's sync (Phase 5) will keep its own credentials in Windows Credential Manager or the Android Keystore. It would be good to move FocusForest's password there too. MusicCore can share that code once Phase 5 is done.
+- **AcoustID key (optional)**: to have "Identify song" work without users entering their own key, register FocusForest at acoustid.org/new-application and set the environment variable `MUSICCORE_ACOUSTID_KEY` when building the release. Do not commit the key. Without it, users can enter their own key in the settings.
+- **YouTube audio-only mode**: `VideoPanel` hides the YouTube player and plays only the sound (`picture: false`). YouTube's terms require the player to stay visible, and MusicCore's YouTube part keeps it visible. Please change or remove the hidden mode in `VideoPanel` (for example, keep `picture` always on), or switch it off once MusicCore replaces it.
+
+---
+
+## 7. Checklist
 
 - [ ] `Cargo.toml`: `tauri-plugin-musiccore` dependency
 - [ ] `lib.rs`: `.plugin(tauri_plugin_musiccore::Builder::new().display_name("FocusForest").build())`
@@ -201,3 +280,7 @@ No changes. Media keys and the Windows media overlay (SMTC) work through the mai
 - [ ] `App.tsx`: `<MusicPanel lang={getLang()} />` behind a flag, plus `import "musiccore/styles.css"`
 - [ ] `App.tsx`: `wantMusic` → `mc.play()` / `mc.pause()` (optional until Phase 6)
 - [ ] Android: `requestLegacyExternalStorage="true"` (only for Android 10 devices)
+- [ ] YouTube: Google Cloud project, Desktop and Android clients, consent screen (§5.1)
+- [ ] YouTube: `MUSICCORE_GOOGLE_CLIENT_ID` / `MUSICCORE_GOOGLE_CLIENT_SECRET` in the release build (§5.2)
+- [ ] YouTube: decide where the player is shown (§5.3)
+- [ ] Privacy policy filled in and published (§5.6)
