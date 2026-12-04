@@ -78,7 +78,8 @@ Android SDK and its licenses. The Rust part is type-checked for `aarch64-linux-a
 ## GitHub Actions
 
 `.github/workflows/musiccore.yml` (at the repository root) runs only when started by hand (Actions → MusicCore →
-Run workflow) or for a tag `musiccore-v*`:
+Run workflow; GitHub offers this once the file is on the default branch), for a tag `musiccore-v*`, or for a push to a
+`claude/musiccore-*` branch whose commit message contains `[musiccore build]`:
 
 - **test**: TypeScript check, unit tests (vitest), clippy, all Rust tests (Linux).
 - **windows**: builds the NSIS and MSI installers and uploads them as an artifact.
