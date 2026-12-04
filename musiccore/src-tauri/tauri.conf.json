@@ -22,7 +22,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' ipc: http://ipc.localhost; img-src 'self' musiccore: http://musiccore.localhost asset: data:; style-src 'self' 'unsafe-inline'"
+      "csp": "default-src 'self' ipc: http://ipc.localhost; img-src 'self' musiccore: http://musiccore.localhost asset: data: https://i.ytimg.com https://*.ytimg.com; style-src 'self' 'unsafe-inline'; frame-src https://www.youtube-nocookie.com"
     }
   },
   "bundle": {
