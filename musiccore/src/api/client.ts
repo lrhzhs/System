@@ -5,6 +5,8 @@ import type {
   ApiInfo,
   ArtistRow,
   EqSettings,
+  FocusSettings,
+  FocusStatus,
   Folder,
   IdentifyCandidate,
   Lyrics,
@@ -24,6 +26,7 @@ import type {
   Repeat,
   ScanProgress,
   ScanReport,
+  SessionType,
   Track,
   TrackQuery,
   SyncReport,
@@ -39,7 +42,7 @@ import type {
 } from "./types";
 
 /** Version of this interface. Major = breaking change; FocusForest checks it with `isCompatible`. */
-export const MUSICCORE_API_VERSION = "1.3.0";
+export const MUSICCORE_API_VERSION = "1.4.0";
 
 export function isCompatible(required: string, actual: string = MUSICCORE_API_VERSION): boolean {
   const [rMaj, rMin = 0] = required.split(".").map(Number);
@@ -95,6 +98,7 @@ export class MusicCore {
       listen<SyncReport>("musiccore://youtube-sync", (e) => this.emit("youtubeSync", e.payload)),
       listen<SyncStatus>("musiccore://sync", (e) => this.emit("sync", e.payload)),
       listen<SyncTransfer>("musiccore://sync-transfer", (e) => this.emit("syncTransfer", e.payload)),
+      listen<FocusStatus>("musiccore://focus", (e) => this.emit("focus", e.payload)),
     ]);
   }
 
@@ -226,6 +230,22 @@ export class MusicCore {
   syncCancelTransfer = () => call<void>("sync_cancel_transfer");
   /** Deletes the uploaded music files from the Nextcloud and turns uploading off. */
   syncRemoveUploads = () => call<SyncStatus>("sync_remove_uploads");
+
+  // --------------------------------------------------- focus mode (v1.4)
+  // The host app reports its timer; MusicCore does what the user's rules say.
+  // `createFocusBridge` turns a timer state into these calls.
+
+  focusStatus = () => call<FocusStatus>("focus_status");
+  focusSettings = () => call<FocusSettings>("focus_settings");
+  setFocusSettings = (settings: FocusSettings) => call<FocusStatus>("set_focus_settings", { settings });
+  /** A session of this type started (also when the type did not change, e.g. a skipped break). */
+  focusSessionStart = (session: SessionType, label: string | null = null) =>
+    call<FocusStatus>("focus_session_start", { session, label });
+  /** The host's timer was paused / resumed. */
+  focusSessionPause = () => call<FocusStatus>("focus_session_pause");
+  focusSessionResume = () => call<FocusStatus>("focus_session_resume");
+  /** The timer stopped (no session runs any more). */
+  focusSessionEnd = () => call<FocusStatus>("focus_session_end");
 
   // ------------------------------------------------------ YouTube (v1.2)
   // Videos play only in the official YouTube player (<YouTubeDock>); nothing is downloaded.

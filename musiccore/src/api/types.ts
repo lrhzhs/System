@@ -202,6 +202,8 @@ export interface MusicCoreEvents {
   sync: SyncStatus;
   /** v1.3: progress of a music-file upload or download. */
   syncTransfer: SyncTransfer;
+  /** v1.4: focus mode changed (session started/ended, paused, settings). */
+  focus: FocusStatus;
 }
 
 // ------------------------------------------------------------- lyrics (v1.1)
@@ -380,4 +382,61 @@ export interface MissingSong {
   device: string | null;
   /** Its file is in the Nextcloud and can be downloaded. */
   available: boolean;
+}
+
+// --------------------------------------------------------- focus mode (v1.4)
+
+/** FocusForest's timer sessions. A long break is a break of the long length. */
+export type SessionType = "focus" | "review" | "break" | "longBreak";
+
+/**
+ * What the music does when a session of a type starts.
+ * play: play the rule's playlist (or continue it); continue: keep going, resume if focus mode paused it;
+ * lower: keep playing, quieter; pause: fade out and pause; nothing: leave the music alone.
+ */
+export type FocusAction = "play" | "continue" | "lower" | "pause" | "nothing";
+
+export interface PlaylistRef {
+  kind: "local" | "youtube";
+  id: string;
+  /** For display only. */
+  name: string;
+}
+
+export interface FocusRule {
+  action: FocusAction;
+  /** For "play". null = the last playlist used in this session type. */
+  playlist: PlaylistRef | null;
+  shuffle: boolean;
+}
+
+export interface FocusSettings {
+  enabled: boolean;
+  focus: FocusRule;
+  review: FocusRule;
+  break: FocusRule;
+  longBreak: FocusRule;
+  /** "lower": share of the normal volume, 0.05–0.9. */
+  lowerTo: number;
+  /** Fade length in ms, 0–10000. */
+  fadeMs: number;
+  /** Coming back to the same playlist continues where it stopped (otherwise it starts over). */
+  resume: boolean;
+}
+
+export interface FocusStatus {
+  enabled: boolean;
+  /** The running session, as last reported by the host app. */
+  session: SessionType | null;
+  /** The host's timer is paused. */
+  paused: boolean;
+  /** Epoch ms when this session type started. */
+  since: number;
+  label: string | null;
+  /** Focus mode lowered the volume. */
+  lowered: boolean;
+  /** Playlist focus mode started or continued in this session. */
+  playlist: PlaylistRef | null;
+  /** Last playlist used per session type (remembered across runs). */
+  last: Partial<Record<SessionType, PlaylistRef>>;
 }
