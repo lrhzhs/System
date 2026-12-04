@@ -7,7 +7,15 @@ export const MenuCtx = createContext<Open>(() => {});
 export const useMenu = () => useContext(MenuCtx);
 
 /** Song actions: play next, add to queue, add to (new) playlist. One instance per panel. */
-export function MenuLayer({ state, close }: { state: { track: Track; rect: DOMRect } | null; close: () => void }) {
+export function MenuLayer({
+  state,
+  close,
+  onIdentify,
+}: {
+  state: { track: Track; rect: DOMRect } | null;
+  close: () => void;
+  onIdentify?: (t: Track) => void;
+}) {
   const t = useT();
   const { mc, toast, bumpLibrary } = useMc();
   const run = useAction();
@@ -58,6 +66,11 @@ export function MenuLayer({ state, close }: { state: { track: Track; rect: DOMRe
         <button role="menuitem" onClick={() => (run(mc.enqueue([track.id], false)), close())}>
           {t("addToQueue")}
         </button>
+        {onIdentify && (
+          <button role="menuitem" onClick={() => (onIdentify(track), close())}>
+            {t("identify")}
+          </button>
+        )}
         {playlists === null ? (
           <button role="menuitem" onClick={() => mc.listPlaylists().then(setPlaylists, (e) => toast(String(e)))}>
             {t("addToPlaylist")} …

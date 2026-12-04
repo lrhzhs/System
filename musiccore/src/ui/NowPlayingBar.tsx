@@ -8,7 +8,15 @@ import { Icon } from "./icons";
 
 const NEXT_REPEAT: Record<Repeat, Repeat> = { off: "all", all: "one", one: "off" };
 
-export function NowPlayingBar({ snap, onOpenQueue }: { snap: PlayerSnapshot | null; onOpenQueue: () => void }) {
+export function NowPlayingBar({
+  snap,
+  onOpenQueue,
+  onOpenLyrics,
+}: {
+  snap: PlayerSnapshot | null;
+  onOpenQueue: () => void;
+  onOpenLyrics: () => void;
+}) {
   const t = useT();
   const { mc } = useMc();
   const run = useAction();
@@ -89,6 +97,9 @@ export function NowPlayingBar({ snap, onOpenQueue }: { snap: PlayerSnapshot | nu
         </div>
       </div>
       <div className="mc-bar-right">
+        <button className="mc-icon-btn mc-lyrics-btn" aria-label={t("lyrics")} title={t("lyrics")} disabled={!track} onClick={onOpenLyrics}>
+          <Icon name="lyrics" size={18} />
+        </button>
         {snap?.sleep && (
           <span className="mc-sleep-badge" title={t("sleepTimer")}>
             <Icon name="moon" size={14} />

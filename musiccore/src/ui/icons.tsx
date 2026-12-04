@@ -21,6 +21,12 @@ const P: Record<string, ReactElement> = {
   back: <path d="M15.4 7.4L14 6l-6 6 6 6 1.4-1.4L10.8 12z" />,
   note: <path d="M12 3v10.6A4 4 0 1014 17V7h4V3z" />,
   folder: <path d="M10 4l2 2h8a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2z" />,
+  lyrics: <path d="M4 5h16v2H4zm0 4h10v2H4zm0 4h16v2H4zm0 4h10v2H4zm13-1.5a2.5 2.5 0 112.5 2.5V22h-1.5v-4.4A2.5 2.5 0 0117 15.5z" />,
+  fullscreen: <path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z" />,
+  fullscreenExit: <path d="M8 4h2v6H4V8h4zm6 0h2v4h4v2h-6zM4 14h6v6H8v-4H4zm10 0h6v2h-4v4h-2z" />,
+  search: <path d="M10 3a7 7 0 015.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10z" />,
+  file: <path d="M6 2h8l6 6v14H6zm7 1.5V9h5.5zM9 13h8v2H9zm0 4h8v2H9z" />,
+  fingerprint: <path d="M12 3a9 9 0 019 9h-2a7 7 0 00-14 0H3a9 9 0 019-9zm0 4a5 5 0 015 5c0 3-1 5.5-2.5 7.5l-1.6-1.2C14.2 16.6 15 14.5 15 12a3 3 0 00-6 0c0 2-.6 3.8-1.6 5.2l-1.6-1.2C6.6 14.9 7 13.5 7 12a5 5 0 015-5zm0 4a1 1 0 011 1c0 3.6-1.2 6.4-3.2 8.7l-1.5-1.3C10 17.4 11 15 11 12a1 1 0 011-1z" />,
   close: <path d="M18.3 5.7L12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7l1.4-1.4 6.3 6.3 6.3-6.3z" />,
 };
 

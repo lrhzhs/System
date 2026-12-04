@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { ApiInfo, EqSettings, Folder, PlayerSnapshot, ScanProgress, ScanReport } from "../api/types";
+import type { ApiInfo, EqSettings, Folder, LyricsSettingsView, PlayerSnapshot, ScanProgress, ScanReport } from "../api/types";
 import { locale, type Lang } from "../i18n";
 import { useAction, useMc, useT } from "./context";
 import { useDebounced } from "./hooks";
@@ -39,6 +39,7 @@ export function SettingsView({
       <FoldersSection />
       <EqSection snap={snap} />
       <SleepSection snap={snap} />
+      <LyricsSection />
       {!langControlled && (
         <section>
           <h3>{t("language")}</h3>
@@ -294,6 +295,82 @@ function AboutSection() {
       <h3>{t("about")}</h3>
       <p className="mc-muted">MusicCore · {info ? t("apiVersion", { v: info.apiVersion, platform: info.platform }) : ""}</p>
       <p className="mc-muted">{t("privacy")}</p>
+    </section>
+  );
+}
+
+const WHISPER_MODELS = ["tiny", "base", "small", "medium", "large-v3"];
+
+function LyricsSection() {
+  const t = useT();
+  const { mc, toast } = useMc();
+  const [s, setS] = useState<LyricsSettingsView | null>(null);
+  useEffect(() => {
+    mc.getLyricsSettings().then(setS, (e) => toast(String(e)));
+  }, [mc, toast]);
+  const push = useDebounced((v: LyricsSettingsView) => mc.setLyricsSettings(v).catch((e) => toast(String(e))), 400);
+  if (!s) return null;
+  const update = (patch: Partial<LyricsSettingsView>) => {
+    const v = { ...s, ...patch };
+    setS(v);
+    push(v);
+  };
+  return (
+    <section>
+      <h3>
+        <Icon name="lyrics" size={16} /> {t("lyrics")}
+      </h3>
+      <label className="mc-check">
+        <input type="checkbox" checked={s.online} onChange={(e) => update({ online: e.target.checked })} />
+        <span>
+          {t("lyricsOnline")}
+          <span className="mc-muted mc-block">{t("lyricsOnlineHint")}</span>
+        </span>
+      </label>
+      <label className="mc-field">
+        <span>{t("acoustidKey")}</span>
+        <input
+          value={s.acoustidKey}
+          onChange={(e) => update({ acoustidKey: e.target.value })}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={s.builtinAcoustidKey ? "—" : ""}
+        />
+        <span className="mc-muted mc-block">{s.builtinAcoustidKey ? t("acoustidBuiltin") : t("acoustidKeyHint")}</span>
+      </label>
+      <label className="mc-check">
+        <input
+          type="checkbox"
+          disabled={!s.transcriptionSupported}
+          checked={s.whisperEnabled && s.transcriptionSupported}
+          onChange={(e) => update({ whisperEnabled: e.target.checked })}
+        />
+        <span>
+          {t("whisper")}
+          <span className="mc-muted mc-block">{s.transcriptionSupported ? t("whisperHint") : t("desktopOnly")}</span>
+        </span>
+      </label>
+      {s.whisperEnabled && s.transcriptionSupported && (
+        <div className="mc-row-inline mc-indent">
+          <label className="mc-field">
+            <span>{t("whisperCommand")}</span>
+            <input value={s.whisperCommand} spellCheck={false} onChange={(e) => update({ whisperCommand: e.target.value })} />
+          </label>
+          <label className="mc-field">
+            <span>{t("whisperModel")}</span>
+            <select className="mc-select" value={s.whisperModel} onChange={(e) => update({ whisperModel: e.target.value })}>
+              {(WHISPER_MODELS.includes(s.whisperModel) ? WHISPER_MODELS : [s.whisperModel, ...WHISPER_MODELS]).map((m) => (
+                <option key={m}>{m}</option>
+              ))}
+            </select>
+          </label>
+          <label className="mc-field">
+            <span>{t("whisperLanguage")}</span>
+            <input value={s.whisperLanguage} size={6} placeholder="de, en …" onChange={(e) => update({ whisperLanguage: e.target.value })} />
+          </label>
+        </div>
+      )}
+      <p className="mc-muted">{t("lyricsCopyright")}</p>
     </section>
   );
 }

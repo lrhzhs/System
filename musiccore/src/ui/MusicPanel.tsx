@@ -4,7 +4,9 @@ import type { Track } from "../api/types";
 import { getLanguage, setLanguage, translate, type Lang, type TextKey } from "../i18n";
 import { MusicCtx, type Ctx } from "./context";
 import { usePlayer } from "./hooks";
+import { IdentifyDialog } from "./IdentifyDialog";
 import { LibraryView, type LibraryMode } from "./LibraryView";
+import { LyricsView } from "./LyricsView";
 import { MenuCtx, MenuLayer } from "./Menu";
 import { NowPlayingBar } from "./NowPlayingBar";
 import { PlaylistsView } from "./PlaylistsView";
@@ -41,6 +43,8 @@ export function MusicPanel({ client, lang: hostLang, className = "" }: MusicPane
   const [libraryVersion, setLibraryVersion] = useState(0);
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const [menu, setMenu] = useState<{ track: Track; rect: DOMRect } | null>(null);
+  const [lyricsOpen, setLyricsOpen] = useState(false);
+  const [identifyFor, setIdentifyFor] = useState<Track | null>(null);
   const toastId = useRef(0);
   const snap = usePlayer(mc);
 
@@ -70,31 +74,38 @@ export function MusicPanel({ client, lang: hostLang, className = "" }: MusicPane
     <MusicCtx.Provider value={ctx}>
       <MenuCtx.Provider value={openMenu}>
         <div className={"mc " + className} translate="no" lang={lang}>
-          <nav className="mc-tabs" role="tablist">
-            {TABS.map((x) => (
-              <button key={x.id} role="tab" aria-selected={tab === x.id} className={tab === x.id ? "on" : ""} onClick={() => setTab(x.id)}>
-                {translate(lang, x.key)}
-                {x.id === "queue" && snap?.queueLength ? <span className="mc-badge">{snap.queueLength}</span> : null}
-              </button>
-            ))}
-          </nav>
-          <main className="mc-main">
-            {(tab === "songs" || tab === "albums" || tab === "artists") && <LibraryView mode={tab} currentTrackId={currentId} />}
-            {tab === "playlists" && <PlaylistsView currentTrackId={currentId} />}
-            {tab === "queue" && <QueueView snap={snap} />}
-            {tab === "settings" && (
-              <SettingsView
-                snap={snap}
-                langControlled={hostLang != null}
-                onLang={(l) => {
-                  setLanguage(l);
-                  setOwnLang(l);
-                }}
-              />
-            )}
-          </main>
-          <NowPlayingBar snap={snap} onOpenQueue={() => setTab("queue")} />
-          <MenuLayer state={menu} close={() => setMenu(null)} />
+          {lyricsOpen ? (
+            <LyricsView snap={snap} onClose={() => setLyricsOpen(false)} />
+          ) : (
+            <>
+              <nav className="mc-tabs" role="tablist">
+                {TABS.map((x) => (
+                  <button key={x.id} role="tab" aria-selected={tab === x.id} className={tab === x.id ? "on" : ""} onClick={() => setTab(x.id)}>
+                    {translate(lang, x.key)}
+                    {x.id === "queue" && snap?.queueLength ? <span className="mc-badge">{snap.queueLength}</span> : null}
+                  </button>
+                ))}
+              </nav>
+              <main className="mc-main">
+                {(tab === "songs" || tab === "albums" || tab === "artists") && <LibraryView mode={tab} currentTrackId={currentId} />}
+                {tab === "playlists" && <PlaylistsView currentTrackId={currentId} />}
+                {tab === "queue" && <QueueView snap={snap} />}
+                {tab === "settings" && (
+                  <SettingsView
+                    snap={snap}
+                    langControlled={hostLang != null}
+                    onLang={(l) => {
+                      setLanguage(l);
+                      setOwnLang(l);
+                    }}
+                  />
+                )}
+              </main>
+            </>
+          )}
+          <NowPlayingBar snap={snap} onOpenQueue={() => setTab("queue")} onOpenLyrics={() => setLyricsOpen((o) => !o)} />
+          <MenuLayer state={menu} close={() => setMenu(null)} onIdentify={setIdentifyFor} />
+          {identifyFor && <IdentifyDialog track={identifyFor} onClose={() => setIdentifyFor(null)} />}
           <div className="mc-toasts" aria-live="polite">
             {toasts.map((x) => (
               <div key={x.id} className="mc-toast">
