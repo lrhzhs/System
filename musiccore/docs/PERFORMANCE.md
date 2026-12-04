@@ -39,8 +39,7 @@ is a single small request).
 - **Playing a very long queue** built the details of every song in it for the audio engine at once: +34 MB and 147 ms
   for 20,000 songs, and the memory grew again each time. The engine now gets a window of the queue (20 songs back, 250
   ahead); the next window is loaded when one ends. Starting the 20,000-song queue now adds 0.9 MB and takes 23 ms, and
-repeating it adds nothing. Cost: playback across a window
-  edge is not gapless (a few milliseconds of silence, once every ~250 songs). `src-tauri/tests/window_ipc.rs` plays 600
+  repeating it adds nothing. Cost: playback across a window edge is not gapless (a few milliseconds of silence, once every ~250 songs). `src-tauri/tests/window_ipc.rs` plays 600
   songs through the real audio engine and checks that every song plays once, in order.
 
 ## UI (webview)

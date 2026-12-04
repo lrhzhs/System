@@ -2,8 +2,17 @@
 
 Music player module for FocusForest. Targets Windows and Android with shared code (Tauri 2, Rust and React).
 
-**Status: Phase 6. Local library, queue, playlists, tags, EQ, sleep timer, lyrics, song recognition, YouTube playlists,
+**Status: all eight phases done (not yet tried on a real Windows PC or Android phone). Local library, queue, playlists, tags, EQ, sleep timer, lyrics, song recognition, YouTube playlists,
 Nextcloud sync between devices and focus mode for FocusForest's timer.**
+
+## Documentation
+
+| For | Read |
+|---|---|
+| Users | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) · [docs/BENUTZERHANDBUCH.md](docs/BENUTZERHANDBUCH.md) |
+| FocusForest's owner | [docs/FOCUSFOREST_CHANGES.md](docs/FOCUSFOREST_CHANGES.md) (what to change) · [docs/MIGRATION.md](docs/MIGRATION.md) (replacing `VideoPanel`, step by step) |
+| Developers | [docs/API.md](docs/API.md) (interface 1.4.0) · [docs/PACKAGING.md](docs/PACKAGING.md) · [docs/PERFORMANCE.md](docs/PERFORMANCE.md) |
+| Privacy | [docs/PRIVACY.md](docs/PRIVACY.md) |
 
 ## Layout
 
@@ -30,7 +39,11 @@ npm install
 npm run tauri dev               # standalone window
 cargo test --workspace          # Rust unit and IPC tests
 npm run typecheck
+npm test                        # TypeScript unit tests (vitest)
 ```
+
+Performance check with a large library (see `docs/PERFORMANCE.md`):
+`cargo test --release -p musiccore-standalone --test perf -- --ignored --nocapture`.
 
 On Linux, the standalone app needs the usual Tauri system packages (WebKitGTK and so on).
 
