@@ -1,0 +1,1231 @@
+## Default Permission
+
+Everything the MusicCore UI needs: library, playlists, queue and playback control.
+
+#### This default permission set includes the following:
+
+- `allow-api-info`
+- `allow-list-folders`
+- `allow-add-folder`
+- `allow-pick-folder`
+- `allow-remove-folder`
+- `allow-android-audio-dirs`
+- `allow-request-audio-permission`
+- `allow-scan`
+- `allow-cancel-scan`
+- `allow-query-tracks`
+- `allow-query-track-ids`
+- `allow-get-tracks`
+- `allow-list-albums`
+- `allow-list-artists`
+- `allow-set-favorite`
+- `allow-list-playlists`
+- `allow-create-playlist`
+- `allow-rename-playlist`
+- `allow-delete-playlist`
+- `allow-playlist-items`
+- `allow-add-to-playlist`
+- `allow-remove-from-playlist`
+- `allow-move-in-playlist`
+- `allow-play-tracks`
+- `allow-play-playlist`
+- `allow-play-query`
+- `allow-enqueue`
+- `allow-queue-page`
+- `allow-queue-remove`
+- `allow-queue-move`
+- `allow-queue-clear`
+- `allow-queue-jump`
+- `allow-play`
+- `allow-pause`
+- `allow-toggle`
+- `allow-stop`
+- `allow-next`
+- `allow-previous`
+- `allow-seek`
+- `allow-set-volume`
+- `allow-set-shuffle`
+- `allow-set-repeat`
+- `allow-get-state`
+- `allow-set-eq`
+- `allow-set-sleep-timer`
+
+## Permission Table
+
+<table>
+<tr>
+<th>Identifier</th>
+<th>Description</th>
+</tr>
+
+
+<tr>
+<td>
+
+`musiccore:allow-add-folder`
+
+</td>
+<td>
+
+Enables the add_folder command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-add-folder`
+
+</td>
+<td>
+
+Denies the add_folder command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-add-to-playlist`
+
+</td>
+<td>
+
+Enables the add_to_playlist command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-add-to-playlist`
+
+</td>
+<td>
+
+Denies the add_to_playlist command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-android-audio-dirs`
+
+</td>
+<td>
+
+Enables the android_audio_dirs command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-android-audio-dirs`
+
+</td>
+<td>
+
+Denies the android_audio_dirs command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-api-info`
+
+</td>
+<td>
+
+Enables the api_info command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-api-info`
+
+</td>
+<td>
+
+Denies the api_info command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-cancel-scan`
+
+</td>
+<td>
+
+Enables the cancel_scan command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-cancel-scan`
+
+</td>
+<td>
+
+Denies the cancel_scan command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-create-playlist`
+
+</td>
+<td>
+
+Enables the create_playlist command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-create-playlist`
+
+</td>
+<td>
+
+Denies the create_playlist command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-delete-playlist`
+
+</td>
+<td>
+
+Enables the delete_playlist command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-delete-playlist`
+
+</td>
+<td>
+
+Denies the delete_playlist command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-enqueue`
+
+</td>
+<td>
+
+Enables the enqueue command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-enqueue`
+
+</td>
+<td>
+
+Denies the enqueue command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-get-state`
+
+</td>
+<td>
+
+Enables the get_state command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-get-state`
+
+</td>
+<td>
+
+Denies the get_state command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-get-tracks`
+
+</td>
+<td>
+
+Enables the get_tracks command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-get-tracks`
+
+</td>
+<td>
+
+Denies the get_tracks command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-list-albums`
+
+</td>
+<td>
+
+Enables the list_albums command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-list-albums`
+
+</td>
+<td>
+
+Denies the list_albums command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-list-artists`
+
+</td>
+<td>
+
+Enables the list_artists command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-list-artists`
+
+</td>
+<td>
+
+Denies the list_artists command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-list-folders`
+
+</td>
+<td>
+
+Enables the list_folders command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-list-folders`
+
+</td>
+<td>
+
+Denies the list_folders command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-list-playlists`
+
+</td>
+<td>
+
+Enables the list_playlists command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-list-playlists`
+
+</td>
+<td>
+
+Denies the list_playlists command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-move-in-playlist`
+
+</td>
+<td>
+
+Enables the move_in_playlist command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-move-in-playlist`
+
+</td>
+<td>
+
+Denies the move_in_playlist command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-next`
+
+</td>
+<td>
+
+Enables the next command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-next`
+
+</td>
+<td>
+
+Denies the next command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-pause`
+
+</td>
+<td>
+
+Enables the pause command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-pause`
+
+</td>
+<td>
+
+Denies the pause command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-pick-folder`
+
+</td>
+<td>
+
+Enables the pick_folder command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-pick-folder`
+
+</td>
+<td>
+
+Denies the pick_folder command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-play`
+
+</td>
+<td>
+
+Enables the play command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-play`
+
+</td>
+<td>
+
+Denies the play command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-play-playlist`
+
+</td>
+<td>
+
+Enables the play_playlist command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-play-playlist`
+
+</td>
+<td>
+
+Denies the play_playlist command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-play-query`
+
+</td>
+<td>
+
+Enables the play_query command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-play-query`
+
+</td>
+<td>
+
+Denies the play_query command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-play-tracks`
+
+</td>
+<td>
+
+Enables the play_tracks command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-play-tracks`
+
+</td>
+<td>
+
+Denies the play_tracks command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-playlist-items`
+
+</td>
+<td>
+
+Enables the playlist_items command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-playlist-items`
+
+</td>
+<td>
+
+Denies the playlist_items command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-previous`
+
+</td>
+<td>
+
+Enables the previous command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-previous`
+
+</td>
+<td>
+
+Denies the previous command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-query-track-ids`
+
+</td>
+<td>
+
+Enables the query_track_ids command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-query-track-ids`
+
+</td>
+<td>
+
+Denies the query_track_ids command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-query-tracks`
+
+</td>
+<td>
+
+Enables the query_tracks command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-query-tracks`
+
+</td>
+<td>
+
+Denies the query_tracks command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-queue-clear`
+
+</td>
+<td>
+
+Enables the queue_clear command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-queue-clear`
+
+</td>
+<td>
+
+Denies the queue_clear command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-queue-jump`
+
+</td>
+<td>
+
+Enables the queue_jump command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-queue-jump`
+
+</td>
+<td>
+
+Denies the queue_jump command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-queue-move`
+
+</td>
+<td>
+
+Enables the queue_move command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-queue-move`
+
+</td>
+<td>
+
+Denies the queue_move command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-queue-page`
+
+</td>
+<td>
+
+Enables the queue_page command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-queue-page`
+
+</td>
+<td>
+
+Denies the queue_page command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-queue-remove`
+
+</td>
+<td>
+
+Enables the queue_remove command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-queue-remove`
+
+</td>
+<td>
+
+Denies the queue_remove command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-remove-folder`
+
+</td>
+<td>
+
+Enables the remove_folder command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-remove-folder`
+
+</td>
+<td>
+
+Denies the remove_folder command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-remove-from-playlist`
+
+</td>
+<td>
+
+Enables the remove_from_playlist command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-remove-from-playlist`
+
+</td>
+<td>
+
+Denies the remove_from_playlist command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-rename-playlist`
+
+</td>
+<td>
+
+Enables the rename_playlist command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-rename-playlist`
+
+</td>
+<td>
+
+Denies the rename_playlist command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-request-audio-permission`
+
+</td>
+<td>
+
+Enables the request_audio_permission command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-request-audio-permission`
+
+</td>
+<td>
+
+Denies the request_audio_permission command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-scan`
+
+</td>
+<td>
+
+Enables the scan command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-scan`
+
+</td>
+<td>
+
+Denies the scan command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-seek`
+
+</td>
+<td>
+
+Enables the seek command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-seek`
+
+</td>
+<td>
+
+Denies the seek command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-set-eq`
+
+</td>
+<td>
+
+Enables the set_eq command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-set-eq`
+
+</td>
+<td>
+
+Denies the set_eq command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-set-favorite`
+
+</td>
+<td>
+
+Enables the set_favorite command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-set-favorite`
+
+</td>
+<td>
+
+Denies the set_favorite command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-set-repeat`
+
+</td>
+<td>
+
+Enables the set_repeat command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-set-repeat`
+
+</td>
+<td>
+
+Denies the set_repeat command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-set-shuffle`
+
+</td>
+<td>
+
+Enables the set_shuffle command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-set-shuffle`
+
+</td>
+<td>
+
+Denies the set_shuffle command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-set-sleep-timer`
+
+</td>
+<td>
+
+Enables the set_sleep_timer command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-set-sleep-timer`
+
+</td>
+<td>
+
+Denies the set_sleep_timer command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-set-volume`
+
+</td>
+<td>
+
+Enables the set_volume command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-set-volume`
+
+</td>
+<td>
+
+Denies the set_volume command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-stop`
+
+</td>
+<td>
+
+Enables the stop command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-stop`
+
+</td>
+<td>
+
+Denies the stop command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-toggle`
+
+</td>
+<td>
+
+Enables the toggle command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-toggle`
+
+</td>
+<td>
+
+Denies the toggle command without any pre-configured scope.
+
+</td>
+</tr>
+</table>

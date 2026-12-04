@@ -1,0 +1,425 @@
+//! Tauri commands (`plugin:musiccore|<name>`). Thin: each one forwards to the library or the
+//! player. All are async so database work never runs on the UI thread.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use musiccore_core::db::Library;
+use musiccore_core::eq::EqSettings;
+use musiccore_core::model::*;
+use musiccore_core::queue::Repeat;
+use musiccore_core::scan;
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, Runtime};
+
+use crate::player::{QueueEntry, Snapshot};
+use crate::{Error, MusicCore, Result, API_VERSION};
+
+
+fn lib<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApiInfo {
+    api_version: &'static str,
+    platform: &'static str,
+    capabilities: Vec<&'static str>,
+}
+
+#[tauri::command]
+pub(crate) async fn api_info() -> ApiInfo {
+    let platform = if cfg!(target_os = "android") {
+        "android"
+    } else if cfg!(windows) {
+        "windows"
+    } else {
+        std::env::consts::OS
+    };
+    let mut capabilities = vec!["library", "playlists", "queue", "shuffle", "repeat", "eq", "sleepTimer", "gapless", "events"];
+    if cfg!(desktop) || cfg!(target_os = "android") {
+        capabilities.push("mediaControls");
+    }
+    ApiInfo { api_version: API_VERSION, platform, capabilities }
+}
+
+// ------------------------------------------------------------------- folders
+
+#[tauri::command]
+pub(crate) async fn list_folders<R: Runtime>(app: AppHandle<R>) -> Result<Vec<Folder>> {
+    let mc = app.state::<MusicCore<R>>();
+    let r = lib(&mc.lib).folders()?;
+    Ok(r)
+}
+
+#[tauri::command]
+pub(crate) async fn add_folder<R: Runtime>(app: AppHandle<R>, path: String) -> Result<Folder> {
+    let mc = app.state::<MusicCore<R>>();
+    let r = lib(&mc.lib).add_folder(&path)?;
+    Ok(r)
+}
+
+/// Native folder dialog on desktop; on Android there is none (use `android_audio_dirs`).
+#[tauri::command]
+pub(crate) async fn pick_folder() -> Result<Option<String>> {
+    #[cfg(desktop)]
+    {
+        let picked = rfd::AsyncFileDialog::new().pick_folder().await;
+        Ok(picked.map(|h| h.path().to_string_lossy().to_string()))
+    }
+    #[cfg(mobile)]
+    {
+        Ok(None)
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn remove_folder<R: Runtime>(app: AppHandle<R>, id: i64) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    lib(&mc.lib).remove_folder(id)?;
+    Ok(())
+}
+
+/// Folders on the phone that contain music, from Android's media index.
+#[tauri::command]
+pub(crate) async fn android_audio_dirs<R: Runtime>(app: AppHandle<R>) -> Result<Vec<String>> {
+    let _mc = app.state::<MusicCore<R>>();
+    #[cfg(target_os = "android")]
+    {
+        #[derive(serde::Deserialize)]
+        struct Dirs {
+            dirs: Vec<String>,
+        }
+        let d: Dirs = _mc.mobile.run_mobile_plugin("audioDirs", serde_json::json!({}))?;
+        Ok(d.dirs)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        Ok(Vec::new())
+    }
+}
+
+/// Asks for READ_MEDIA_AUDIO (Android 13+) / READ_EXTERNAL_STORAGE. Always true on desktop.
+#[tauri::command]
+pub(crate) async fn request_audio_permission<R: Runtime>(app: AppHandle<R>) -> Result<bool> {
+    let _mc = app.state::<MusicCore<R>>();
+    #[cfg(target_os = "android")]
+    {
+        let r: serde_json::Value = _mc.mobile.run_mobile_plugin("requestAudioPermission", serde_json::json!({}))?;
+        Ok(r.get("granted").and_then(|v| v.as_bool()) == Some(true))
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        Ok(true)
+    }
+}
+
+// ---------------------------------------------------------------------- scan
+
+/// Starts a background scan of all folders. Progress: `musiccore://scan`, result: `musiccore://scan-done`.
+#[tauri::command]
+pub(crate) async fn scan<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    let cancel = {
+        let mut slot = lib(&mc.scan_cancel);
+        if slot.is_some() {
+            return Err(Error::Other("scan already running".into()));
+        }
+        let c = Arc::new(AtomicBool::new(false));
+        *slot = Some(c.clone());
+        c
+    };
+    let db_path = mc.db_path.clone();
+    std::thread::Builder::new()
+        .name("musiccore-scan".into())
+        .spawn(move || {
+            // Own connection: WAL lets the UI keep browsing while we write.
+            let result = Library::open(&db_path).and_then(|mut l| {
+                let app2 = app.clone();
+                scan::scan_all(&mut l, &cancel, &mut |p| {
+                    let _ = app2.emit("musiccore://scan", &p);
+                })
+            });
+            let state = app.state::<MusicCore<R>>();
+            state.covers.clear_misses();
+            *lib(&state.scan_cancel) = None;
+            let report = result.unwrap_or_else(|e| ScanReport { errors: vec![e.to_string()], ..Default::default() });
+            let _ = app.emit("musiccore://scan-done", &report);
+        })
+        .map_err(|e| Error::Other(e.to_string()))?;
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn cancel_scan<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    if let Some(c) = lib(&mc.scan_cancel).as_ref() {
+        c.store(true, Ordering::Relaxed);
+    }
+    Ok(())
+}
+
+// ------------------------------------------------------------------- library
+
+#[tauri::command]
+pub(crate) async fn query_tracks<R: Runtime>(app: AppHandle<R>, query: TrackQuery) -> Result<Page<Track>> {
+    let mc = app.state::<MusicCore<R>>();
+    let r = lib(&mc.lib).query(&query)?;
+    Ok(r)
+}
+
+#[tauri::command]
+pub(crate) async fn query_track_ids<R: Runtime>(app: AppHandle<R>, query: TrackQuery) -> Result<Vec<i64>> {
+    let mc = app.state::<MusicCore<R>>();
+    let r = lib(&mc.lib).query_ids(&query)?;
+    Ok(r)
+}
+
+#[tauri::command]
+pub(crate) async fn get_tracks<R: Runtime>(app: AppHandle<R>, ids: Vec<i64>) -> Result<Vec<Track>> {
+    let mc = app.state::<MusicCore<R>>();
+    let r = lib(&mc.lib).tracks_by_ids(&ids)?;
+    Ok(r)
+}
+
+#[tauri::command]
+pub(crate) async fn list_albums<R: Runtime>(app: AppHandle<R>, search: Option<String>) -> Result<Vec<AlbumRow>> {
+    let mc = app.state::<MusicCore<R>>();
+    let r = lib(&mc.lib).albums(search.as_deref().unwrap_or(""))?;
+    Ok(r)
+}
+
+#[tauri::command]
+pub(crate) async fn list_artists<R: Runtime>(app: AppHandle<R>, search: Option<String>) -> Result<Vec<ArtistRow>> {
+    let mc = app.state::<MusicCore<R>>();
+    let r = lib(&mc.lib).artists(search.as_deref().unwrap_or(""))?;
+    Ok(r)
+}
+
+#[tauri::command]
+pub(crate) async fn set_favorite<R: Runtime>(app: AppHandle<R>, track_id: i64, favorite: bool) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    let l = lib(&mc.lib);
+    let t = l.track(track_id)?.ok_or_else(|| Error::Other("track not found".into()))?;
+    Ok(l.set_favorite(&t.uid, favorite)?)
+}
+
+// ----------------------------------------------------------------- playlists
+
+#[tauri::command]
+pub(crate) async fn list_playlists<R: Runtime>(app: AppHandle<R>) -> Result<Vec<Playlist>> {
+    let mc = app.state::<MusicCore<R>>();
+    let r = lib(&mc.lib).playlists()?;
+    Ok(r)
+}
+
+#[tauri::command]
+pub(crate) async fn create_playlist<R: Runtime>(app: AppHandle<R>, name: String) -> Result<Playlist> {
+    let mc = app.state::<MusicCore<R>>();
+    let r = lib(&mc.lib).create_playlist(&name)?;
+    Ok(r)
+}
+
+#[tauri::command]
+pub(crate) async fn rename_playlist<R: Runtime>(app: AppHandle<R>, id: String, name: String) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    lib(&mc.lib).rename_playlist(&id, &name)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn delete_playlist<R: Runtime>(app: AppHandle<R>, id: String) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    lib(&mc.lib).delete_playlist(&id)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn playlist_items<R: Runtime>(app: AppHandle<R>, id: String) -> Result<Vec<PlaylistItem>> {
+    let mc = app.state::<MusicCore<R>>();
+    let r = lib(&mc.lib).playlist_items(&id)?;
+    Ok(r)
+}
+
+#[tauri::command]
+pub(crate) async fn add_to_playlist<R: Runtime>(app: AppHandle<R>, id: String, track_ids: Vec<i64>) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    lib(&mc.lib).add_tracks_to_playlist(&id, &track_ids)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn remove_from_playlist<R: Runtime>(app: AppHandle<R>, id: String, positions: Vec<u32>) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    lib(&mc.lib).remove_from_playlist(&id, &positions)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn move_in_playlist<R: Runtime>(app: AppHandle<R>, id: String, from: u32, to: u32) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    lib(&mc.lib).move_in_playlist(&id, from, to)?;
+    Ok(())
+}
+
+// -------------------------------------------------------------------- queue
+
+#[tauri::command]
+pub(crate) async fn play_tracks<R: Runtime>(app: AppHandle<R>, track_ids: Vec<i64>, start_index: Option<usize>, shuffle: Option<bool>) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    mc.player.play_ids(&track_ids, start_index.unwrap_or(0), shuffle);
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn play_playlist<R: Runtime>(app: AppHandle<R>, id: String, start_index: Option<usize>, shuffle: Option<bool>) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    let ids = lib(&mc.lib).playlist_track_ids(&id)?;
+    if ids.is_empty() {
+        return Err(Error::Other("playlist has no playable local tracks".into()));
+    }
+    mc.player.play_ids(&ids, start_index.unwrap_or(0), shuffle);
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn play_query<R: Runtime>(app: AppHandle<R>, query: TrackQuery, start_index: Option<usize>, shuffle: Option<bool>) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    let ids = lib(&mc.lib).query_ids(&query)?;
+    mc.player.play_ids(&ids, start_index.unwrap_or(0), shuffle);
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn enqueue<R: Runtime>(app: AppHandle<R>, track_ids: Vec<i64>, next: Option<bool>) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    mc.player.enqueue(&track_ids, next.unwrap_or(false));
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn queue_page<R: Runtime>(app: AppHandle<R>, offset: usize, limit: usize) -> Result<Page<QueueEntry>> {
+    let mc = app.state::<MusicCore<R>>();
+    Ok(mc.player.queue_page(offset, limit))
+}
+
+#[tauri::command]
+pub(crate) async fn queue_remove<R: Runtime>(app: AppHandle<R>, index: usize) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    mc.player.queue_remove(index);
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn queue_move<R: Runtime>(app: AppHandle<R>, from: usize, to: usize) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    mc.player.queue_move(from, to);
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn queue_clear<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    mc.player.queue_clear();
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn queue_jump<R: Runtime>(app: AppHandle<R>, index: usize) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    mc.player.jump(index);
+    Ok(())
+}
+
+// ----------------------------------------------------------------- transport
+
+#[tauri::command]
+pub(crate) async fn play<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    mc.player.play();
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn pause<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    mc.player.pause();
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn toggle<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    mc.player.toggle();
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn stop<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    mc.player.stop();
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn next<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    mc.player.next();
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn previous<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    mc.player.previous();
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn seek<R: Runtime>(app: AppHandle<R>, position_ms: u64) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    mc.player.seek(position_ms);
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn set_volume<R: Runtime>(app: AppHandle<R>, volume: f32) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    mc.player.set_volume(volume);
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn set_shuffle<R: Runtime>(app: AppHandle<R>, on: bool) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    mc.player.set_shuffle(on);
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn set_repeat<R: Runtime>(app: AppHandle<R>, repeat: Repeat) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    mc.player.set_repeat(repeat);
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn get_state<R: Runtime>(app: AppHandle<R>) -> Result<Snapshot> {
+    let mc = app.state::<MusicCore<R>>();
+    Ok(mc.player.snapshot())
+}
+
+#[tauri::command]
+pub(crate) async fn set_eq<R: Runtime>(app: AppHandle<R>, eq: EqSettings) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    mc.player.set_eq(eq);
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn set_sleep_timer<R: Runtime>(app: AppHandle<R>, minutes: Option<u32>, end_of_track: Option<bool>) -> Result<()> {
+    let mc = app.state::<MusicCore<R>>();
+    mc.player.set_sleep(minutes, end_of_track.unwrap_or(false));
+    Ok(())
+}

@@ -1,0 +1,846 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PermissionFile",
+  "description": "Permission file that can define a default permission, a set of permissions or a list of inlined permissions.",
+  "type": "object",
+  "properties": {
+    "default": {
+      "description": "The default permission set for the plugin",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/DefaultPermission"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "set": {
+      "description": "A list of permissions sets defined",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/PermissionSet"
+      }
+    },
+    "permission": {
+      "description": "A list of inlined permissions",
+      "default": [],
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Permission"
+      }
+    }
+  },
+  "definitions": {
+    "DefaultPermission": {
+      "description": "The default permission set of the plugin.\n\nWorks similarly to a permission with the \"default\" identifier.",
+      "type": "object",
+      "required": [
+        "permissions"
+      ],
+      "properties": {
+        "version": {
+          "description": "The version of the permission.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 1.0
+        },
+        "description": {
+          "description": "Human-readable description of what the permission does. Tauri convention is to use `<h4>` headings in markdown content for Tauri documentation generation purposes.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "permissions": {
+          "description": "All permissions this set contains.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "PermissionSet": {
+      "description": "A set of direct permissions grouped together under a new name.",
+      "type": "object",
+      "required": [
+        "description",
+        "identifier",
+        "permissions"
+      ],
+      "properties": {
+        "identifier": {
+          "description": "A unique identifier for the permission.",
+          "type": "string"
+        },
+        "description": {
+          "description": "Human-readable description of what the permission does.",
+          "type": "string"
+        },
+        "permissions": {
+          "description": "All permissions this set contains.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PermissionKind"
+          }
+        }
+      }
+    },
+    "Permission": {
+      "description": "Descriptions of explicit privileges of commands.\n\nIt can enable commands to be accessible in the frontend of the application.\n\nIf the scope is defined it can be used to fine grain control the access of individual or multiple commands.",
+      "type": "object",
+      "required": [
+        "identifier"
+      ],
+      "properties": {
+        "version": {
+          "description": "The version of the permission.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 1.0
+        },
+        "identifier": {
+          "description": "A unique identifier for the permission.",
+          "type": "string"
+        },
+        "description": {
+          "description": "Human-readable description of what the permission does. Tauri internal convention is to use `<h4>` headings in markdown content for Tauri documentation generation purposes.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commands": {
+          "description": "Allowed or denied commands when using this permission.",
+          "default": {
+            "allow": [],
+            "deny": []
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/Commands"
+            }
+          ]
+        },
+        "scope": {
+          "description": "Allowed or denied scoped when using this permission.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Scopes"
+            }
+          ]
+        },
+        "platforms": {
+          "description": "Target platforms this permission applies. By default all platforms are affected by this permission.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      }
+    },
+    "Commands": {
+      "description": "Allowed and denied commands inside a permission.\n\nIf two commands clash inside of `allow` and `deny`, it should be denied by default.",
+      "type": "object",
+      "properties": {
+        "allow": {
+          "description": "Allowed command.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "deny": {
+          "description": "Denied command, which takes priority.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "Scopes": {
+      "description": "An argument for fine grained behavior control of Tauri commands.\n\nIt can be of any serde serializable type and is used to allow or prevent certain actions inside a Tauri command. The configured scope is passed to the command and will be enforced by the command implementation.\n\n## Example\n\n```json { \"allow\": [{ \"path\": \"$HOME/**\" }], \"deny\": [{ \"path\": \"$HOME/secret.txt\" }] } ```",
+      "type": "object",
+      "properties": {
+        "allow": {
+          "description": "Data that defines what is allowed by the scope.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/definitions/Value"
+          }
+        },
+        "deny": {
+          "description": "Data that defines what is denied by the scope. This should be prioritized by validation logic.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/definitions/Value"
+          }
+        }
+      }
+    },
+    "Value": {
+      "description": "All supported ACL values.",
+      "anyOf": [
+        {
+          "description": "Represents a null JSON value.",
+          "type": "null"
+        },
+        {
+          "description": "Represents a [`bool`].",
+          "type": "boolean"
+        },
+        {
+          "description": "Represents a valid ACL [`Number`].",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Number"
+            }
+          ]
+        },
+        {
+          "description": "Represents a [`String`].",
+          "type": "string"
+        },
+        {
+          "description": "Represents a list of other [`Value`]s.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Value"
+          }
+        },
+        {
+          "description": "Represents a map of [`String`] keys to [`Value`]s.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Value"
+          }
+        }
+      ]
+    },
+    "Number": {
+      "description": "A valid ACL number.",
+      "anyOf": [
+        {
+          "description": "Represents an [`i64`].",
+          "type": "integer",
+          "format": "int64"
+        },
+        {
+          "description": "Represents a [`f64`].",
+          "type": "number",
+          "format": "double"
+        }
+      ]
+    },
+    "Target": {
+      "description": "Platform target.",
+      "oneOf": [
+        {
+          "description": "MacOS.",
+          "type": "string",
+          "enum": [
+            "macOS"
+          ]
+        },
+        {
+          "description": "Windows.",
+          "type": "string",
+          "enum": [
+            "windows"
+          ]
+        },
+        {
+          "description": "Linux.",
+          "type": "string",
+          "enum": [
+            "linux"
+          ]
+        },
+        {
+          "description": "Android.",
+          "type": "string",
+          "enum": [
+            "android"
+          ]
+        },
+        {
+          "description": "iOS.",
+          "type": "string",
+          "enum": [
+            "iOS"
+          ]
+        }
+      ]
+    },
+    "PermissionKind": {
+      "type": "string",
+      "oneOf": [
+        {
+          "description": "Enables the add_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-add-folder",
+          "markdownDescription": "Enables the add_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the add_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-add-folder",
+          "markdownDescription": "Denies the add_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the add_to_playlist command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-add-to-playlist",
+          "markdownDescription": "Enables the add_to_playlist command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the add_to_playlist command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-add-to-playlist",
+          "markdownDescription": "Denies the add_to_playlist command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the android_audio_dirs command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-android-audio-dirs",
+          "markdownDescription": "Enables the android_audio_dirs command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the android_audio_dirs command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-android-audio-dirs",
+          "markdownDescription": "Denies the android_audio_dirs command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the api_info command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-api-info",
+          "markdownDescription": "Enables the api_info command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the api_info command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-api-info",
+          "markdownDescription": "Denies the api_info command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the cancel_scan command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-cancel-scan",
+          "markdownDescription": "Enables the cancel_scan command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the cancel_scan command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-cancel-scan",
+          "markdownDescription": "Denies the cancel_scan command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the create_playlist command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-create-playlist",
+          "markdownDescription": "Enables the create_playlist command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the create_playlist command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-create-playlist",
+          "markdownDescription": "Denies the create_playlist command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the delete_playlist command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-delete-playlist",
+          "markdownDescription": "Enables the delete_playlist command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the delete_playlist command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-delete-playlist",
+          "markdownDescription": "Denies the delete_playlist command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the enqueue command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-enqueue",
+          "markdownDescription": "Enables the enqueue command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the enqueue command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-enqueue",
+          "markdownDescription": "Denies the enqueue command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-state",
+          "markdownDescription": "Enables the get_state command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-state",
+          "markdownDescription": "Denies the get_state command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_tracks command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-tracks",
+          "markdownDescription": "Enables the get_tracks command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_tracks command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-tracks",
+          "markdownDescription": "Denies the get_tracks command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the list_albums command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-list-albums",
+          "markdownDescription": "Enables the list_albums command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the list_albums command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-list-albums",
+          "markdownDescription": "Denies the list_albums command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the list_artists command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-list-artists",
+          "markdownDescription": "Enables the list_artists command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the list_artists command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-list-artists",
+          "markdownDescription": "Denies the list_artists command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the list_folders command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-list-folders",
+          "markdownDescription": "Enables the list_folders command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the list_folders command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-list-folders",
+          "markdownDescription": "Denies the list_folders command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the list_playlists command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-list-playlists",
+          "markdownDescription": "Enables the list_playlists command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the list_playlists command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-list-playlists",
+          "markdownDescription": "Denies the list_playlists command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the move_in_playlist command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-move-in-playlist",
+          "markdownDescription": "Enables the move_in_playlist command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the move_in_playlist command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-move-in-playlist",
+          "markdownDescription": "Denies the move_in_playlist command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the next command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-next",
+          "markdownDescription": "Enables the next command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the next command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-next",
+          "markdownDescription": "Denies the next command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the pause command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-pause",
+          "markdownDescription": "Enables the pause command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the pause command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-pause",
+          "markdownDescription": "Denies the pause command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the pick_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-pick-folder",
+          "markdownDescription": "Enables the pick_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the pick_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-pick-folder",
+          "markdownDescription": "Denies the pick_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the play command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-play",
+          "markdownDescription": "Enables the play command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the play command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-play",
+          "markdownDescription": "Denies the play command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the play_playlist command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-play-playlist",
+          "markdownDescription": "Enables the play_playlist command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the play_playlist command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-play-playlist",
+          "markdownDescription": "Denies the play_playlist command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the play_query command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-play-query",
+          "markdownDescription": "Enables the play_query command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the play_query command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-play-query",
+          "markdownDescription": "Denies the play_query command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the play_tracks command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-play-tracks",
+          "markdownDescription": "Enables the play_tracks command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the play_tracks command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-play-tracks",
+          "markdownDescription": "Denies the play_tracks command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the playlist_items command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-playlist-items",
+          "markdownDescription": "Enables the playlist_items command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the playlist_items command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-playlist-items",
+          "markdownDescription": "Denies the playlist_items command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the previous command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-previous",
+          "markdownDescription": "Enables the previous command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the previous command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-previous",
+          "markdownDescription": "Denies the previous command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the query_track_ids command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-query-track-ids",
+          "markdownDescription": "Enables the query_track_ids command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the query_track_ids command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-query-track-ids",
+          "markdownDescription": "Denies the query_track_ids command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the query_tracks command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-query-tracks",
+          "markdownDescription": "Enables the query_tracks command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the query_tracks command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-query-tracks",
+          "markdownDescription": "Denies the query_tracks command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the queue_clear command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-queue-clear",
+          "markdownDescription": "Enables the queue_clear command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the queue_clear command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-queue-clear",
+          "markdownDescription": "Denies the queue_clear command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the queue_jump command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-queue-jump",
+          "markdownDescription": "Enables the queue_jump command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the queue_jump command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-queue-jump",
+          "markdownDescription": "Denies the queue_jump command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the queue_move command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-queue-move",
+          "markdownDescription": "Enables the queue_move command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the queue_move command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-queue-move",
+          "markdownDescription": "Denies the queue_move command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the queue_page command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-queue-page",
+          "markdownDescription": "Enables the queue_page command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the queue_page command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-queue-page",
+          "markdownDescription": "Denies the queue_page command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the queue_remove command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-queue-remove",
+          "markdownDescription": "Enables the queue_remove command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the queue_remove command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-queue-remove",
+          "markdownDescription": "Denies the queue_remove command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the remove_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remove-folder",
+          "markdownDescription": "Enables the remove_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remove_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remove-folder",
+          "markdownDescription": "Denies the remove_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the remove_from_playlist command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remove-from-playlist",
+          "markdownDescription": "Enables the remove_from_playlist command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remove_from_playlist command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remove-from-playlist",
+          "markdownDescription": "Denies the remove_from_playlist command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the rename_playlist command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-rename-playlist",
+          "markdownDescription": "Enables the rename_playlist command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the rename_playlist command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-rename-playlist",
+          "markdownDescription": "Denies the rename_playlist command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the request_audio_permission command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-request-audio-permission",
+          "markdownDescription": "Enables the request_audio_permission command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the request_audio_permission command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-request-audio-permission",
+          "markdownDescription": "Denies the request_audio_permission command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the scan command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-scan",
+          "markdownDescription": "Enables the scan command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the scan command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-scan",
+          "markdownDescription": "Denies the scan command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the seek command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-seek",
+          "markdownDescription": "Enables the seek command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the seek command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-seek",
+          "markdownDescription": "Denies the seek command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_eq command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-eq",
+          "markdownDescription": "Enables the set_eq command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_eq command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-eq",
+          "markdownDescription": "Denies the set_eq command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_favorite command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-favorite",
+          "markdownDescription": "Enables the set_favorite command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_favorite command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-favorite",
+          "markdownDescription": "Denies the set_favorite command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_repeat command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-repeat",
+          "markdownDescription": "Enables the set_repeat command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_repeat command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-repeat",
+          "markdownDescription": "Denies the set_repeat command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_shuffle command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-shuffle",
+          "markdownDescription": "Enables the set_shuffle command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_shuffle command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-shuffle",
+          "markdownDescription": "Denies the set_shuffle command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_sleep_timer command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-sleep-timer",
+          "markdownDescription": "Enables the set_sleep_timer command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_sleep_timer command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-sleep-timer",
+          "markdownDescription": "Denies the set_sleep_timer command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_volume command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-volume",
+          "markdownDescription": "Enables the set_volume command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_volume command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-volume",
+          "markdownDescription": "Denies the set_volume command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-stop",
+          "markdownDescription": "Enables the stop command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-stop",
+          "markdownDescription": "Denies the stop command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the toggle command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-toggle",
+          "markdownDescription": "Enables the toggle command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the toggle command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-toggle",
+          "markdownDescription": "Denies the toggle command without any pre-configured scope."
+        },
+        {
+          "description": "Everything the MusicCore UI needs: library, playlists, queue and playback control.\n#### This default permission set includes:\n\n- `allow-api-info`\n- `allow-list-folders`\n- `allow-add-folder`\n- `allow-pick-folder`\n- `allow-remove-folder`\n- `allow-android-audio-dirs`\n- `allow-request-audio-permission`\n- `allow-scan`\n- `allow-cancel-scan`\n- `allow-query-tracks`\n- `allow-query-track-ids`\n- `allow-get-tracks`\n- `allow-list-albums`\n- `allow-list-artists`\n- `allow-set-favorite`\n- `allow-list-playlists`\n- `allow-create-playlist`\n- `allow-rename-playlist`\n- `allow-delete-playlist`\n- `allow-playlist-items`\n- `allow-add-to-playlist`\n- `allow-remove-from-playlist`\n- `allow-move-in-playlist`\n- `allow-play-tracks`\n- `allow-play-playlist`\n- `allow-play-query`\n- `allow-enqueue`\n- `allow-queue-page`\n- `allow-queue-remove`\n- `allow-queue-move`\n- `allow-queue-clear`\n- `allow-queue-jump`\n- `allow-play`\n- `allow-pause`\n- `allow-toggle`\n- `allow-stop`\n- `allow-next`\n- `allow-previous`\n- `allow-seek`\n- `allow-set-volume`\n- `allow-set-shuffle`\n- `allow-set-repeat`\n- `allow-get-state`\n- `allow-set-eq`\n- `allow-set-sleep-timer`",
+          "type": "string",
+          "const": "default",
+          "markdownDescription": "Everything the MusicCore UI needs: library, playlists, queue and playback control.\n#### This default permission set includes:\n\n- `allow-api-info`\n- `allow-list-folders`\n- `allow-add-folder`\n- `allow-pick-folder`\n- `allow-remove-folder`\n- `allow-android-audio-dirs`\n- `allow-request-audio-permission`\n- `allow-scan`\n- `allow-cancel-scan`\n- `allow-query-tracks`\n- `allow-query-track-ids`\n- `allow-get-tracks`\n- `allow-list-albums`\n- `allow-list-artists`\n- `allow-set-favorite`\n- `allow-list-playlists`\n- `allow-create-playlist`\n- `allow-rename-playlist`\n- `allow-delete-playlist`\n- `allow-playlist-items`\n- `allow-add-to-playlist`\n- `allow-remove-from-playlist`\n- `allow-move-in-playlist`\n- `allow-play-tracks`\n- `allow-play-playlist`\n- `allow-play-query`\n- `allow-enqueue`\n- `allow-queue-page`\n- `allow-queue-remove`\n- `allow-queue-move`\n- `allow-queue-clear`\n- `allow-queue-jump`\n- `allow-play`\n- `allow-pause`\n- `allow-toggle`\n- `allow-stop`\n- `allow-next`\n- `allow-previous`\n- `allow-seek`\n- `allow-set-volume`\n- `allow-set-shuffle`\n- `allow-set-repeat`\n- `allow-get-state`\n- `allow-set-eq`\n- `allow-set-sleep-timer`"
+        }
+      ]
+    }
+  }
+}

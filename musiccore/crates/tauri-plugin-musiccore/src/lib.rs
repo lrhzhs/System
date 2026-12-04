@@ -1,0 +1,286 @@
+//! # tauri-plugin-musiccore
+//!
+//! The MusicCore player as a Tauri 2 plugin, so a host app (FocusForest, or the standalone
+//! MusicCore app) only adds one line: `.plugin(tauri_plugin_musiccore::init())`.
+//!
+//! * Commands: `plugin:musiccore|<name>` (see `commands.rs`; wrapped by the TS client).
+//! * Events:   `musiccore://state` (full snapshot), `musiccore://event` (trackChanged, paused,
+//!   resumed, stopped, ended, error), `musiccore://scan`, `musiccore://scan-done`.
+//! * Covers:   `musiccore://localhost/cover/<trackId>` (Windows/Android:
+//!   `http://musiccore.localhost/cover/<trackId>`), small cached JPEGs.
+
+use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
+use std::sync::mpsc::{self, Sender};
+use std::sync::{Arc, Mutex};
+
+use musiccore_core::art::{cover_key, CoverCache};
+use musiccore_core::db::Library;
+use musiccore_core::tags;
+use tauri::http::{Response, StatusCode};
+use tauri::plugin::{Builder as PluginBuilder, TauriPlugin};
+use tauri::{AppHandle, Manager, RunEvent, Runtime};
+
+mod commands;
+mod engine;
+mod error;
+mod media;
+mod player;
+
+pub use error::{Error, Result};
+pub use player::{PlayerEvent, Snapshot, Status, PLAYER_EVENT, STATE_EVENT};
+
+/// Version of the public interface (commands, events, TS client). Semantic versioning:
+/// additions bump the minor, anything that could break a caller bumps the major.
+pub const API_VERSION: &str = "1.0.0";
+
+/// Requests from system media controls, handled on the pump thread.
+#[derive(Debug, Clone, Copy)]
+#[cfg_attr(mobile, allow(dead_code))]
+pub(crate) enum Control {
+    Play,
+    Pause,
+    Toggle,
+    Next,
+    Previous,
+    Stop,
+    SeekTo(u64),
+    SeekBy(i64),
+}
+
+pub(crate) enum Pump {
+    Engine(engine::EngineEvent),
+    #[cfg_attr(mobile, allow(dead_code))]
+    Control(Control),
+}
+
+pub struct MusicCore<R: Runtime> {
+    pub(crate) lib: Arc<Mutex<Library>>,
+    pub(crate) db_path: PathBuf,
+    pub(crate) covers: CoverCache,
+    pub(crate) player: player::Player<R>,
+    #[cfg_attr(mobile, allow(dead_code))]
+    pub(crate) pump: Sender<Pump>,
+    pub(crate) scan_cancel: Mutex<Option<Arc<AtomicBool>>>,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(crate) window_label: String,
+    #[cfg_attr(mobile, allow(dead_code))]
+    pub(crate) display_name: String,
+    #[cfg_attr(mobile, allow(dead_code))]
+    pub(crate) dbus_name: String,
+    #[cfg(target_os = "android")]
+    pub(crate) mobile: tauri::plugin::PluginHandle<R>,
+}
+
+impl<R: Runtime> MusicCore<R> {
+    /// Path of the cached cover thumbnail for a track (created on first use).
+    pub fn cover_file(&self, track_id: i64) -> Option<PathBuf> {
+        let t = self.lib.lock().ok()?.track(track_id).ok().flatten()?;
+        let path = PathBuf::from(&t.path);
+        let key = cover_key(&path, &t.album_artist, &t.album, &t.uid);
+        self.covers.get_or_create(&key, || tags::read_cover(&path))
+    }
+
+    fn handle_control(&self, c: Control) {
+        let p = &self.player;
+        match c {
+            Control::Play => p.play(),
+            Control::Pause => p.pause(),
+            Control::Toggle => p.toggle(),
+            Control::Next => p.next(),
+            Control::Previous => p.previous(),
+            Control::Stop => p.stop(),
+            Control::SeekTo(ms) => p.seek(ms),
+            Control::SeekBy(d) => p.seek((p.snapshot().position_ms as i64 + d).max(0) as u64),
+        }
+    }
+}
+
+fn cover_response<R: Runtime>(app: &AppHandle<R>, path: &str) -> Response<Vec<u8>> {
+    let not_found = || Response::builder().status(StatusCode::NOT_FOUND).body(Vec::new()).unwrap_or_default();
+    let Some(id) = path.strip_prefix("/cover/").and_then(|s| s.trim_end_matches('/').parse::<i64>().ok()) else {
+        return not_found();
+    };
+    let Some(mc) = app.try_state::<MusicCore<R>>() else { return not_found() };
+    match mc.cover_file(id).and_then(|p| std::fs::read(p).ok()) {
+        Some(bytes) => Response::builder()
+            .status(StatusCode::OK)
+            .header("Content-Type", "image/jpeg")
+            .header("Cache-Control", "max-age=604800")
+            .header("Access-Control-Allow-Origin", "*")
+            .body(bytes)
+            .unwrap_or_else(|_| not_found()),
+        None => not_found(),
+    }
+}
+
+pub struct Builder {
+    window_label: String,
+    display_name: String,
+}
+
+impl Default for Builder {
+    fn default() -> Self {
+        Self { window_label: "main".into(), display_name: "MusicCore".into() }
+    }
+}
+
+impl Builder {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Window whose handle the Windows media controls attach to (default "main").
+    pub fn window_label(mut self, label: impl Into<String>) -> Self {
+        self.window_label = label.into();
+        self
+    }
+
+    /// Name shown in system media controls (default "MusicCore"; FocusForest passes its own).
+    pub fn display_name(mut self, name: impl Into<String>) -> Self {
+        self.display_name = name.into();
+        self
+    }
+
+    pub fn build<R: Runtime>(self) -> TauriPlugin<R> {
+        let Builder { window_label, display_name } = self;
+        PluginBuilder::new("musiccore")
+            .invoke_handler(tauri::generate_handler![
+                commands::api_info,
+                commands::list_folders,
+                commands::add_folder,
+                commands::pick_folder,
+                commands::remove_folder,
+                commands::android_audio_dirs,
+                commands::request_audio_permission,
+                commands::scan,
+                commands::cancel_scan,
+                commands::query_tracks,
+                commands::query_track_ids,
+                commands::get_tracks,
+                commands::list_albums,
+                commands::list_artists,
+                commands::set_favorite,
+                commands::list_playlists,
+                commands::create_playlist,
+                commands::rename_playlist,
+                commands::delete_playlist,
+                commands::playlist_items,
+                commands::add_to_playlist,
+                commands::remove_from_playlist,
+                commands::move_in_playlist,
+                commands::play_tracks,
+                commands::play_playlist,
+                commands::play_query,
+                commands::enqueue,
+                commands::queue_page,
+                commands::queue_remove,
+                commands::queue_move,
+                commands::queue_clear,
+                commands::queue_jump,
+                commands::play,
+                commands::pause,
+                commands::toggle,
+                commands::stop,
+                commands::next,
+                commands::previous,
+                commands::seek,
+                commands::set_volume,
+                commands::set_shuffle,
+                commands::set_repeat,
+                commands::get_state,
+                commands::set_eq,
+                commands::set_sleep_timer,
+            ])
+            .setup(move |app, _api| {
+                let data = app.path().app_data_dir()?.join("musiccore");
+                let cache = app.path().app_cache_dir()?.join("musiccore");
+                let db_path = data.join("library.db");
+                let lib = Arc::new(Mutex::new(Library::open(&db_path)?));
+                let covers = CoverCache::new(cache.join("covers"))?;
+
+                let (tx, rx) = mpsc::channel::<Pump>();
+                let sink_tx = tx.clone();
+                let sink: engine::EventSink = Box::new(move |e| {
+                    let _ = sink_tx.send(Pump::Engine(e));
+                });
+
+                #[cfg(target_os = "android")]
+                let mobile = _api.register_android_plugin("app.musiccore.plugin", "MusicCorePlugin")?;
+
+                #[cfg(desktop)]
+                let engine: Box<dyn engine::Engine> = match engine::desktop::DesktopEngine::start(sink) {
+                    Ok(e) => Box::new(e),
+                    Err(err) => {
+                        eprintln!("musiccore: no audio output ({err}); playback disabled");
+                        Box::new(engine::NullEngine)
+                    }
+                };
+                #[cfg(target_os = "android")]
+                let engine: Box<dyn engine::Engine> = Box::new(engine::android::AndroidEngine::start(mobile.clone(), sink));
+                #[cfg(target_os = "ios")]
+                let engine: Box<dyn engine::Engine> = {
+                    drop(sink);
+                    Box::new(engine::NullEngine)
+                };
+
+                let player = player::Player::new(app.clone(), engine, lib.clone());
+                let dbus_name = format!("musiccore.{}", app.config().identifier.replace(['-', ' '], "_"));
+                app.manage(MusicCore {
+                    lib,
+                    db_path,
+                    covers,
+                    player,
+                    pump: tx,
+                    scan_cancel: Mutex::new(None),
+                    window_label: window_label.clone(),
+                    display_name: display_name.clone(),
+                    dbus_name,
+                    #[cfg(target_os = "android")]
+                    mobile,
+                });
+
+                // Engine and media-key events are handled here, never on the audio thread.
+                let handle = app.clone();
+                std::thread::Builder::new().name("musiccore-events".into()).spawn(move || {
+                    for msg in rx {
+                        let Some(mc) = handle.try_state::<MusicCore<R>>() else { continue };
+                        match msg {
+                            Pump::Engine(e) => mc.player.on_engine_event(e),
+                            Pump::Control(c) => mc.handle_control(c),
+                        }
+                    }
+                })?;
+                Ok(())
+            })
+            .register_asynchronous_uri_scheme_protocol("musiccore", |ctx, request, responder| {
+                let app = ctx.app_handle().clone();
+                let path = request.uri().path().to_string();
+                tauri::async_runtime::spawn_blocking(move || responder.respond(cover_response(&app, &path)));
+            })
+            .on_event(|app, event| {
+                if let RunEvent::Exit = event {
+                    if let Some(mc) = app.try_state::<MusicCore<R>>() {
+                        mc.player.save();
+                    }
+                }
+            })
+            .build()
+    }
+}
+
+/// Plugin with default settings.
+pub fn init<R: Runtime>() -> TauriPlugin<R> {
+    Builder::new().build()
+}
+
+/// Access from Rust host code: `app.musiccore().player()`.
+pub trait MusicCoreExt<R: Runtime> {
+    fn musiccore(&self) -> tauri::State<'_, MusicCore<R>>;
+}
+
+impl<R: Runtime, T: Manager<R>> MusicCoreExt<R> for T {
+    fn musiccore(&self) -> tauri::State<'_, MusicCore<R>> {
+        self.state::<MusicCore<R>>()
+    }
+}
