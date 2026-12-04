@@ -5,7 +5,7 @@ import { useAction, useMc, useT } from "./context";
 import { useDebounced, usePaged } from "./hooks";
 import { Icon } from "./icons";
 import { TrackRow } from "./TrackRow";
-import { VirtualList } from "./VirtualList";
+import { VirtualGrid, VirtualList } from "./VirtualList";
 
 export type LibraryMode = "songs" | "albums" | "artists";
 
@@ -153,22 +153,27 @@ function AlbumsView({ search, searchBox, onOpen }: { search: string; searchBox: 
         <span className="mc-muted">{albums ? t("albumsCount", { n: albums.length }) : ""}</span>
       </div>
       {albums?.length === 0 && <p className="mc-empty">{search ? "—" : t("emptyLibrary")}</p>}
-      <div className="mc-grid">
-        {albums?.map((a) => (
-          <button
-            key={a.albumArtist + "\u0001" + a.album}
-            className="mc-card"
-            onClick={() => onOpen({ album: a.album, albumArtist: a.albumArtist, title: `${a.album} — ${a.albumArtist || t("unknownArtist")}` })}
-          >
-            <Cover trackId={a.coverTrackId} size={132} />
-            <span className="mc-card-title">{a.album}</span>
-            <span className="mc-card-sub">
-              {a.albumArtist || t("unknownArtist")}
-              {a.year ? ` · ${a.year}` : ""}
-            </span>
-          </button>
-        ))}
-      </div>
+      <VirtualGrid
+        count={albums?.length ?? 0}
+        minWidth={140}
+        renderItem={(i) => {
+          const a = albums![i];
+          return (
+            <button
+              key={a.albumArtist + "\u0001" + a.album}
+              className="mc-card"
+              onClick={() => onOpen({ album: a.album, albumArtist: a.albumArtist, title: `${a.album} — ${a.albumArtist || t("unknownArtist")}` })}
+            >
+              <Cover trackId={a.coverTrackId} size={132} />
+              <span className="mc-card-title">{a.album}</span>
+              <span className="mc-card-sub">
+                {a.albumArtist || t("unknownArtist")}
+                {a.year ? ` · ${a.year}` : ""}
+              </span>
+            </button>
+          );
+        }}
+      />
     </div>
   );
 }

@@ -61,3 +61,67 @@ export function VirtualList({
     </div>
   );
 }
+
+/**
+ * Virtual grid of cards (albums): cards of at least `minWidth` px fill the width; only the rows on screen
+ * exist in the DOM. The row height is measured from the first row.
+ */
+export function VirtualGrid({
+  count,
+  minWidth,
+  gap = 14,
+  padding = 12,
+  renderItem,
+}: {
+  count: number;
+  minWidth: number;
+  gap?: number;
+  padding?: number;
+  renderItem: (index: number) => ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const firstRow = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState({ w: 800, h: 400 });
+  const [scrollTop, setScrollTop] = useState(0);
+  const [rowH, setRowH] = useState(minWidth + 60);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const read = () => setBox({ w: el.clientWidth, h: el.clientHeight });
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const cols = Math.max(1, Math.floor((box.w - 2 * padding + gap) / (minWidth + gap)));
+  const rowCount = Math.ceil(count / cols);
+  useLayoutEffect(() => {
+    const h = firstRow.current?.offsetHeight;
+    if (h && Math.abs(h + gap - rowH) > 0.5) setRowH(h + gap);
+  });
+
+  const first = Math.max(0, Math.floor(scrollTop / rowH) - 2);
+  const last = Math.min(rowCount - 1, Math.ceil((scrollTop + box.h) / rowH) + 2);
+  const rows: ReactNode[] = [];
+  for (let r = first; r <= last; r++) {
+    const items: ReactNode[] = [];
+    for (let i = r * cols; i < Math.min(count, (r + 1) * cols); i++) items.push(renderItem(i));
+    rows.push(
+      <div
+        key={r}
+        ref={r === first ? firstRow : undefined}
+        className="mc-vgrid-row"
+        style={{ top: padding / 3 + r * rowH, left: padding, right: padding, gap, gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+      >
+        {items}
+      </div>,
+    );
+  }
+  return (
+    <div ref={ref} className="mc-vlist" onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}>
+      <div style={{ height: rowCount * rowH + padding, position: "relative" }}>{rows}</div>
+    </div>
+  );
+}

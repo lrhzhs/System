@@ -412,15 +412,9 @@
 }
 
 /* ---------------------------------------------------------------- albums */
-.mc-grid {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
+.mc-vgrid-row {
+  position: absolute;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 14px;
-  padding: 4px 12px 16px;
-  align-content: start;
 }
 .mc-card {
   display: flex;
