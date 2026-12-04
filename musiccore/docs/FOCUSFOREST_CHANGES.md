@@ -262,15 +262,62 @@ app and a contact address, check it (it is not legal advice), and publish it at 
 
 ---
 
-## 6. Recommended, not required
+## 6. Nextcloud sync (Phase 5)
 
-- **Nextcloud app password**: FocusForest stores it in plain text in `localStorage` (`ff.sync`, `App.tsx` line 465). MusicCore's sync (Phase 5) will keep its own credentials in Windows Credential Manager or the Android Keystore. It would be good to move FocusForest's password there too. MusicCore can share that code once Phase 5 is done.
+MusicCore syncs through the same Nextcloud account as FocusForest. It does not touch `focusforest-sync.json`; its files
+live in the folder `musiccore/` next to it. FocusForest only has to hand over the account.
+
+### 6.1 Pass the account to MusicCore
+
+Where FocusForest saves its sync settings (`setSyncCfg` in `App.tsx`, config `ff.sync`), add:
+
+```ts
+import { getMusicCore } from "musiccore";
+
+// After the user saved working sync settings (and once at start if sync is enabled):
+if (cfg.enabled && cfg.url && cfg.user && cfg.password) {
+  getMusicCore().syncSetAccount(cfg.url, cfg.user, cfg.password).catch(() => {
+    /* wrong password or offline: MusicCore shows it in its own settings */
+  });
+}
+// When the user turns FocusForest's sync off or removes the account:
+getMusicCore().syncForgetAccount();
+```
+
+`syncSetAccount` checks the account with the server first, then keeps the app password in Windows Credential Manager or
+the Android Keystore. Calling it again with the same account changes nothing. If FocusForest never calls it, users can
+enter the account in MusicCore's own settings (Settings → Sync).
+
+Differences to know:
+
+- MusicCore requires `https://` (it adds it when the address has no scheme). Plain `http://` is accepted only for
+  addresses in the home network (`localhost`, `192.168.x.x`, `*.local`, …), so the app password never crosses the
+  internet unencrypted. FocusForest currently allows `http://` everywhere.
+- MusicCore asks for an **app password** (Nextcloud → Settings → Security → Devices & sessions), like FocusForest.
+
+### 6.2 Android: nothing extra
+
+The Keystore code is inside the plugin (`Secrets.kt`). Clearing the app's data or uninstalling removes the password;
+a backup restored on another phone cannot decrypt it, so the user enters the account again.
+
+### 6.3 Music files and copyright
+
+Uploading music files is **off by default** and only the user can turn it on (Settings → Sync → "Also upload music
+files"). The text next to the switch says it is for music the user owns, for private use, and that the folder must not
+be shared. Downloading happens only when the user clicks "Download missing" in a playlist. "Delete uploaded music from
+Nextcloud" removes the folder `musiccore/files` again. Nothing else uploads audio.
+
+---
+
+## 7. Recommended, not required
+
+- **Nextcloud app password**: FocusForest stores it in plain text in `localStorage` (`ff.sync`, `App.tsx` line 465). MusicCore keeps its copy in Windows Credential Manager or the Android Keystore (`crates/tauri-plugin-musiccore/src/secrets.rs`, `Secrets.kt`). FocusForest could use the same code for its own password; ask me if you want a small command for that.
 - **AcoustID key (optional)**: to have "Identify song" work without users entering their own key, register FocusForest at acoustid.org/new-application and set the environment variable `MUSICCORE_ACOUSTID_KEY` when building the release. Do not commit the key. Without it, users can enter their own key in the settings.
 - **YouTube audio-only mode**: `VideoPanel` hides the YouTube player and plays only the sound (`picture: false`). YouTube's terms require the player to stay visible, and MusicCore's YouTube part keeps it visible. Please change or remove the hidden mode in `VideoPanel` (for example, keep `picture` always on), or switch it off once MusicCore replaces it.
 
 ---
 
-## 7. Checklist
+## 8. Checklist
 
 - [ ] `Cargo.toml`: `tauri-plugin-musiccore` dependency
 - [ ] `lib.rs`: `.plugin(tauri_plugin_musiccore::Builder::new().display_name("FocusForest").build())`
@@ -284,3 +331,4 @@ app and a contact address, check it (it is not legal advice), and publish it at 
 - [ ] YouTube: `MUSICCORE_GOOGLE_CLIENT_ID` / `MUSICCORE_GOOGLE_CLIENT_SECRET` in the release build (§5.2)
 - [ ] YouTube: decide where the player is shown (§5.3)
 - [ ] Privacy policy filled in and published (§5.6)
+- [ ] Sync: pass FocusForest's Nextcloud account with `syncSetAccount` (§6.1)

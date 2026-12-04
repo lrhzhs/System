@@ -2,8 +2,8 @@
 
 Music player module for FocusForest. Targets Windows and Android with shared code (Tauri 2, Rust and React).
 
-**Status: Phase 4. Local library, queue, playlists, tags, EQ, sleep timer, lyrics, song recognition and YouTube playlists.**
-Not yet built: Nextcloud sync (5), focus mode (6).
+**Status: Phase 5. Local library, queue, playlists, tags, EQ, sleep timer, lyrics, song recognition, YouTube playlists
+and Nextcloud sync between devices.** Not yet built: focus mode (6).
 
 ## Layout
 
@@ -76,7 +76,28 @@ Sign in with Google, see your playlists and liked videos, play them, and link vi
 - **Setup**: needs a Google Cloud project, see `docs/FOCUSFOREST_CHANGES.md` §5. Client ID and secret come from
   `MUSICCORE_GOOGLE_CLIENT_ID` / `MUSICCORE_GOOGLE_CLIENT_SECRET` (build or run time), never from this repository.
 
-## Interface for FocusForest (v1.2.0)
+## Sync between PC and phone (Nextcloud)
+
+Through the user's own Nextcloud, with the account FocusForest already uses for its sync (WebDAV, app password).
+
+- **What travels**: playlists, favorites, play counts, lyrics fixes (timing, chosen source, imported lyrics), song details
+  accepted from recognition, the equalizer and "Search lyrics online". Also each device's library index (title, artist,
+  album, length, size of each song), so a playlist can say "on Pixel" for a song this device lacks.
+- **Where**: a folder `musiccore/` next to FocusForest's `focusforest-sync.json`: `state.json` (the shared data),
+  `devices/<id>.json` (library indexes), and `files/` only if uploading is on.
+- **Conflicts**: merged record by record. When two devices changed the same thing since they last synced, the later change
+  wins and the sync log (Settings → Sync) says which device's version was kept. Play counts are counted per device and
+  added up, so they never conflict. Deletions travel for 90 days. Songs are recognised by their content; a copy with other
+  tags is found by title, artist and length.
+- **Music files** are never uploaded unless "Also upload music files" is turned on (songs in playlists and favorites only).
+  Other devices download them only on "Download missing" in a playlist. "Delete uploaded music" removes them again.
+- **When**: about 10 s after start, 30 s after a change, every 15 minutes if another device changed something (one small
+  request), and on "Sync now". No background service.
+- **App password**: Windows Credential Manager, Android Keystore (AES key in the Keystore, only the ciphertext in the
+  app's private storage); elsewhere in memory only. Never in the database or in this repository. `https://` is required
+  except for addresses in the home network.
+
+## Interface for FocusForest (v1.3.0)
 
 ```ts
 import { getMusicCore, MusicPanel, isCompatible } from "musiccore";
@@ -87,17 +108,19 @@ mc.on("trackChanged", e => …); mc.on("paused", …); mc.on("ended", …);
 
 v1.1.0 adds lyrics and recognition (`getLyrics`, `importLyrics`, `identifyTrack`, …). v1.2.0 adds YouTube
 (`youtubeSignIn`, `youtubePlaylists`, `playYoutubePlaylist`, `youtubeSetMatch`, …, the `<YouTubeDock>` component,
-`Track.youtube`). Only additions: code written for 1.0.0 keeps working.
+`Track.youtube`). v1.3.0 adds Nextcloud sync (`syncSetAccount`, `syncStatus`, `syncNow`, `syncLog`, `syncMissing`,
+`syncDownloadMissing`, …, the `sync` and `syncTransfer` events, `PlaylistItem.hint`). Only additions: code written for 1.0.0
+keeps working.
 
 Raw Tauri events: `musiccore://state` (full snapshot), `musiccore://event`, `musiccore://scan`, `musiccore://scan-done`,
-`musiccore://youtube` (seek command for the player), `musiccore://youtube-sync`.
+`musiccore://youtube` (seek command for the player), `musiccore://youtube-sync`, `musiccore://sync`, `musiccore://sync-transfer`.
 
 ## Privacy
 
 - No telemetry, no ads.
 - Network use: LRCLIB (only with "Search lyrics online" on), AcoustID (only when the user clicks "Identify song"),
   and Google / YouTube (only after the user connects YouTube: sign-in, the YouTube Data API, the embedded player and
-  thumbnails from `i.ytimg.com`). Requests carry a plain `MusicCore/<version>` user agent and no other personal data.
+  thumbnails from `i.ytimg.com`), and the user's own Nextcloud (only after sync is set up). Requests carry a plain `MusicCore/<version>` user agent and no other personal data.
 - Lyrics are copyrighted. MusicCore shows them only to the user and never shares or uploads them.
 - No secrets in this repository. Client IDs come from environment variables; tokens are kept by the OS (see YouTube).
 - `docs/PRIVACY.md` is a privacy policy draft to complete and publish (Google requires one for the sign-in).
