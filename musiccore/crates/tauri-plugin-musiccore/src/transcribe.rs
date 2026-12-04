@@ -16,7 +16,10 @@ use crate::lyrics::LyricsSettings;
 use crate::{Error, Result};
 
 pub fn run(s: &LyricsSettings, audio: &Path, cancel: &AtomicBool) -> Result<Parsed> {
-    let dir = std::env::temp_dir().join(format!("musiccore-whisper-{}-{}", std::process::id(), musiccore_core::now_ms()));
+    // Unique per run: pid + time alone can repeat within one millisecond.
+    static RUNS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("musiccore-whisper-{}-{}-{n}", std::process::id(), musiccore_core::now_ms()));
     std::fs::create_dir_all(&dir).map_err(musiccore_core::Error::from)?;
     let result = run_in(s, audio, cancel, &dir);
     let _ = std::fs::remove_dir_all(&dir);
