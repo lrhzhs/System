@@ -104,7 +104,7 @@ fn nextcloud_sync_between_app_and_phone() {
     let ev2 = events.clone();
     app.listen_any("musiccore://sync", move |e| ev2.lock().unwrap().push(e.payload().to_string()));
 
-    assert_eq!(ok("api_info", json!({}))["apiVersion"], json!("1.3.0"));
+    assert_eq!(ok("api_info", json!({}))["apiVersion"], json!("1.4.0"));
     assert!(ok("api_info", json!({}))["capabilities"].as_array().unwrap().contains(&json!("sync")));
 
     // The PC's library: a playlist and a favorite.
@@ -173,11 +173,7 @@ fn nextcloud_sync_between_app_and_phone() {
     assert_eq!(ok("sync_download_missing", json!({ "playlistId": pl })), json!(1));
     wait("download and scan", &|| ok("query_tracks", json!({ "query": {} }))["total"] == json!(3));
     wait("entry resolved", &|| !ok("playlist_items", json!({ "id": pl }))[2]["track"].is_null());
-    assert!(ok("sync_log", json!({}))
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|e| e["kind"] == json!("download") && e["detail"] == json!("1")));
+    assert!(ok("sync_log", json!({})).as_array().unwrap().iter().any(|e| e["kind"] == json!("download") && e["detail"] == json!("1")));
 
     // Conflict: both rename while apart; the PC's change is later, and it is logged here.
     phone.lib.lock().unwrap().rename_playlist(pid, "Phone name").unwrap();
@@ -187,7 +183,10 @@ fn nextcloud_sync_between_app_and_phone() {
     ok("sync_now", json!({}));
     let log = ok("sync_log", json!({}));
     assert!(
-        log.as_array().unwrap().iter().any(|e| e["kind"] == json!("conflict") && e["item"] == json!("PC name") && e["detail"] == json!("playlist|this")),
+        log.as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["kind"] == json!("conflict") && e["item"] == json!("PC name") && e["detail"] == json!("playlist|this")),
         "{log}"
     );
     phone.sync(&dav);
