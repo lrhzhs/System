@@ -150,6 +150,7 @@ mc.on("ended", …)
 ```
 
 The interface is versioned: check `isCompatible("1.0.0", (await mc.info()).apiVersion)`.
+Phase 3 raised it to 1.1.0 (lyrics, recognition). Only additions, so code written for 1.0.0 keeps working.
 
 ---
 
@@ -160,6 +161,7 @@ The plugin's own manifest is merged in automatically. It adds:
 - the `READ_MEDIA_AUDIO` / `READ_EXTERNAL_STORAGE` permissions
 - the foreground-service media-playback permissions
 - `WAKE_LOCK`
+- `INTERNET` (Phase 3: LRCLIB lyrics and AcoustID recognition; FocusForest already uses the network for Nextcloud and YouTube)
 - the playback service
 
 There is **one manual change**, for Android 10 phones only. In `app/src/main/AndroidManifest.xml`, add this attribute to `<application>`:
@@ -184,6 +186,7 @@ No changes. Media keys and the Windows media overlay (SMTC) work through the mai
 ## 5. Recommended, not required
 
 - **Nextcloud app password**: FocusForest stores it in plain text in `localStorage` (`ff.sync`, `App.tsx` line 465). MusicCore's sync (Phase 5) will keep its own credentials in Windows Credential Manager or the Android Keystore. It would be good to move FocusForest's password there too. MusicCore can share that code once Phase 5 is done.
+- **AcoustID key (optional)**: to have "Identify song" work without users entering their own key, register FocusForest at acoustid.org/new-application and set the environment variable `MUSICCORE_ACOUSTID_KEY` when building the release. Do not commit the key. Without it, users can enter their own key in the settings.
 - **YouTube audio-only mode**: `VideoPanel` hides the YouTube player and plays only the sound (`picture: false`). YouTube's terms require the player to stay visible. MusicCore's YouTube part (Phase 4) will keep the official player visible. Consider changing or removing the hidden mode in `VideoPanel`.
 
 ---
