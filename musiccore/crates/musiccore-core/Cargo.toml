@@ -20,5 +20,9 @@ ureq = { version = "3", features = ["json"] }
 walkdir = "2.5.1"
 xxhash-rust = { version = "0.8.21", features = ["xxh3"] }
 
+[features]
+# A fake Nextcloud (WebDAV) server for tests of crates that use this one.
+fake-dav = []
+
 [dev-dependencies]
 tempfile = "3.27.0"

@@ -9,15 +9,19 @@
 //! * [`lyrics`]        LRC / SRT parsing, lyrics sources and choice
 //! * [`net`]           LRCLIB and AcoustID clients
 //! * [`fingerprint`]   Chromaprint fingerprints for song recognition
+//! * [`dav`]           minimal WebDAV client for the user's Nextcloud
 //! * [`youtube`]       Google OAuth token calls, YouTube Data API (read-only), song matching
 //!
 //! Kept free of platform code so it builds and tests on any host, and so the
 //! Android and Windows engines share exactly the same library and queue logic.
 
 pub mod art;
+pub mod dav;
 pub mod db;
 pub mod eq;
 pub mod error;
+#[cfg(any(test, feature = "fake-dav"))]
+pub mod fakedav;
 pub mod fingerprint;
 pub mod lyrics;
 pub mod model;
