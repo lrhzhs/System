@@ -736,3 +736,27 @@ pub(crate) async fn youtube_set_ready<R: Runtime>(app: AppHandle<R>, ready: bool
     app.state::<MusicCore<R>>().player.set_youtube_ready(ready);
     Ok(())
 }
+
+/// Opens a YouTube or Google page (a video, the terms, the privacy policy, the page to remove
+/// access) in the system browser. Other links are refused.
+#[tauri::command]
+pub(crate) async fn open_external<R: Runtime>(app: AppHandle<R>, url: String) -> Result<()> {
+    if !crate::youtube::external_link_allowed(&url) {
+        return Err(Error::Other("link not allowed".into()));
+    }
+    #[cfg(desktop)]
+    {
+        let _ = app;
+        crate::youtube::loopback::open_browser(&url)
+    }
+    #[cfg(target_os = "android")]
+    {
+        app.state::<MusicCore<R>>().mobile.run_mobile_plugin::<serde_json::Value>("openUrl", serde_json::json!({ "url": url }))?;
+        Ok(())
+    }
+    #[cfg(target_os = "ios")]
+    {
+        let _ = app;
+        Err(Error::Other("not supported".into()))
+    }
+}

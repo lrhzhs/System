@@ -73,4 +73,5 @@ permissions = [
   "allow-youtube-auto-match",
   "allow-youtube-report",
   "allow-youtube-set-ready",
+  "allow-open-external",
 ]

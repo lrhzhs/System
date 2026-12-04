@@ -235,6 +235,7 @@ impl Builder {
                 commands::youtube_auto_match,
                 commands::youtube_report,
                 commands::youtube_set_ready,
+                commands::open_external,
             ])
             .setup(move |app, _api| {
                 let data = app.path().app_data_dir()?.join("musiccore");

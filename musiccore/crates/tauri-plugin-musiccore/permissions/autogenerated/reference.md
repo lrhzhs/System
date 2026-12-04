@@ -74,6 +74,7 @@ Everything the MusicCore UI needs: library, playlists, queue, playback control, 
 - `allow-youtube-auto-match`
 - `allow-youtube-report`
 - `allow-youtube-set-ready`
+- `allow-open-external`
 
 ## Permission Table
 
@@ -652,6 +653,32 @@ Enables the next command without any pre-configured scope.
 <td>
 
 Denies the next command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-open-external`
+
+</td>
+<td>
+
+Enables the open_external command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-open-external`
+
+</td>
+<td>
+
+Denies the open_external command without any pre-configured scope.
 
 </td>
 </tr>

@@ -69,6 +69,7 @@ const COMMANDS: &[&str] = &[
     "youtube_auto_match",
     "youtube_report",
     "youtube_set_ready",
+    "open_external",
 ];
 
 fn main() {

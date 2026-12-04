@@ -3,6 +3,7 @@ package app.musiccore.plugin
 import android.Manifest
 import android.app.Activity
 import android.content.ComponentName
+import android.content.Intent
 import android.media.audiofx.Equalizer
 import android.net.Uri
 import android.os.Build
@@ -38,6 +39,11 @@ import com.google.android.gms.common.api.Scope
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.ln
+
+@InvokeArg
+class UrlArgs {
+    var url: String = ""
+}
 
 @InvokeArg
 class EventHandlerArgs {
@@ -478,5 +484,17 @@ class MusicCorePlugin(private val activity: Activity) : Plugin(activity) {
         Identity.getAuthorizationClient(activity)
             .clearToken(ClearTokenRequest.builder().setToken(args.token).build())
             .addOnCompleteListener { invoke.resolve() }
+    }
+
+    /** A YouTube or Google page in the browser or YouTube app (the Rust side checks the link). */
+    @Command
+    fun openUrl(invoke: Invoke) {
+        val args = invoke.parseArgs(UrlArgs::class.java)
+        try {
+            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(args.url)))
+            invoke.resolve()
+        } catch (e: Exception) {
+            invoke.reject("noBrowser")
+        }
     }
 }

@@ -112,8 +112,10 @@ pub fn get(lib: &Mutex<Library>, lrclib: &Lrclib, track_id: i64, online: bool, f
             found.add(src, Some(lyrics::parse(&r.text)));
         }
     }
-    found.add(LyricsSource::Embedded, lyrics::read_embedded(&path));
-    found.add(LyricsSource::Sidecar, lyrics::read_sidecar(&path));
+    if s.track.youtube.is_none() {
+        found.add(LyricsSource::Embedded, lyrics::read_embedded(&path));
+        found.add(LyricsSource::Sidecar, lyrics::read_sidecar(&path));
+    }
 
     let have_synced = found.items.iter().any(|(src, p)| p.synced || *src == LyricsSource::Imported);
     let ask = match &lrclib_row {
@@ -123,11 +125,18 @@ pub fn get(lib: &Mutex<Library>, lrclib: &Lrclib, track_id: i64, online: bool, f
         Some(_) => false,
     };
     if online && s.settings.online && ask && (force || !have_synced) {
-        let q = SongQuery {
-            title: s.track.title.clone(),
-            artist: s.track.artist.clone(),
-            album: s.track.album.clone(),
-            duration_ms: s.track.duration_ms,
+        let q = match &s.track.youtube {
+            // Video titles carry extras ("Artist - Song (Official Video)"): search for the song.
+            Some(y) => {
+                let (artist, title) = musiccore_core::youtube::song_of(&s.track.title, &y.channel);
+                SongQuery { title, artist, album: String::new(), duration_ms: s.track.duration_ms }
+            }
+            None => SongQuery {
+                title: s.track.title.clone(),
+                artist: s.track.artist.clone(),
+                album: s.track.album.clone(),
+                duration_ms: s.track.duration_ms,
+            },
         };
         match lrclib.find(&q) {
             Ok(LrclibResult::Found { lyrics: p, text }) => {
@@ -202,8 +211,18 @@ pub struct Identification {
 }
 
 /// Fingerprints the song (first 2 minutes) and asks AcoustID who it is.
+/// Recognition and transcription read the audio file: local songs only. Nothing is taken
+/// from YouTube's audio.
+fn local_only(s: &Snapshot) -> Result<()> {
+    match s.track.youtube {
+        Some(_) => Err(Error::Other("only for local files".into())),
+        None => Ok(()),
+    }
+}
+
 pub fn identify(lib: &Mutex<Library>, track_id: i64, acoustid_base: Option<&str>) -> Result<Identification> {
     let s = snapshot(lib, track_id)?;
+    local_only(&s)?;
     let key = acoustid_key(&s.settings).ok_or_else(|| Error::Other("acoustidKeyMissing".into()))?;
     let fp = fingerprint::fingerprint_file(Path::new(&s.track.path), s.track.duration_ms)?;
     let client = match acoustid_base {
@@ -214,6 +233,9 @@ pub fn identify(lib: &Mutex<Library>, track_id: i64, acoustid_base: Option<&str>
 }
 
 pub fn apply_identity(lib: &Mutex<Library>, track_id: i64, c: &Candidate) -> Result<()> {
+    if track_id < 0 {
+        return Err(Error::Other("only for local files".into()));
+    }
     let mut l = lock(lib);
     let uid = l.uid_of(track_id)?.ok_or_else(|| Error::Other("song not found".into()))?;
     l.set_override(&uid, c.title.trim(), c.artist.trim(), c.album.trim(), Some(&c.recording_id))?;
@@ -230,6 +252,7 @@ pub fn apply_identity(lib: &Mutex<Library>, track_id: i64, c: &Candidate) -> Res
 #[cfg(desktop)]
 pub fn transcribe(lib: &Mutex<Library>, track_id: i64, cancel: &AtomicBool) -> Result<()> {
     let s = snapshot(lib, track_id)?;
+    local_only(&s)?;
     if !s.settings.whisper_enabled {
         return Err(Error::Other("transcription is switched off in the settings".into()));
     }

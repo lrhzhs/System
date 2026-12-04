@@ -138,6 +138,27 @@ pub trait Authorizer: Send + Sync {
     }
 }
 
+/// Hosts `open_external` may open: YouTube and Google's terms, privacy and account pages.
+const EXTERNAL_HOSTS: &[&str] = &[
+    "www.youtube.com",
+    "youtube.com",
+    "m.youtube.com",
+    "policies.google.com",
+    "myaccount.google.com",
+    "security.google.com",
+    "support.google.com",
+];
+
+/// A plain https link to one of [`EXTERNAL_HOSTS`] (no user info, port, spaces or quotes).
+pub fn external_link_allowed(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://") else { return false };
+    if url.len() > 2000 || url.chars().any(|c| c.is_whitespace() || c.is_control() || matches!(c, '"' | '\'' | '<' | '>' | '`' | '\\')) {
+        return false;
+    }
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+    EXTERNAL_HOSTS.contains(&host)
+}
+
 #[cfg(desktop)]
 pub mod loopback {
     //! Installed-app sign-in for desktop: system browser + loopback redirect + PKCE (RFC 8252).
@@ -603,6 +624,25 @@ impl YouTubeSession {
     pub fn wants_background_sync(&self, lib: &Mutex<Library>) -> bool {
         let s = Self::saved(lib);
         s.signed_in && !s.expired && self.auth.configured() && self.has_grant() && now_ms() - s.last_sync > 24 * 3600 * 1000
+    }
+}
+
+#[cfg(test)]
+mod link_tests {
+    use super::external_link_allowed as ok;
+
+    #[test]
+    fn only_known_https_hosts() {
+        assert!(ok("https://www.youtube.com/watch?v=dQw4w9WgXcQ"));
+        assert!(ok("https://policies.google.com/privacy"));
+        assert!(ok("https://www.youtube.com/t/terms"));
+        assert!(!ok("http://www.youtube.com/"));
+        assert!(!ok("https://www.youtube.com.evil.example/"));
+        assert!(!ok("https://user@www.youtube.com/"));
+        assert!(!ok("https://www.youtube.com:444/"));
+        assert!(!ok("https://www.youtube.com/a b"));
+        assert!(!ok("file:///etc/passwd"));
+        assert!(!ok("https://evil.example/?u=https://www.youtube.com"));
     }
 }
 
