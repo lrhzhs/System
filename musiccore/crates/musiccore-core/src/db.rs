@@ -15,7 +15,7 @@ use xxhash_rust::xxh3::xxh3_64;
 use crate::model::*;
 use crate::{now_ms, Error, Result};
 
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 
 const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -122,6 +122,57 @@ CREATE TABLE IF NOT EXISTS yt_matches(
   video_id TEXT PRIMARY KEY,
   uid TEXT NOT NULL,
   updated_at INTEGER NOT NULL
+);
+-- Sync (phase 5). Play counts per device: plays on two devices add up instead of one
+-- overwriting the other. stats.play_count is their sum.
+CREATE TABLE IF NOT EXISTS sync_plays(
+  uid TEXT NOT NULL,
+  device TEXT NOT NULL,
+  count INTEGER NOT NULL,
+  last_played INTEGER,
+  PRIMARY KEY(uid, device)
+);
+-- Deletions to pass on to other devices (kind: playlist | lyrics), kept 90 days.
+CREATE TABLE IF NOT EXISTS sync_tombstones(
+  kind TEXT NOT NULL,
+  key TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY(kind, key)
+);
+-- What sync did, shown to the user (conflicts, errors, transfers).
+CREATE TABLE IF NOT EXISTS sync_log(
+  id INTEGER PRIMARY KEY,
+  at INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  item TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT ''
+);
+-- The libraries of the other devices (their index files), for "on <device>" and downloads.
+CREATE TABLE IF NOT EXISTS remote_devices(
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  platform TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  tracks INTEGER NOT NULL,
+  etag TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS remote_tracks(
+  device TEXT NOT NULL REFERENCES remote_devices(id) ON DELETE CASCADE,
+  uid TEXT NOT NULL,
+  title TEXT NOT NULL,
+  artist TEXT NOT NULL,
+  album TEXT NOT NULL,
+  duration_ms INTEGER NOT NULL,
+  size INTEGER NOT NULL,
+  ext TEXT NOT NULL,
+  PRIMARY KEY(device, uid)
+);
+CREATE INDEX IF NOT EXISTS remote_tracks_uid ON remote_tracks(uid);
+-- When another device last confirmed a YouTube video (so playlist entries survive on
+-- devices without YouTube); same 30-day limit as yt_videos.
+CREATE TABLE IF NOT EXISTS yt_seen(
+  video_id TEXT PRIMARY KEY,
+  seen_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS overrides(
   uid TEXT PRIMARY KEY,
@@ -235,8 +286,51 @@ impl Library {
         conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA cache_size=-512; PRAGMA synchronous=NORMAL;")?;
         conn.execute_batch(SCHEMA)?;
         let lib = Self { conn };
+        lib.migrate()?;
         lib.set_setting("schemaVersion", &SCHEMA_VERSION)?;
         Ok(lib)
+    }
+
+    fn has_column(&self, table: &str, col: &str) -> Result<bool> {
+        let mut st = self.conn.prepare(&format!("PRAGMA table_info({table})"))?;
+        let names = st.query_map([], |r| r.get::<_, String>(1))?.collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(names.iter().any(|n| n == col))
+    }
+
+    /// Schema 1 → 2 (sync): new columns; existing favorites and play counts become this device's.
+    fn migrate(&self) -> Result<()> {
+        for (table, col, decl) in [
+            ("playlist_items", "hint", "TEXT"),
+            ("playlists", "changed_by", "TEXT NOT NULL DEFAULT ''"),
+            ("stats", "fav_at", "INTEGER NOT NULL DEFAULT 0"),
+            ("lyrics_prefs", "updated_at", "INTEGER NOT NULL DEFAULT 0"),
+        ] {
+            if !self.has_column(table, col)? {
+                self.conn.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {col} {decl}"))?;
+                if (table, col) == ("stats", "fav_at") {
+                    self.conn.execute_batch("UPDATE stats SET fav_at=updated_at WHERE favorite=1")?;
+                }
+            }
+        }
+        let me = self.device_id()?;
+        if self.get_setting::<bool>("syncPlaysReady") != Some(true) {
+            self.conn.execute(
+                "INSERT OR IGNORE INTO sync_plays(uid,device,count,last_played) SELECT uid, ?1, play_count, last_played FROM stats WHERE play_count>0",
+                [&me],
+            )?;
+            self.set_setting("syncPlaysReady", &true)?;
+        }
+        Ok(())
+    }
+
+    /// This installation's id (random, made once). Sync tells devices apart by it.
+    pub fn device_id(&self) -> Result<String> {
+        if let Some(id) = self.get_setting::<String>("deviceId") {
+            return Ok(id);
+        }
+        let id = new_id();
+        self.set_setting("deviceId", &id)?;
+        Ok(id)
     }
 
     // ---------------------------------------------------------------- settings
@@ -386,11 +480,26 @@ impl Library {
                missing=excluded.missing, fetched_at=excluded.fetched_at",
             params![uid, source, text, instrumental as i64, missing as i64, now_ms()],
         )?;
+        if source == "imported" {
+            self.conn.execute("DELETE FROM sync_tombstones WHERE kind='lyrics' AND key=?1", [uid])?;
+        }
         Ok(())
     }
 
     pub fn delete_lyrics(&self, uid: &str, source: &str) -> Result<()> {
-        self.conn.execute("DELETE FROM lyrics WHERE uid=?1 AND source=?2", params![uid, source])?;
+        let n = self.conn.execute("DELETE FROM lyrics WHERE uid=?1 AND source=?2", params![uid, source])?;
+        if source == "imported" && n > 0 {
+            self.tombstone("lyrics", uid, now_ms())?;
+        }
+        Ok(())
+    }
+
+    /// Remembers a deletion so sync passes it on.
+    pub(crate) fn tombstone(&self, kind: &str, key: &str, at: i64) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO sync_tombstones(kind,key,at) VALUES(?1,?2,?3) ON CONFLICT(kind,key) DO UPDATE SET at=max(at,excluded.at)",
+            params![kind, key, at],
+        )?;
         Ok(())
     }
 
@@ -405,16 +514,18 @@ impl Library {
 
     pub fn set_lyrics_offset(&self, uid: &str, offset_ms: i64) -> Result<()> {
         self.conn.execute(
-            "INSERT INTO lyrics_prefs(uid,offset_ms) VALUES(?1,?2) ON CONFLICT(uid) DO UPDATE SET offset_ms=excluded.offset_ms",
-            params![uid, offset_ms],
+            "INSERT INTO lyrics_prefs(uid,offset_ms,updated_at) VALUES(?1,?2,?3)
+             ON CONFLICT(uid) DO UPDATE SET offset_ms=excluded.offset_ms, updated_at=excluded.updated_at",
+            params![uid, offset_ms, now_ms()],
         )?;
         Ok(())
     }
 
     pub fn set_lyrics_source(&self, uid: &str, source: Option<&str>) -> Result<()> {
         self.conn.execute(
-            "INSERT INTO lyrics_prefs(uid,source) VALUES(?1,?2) ON CONFLICT(uid) DO UPDATE SET source=excluded.source",
-            params![uid, source],
+            "INSERT INTO lyrics_prefs(uid,source,updated_at) VALUES(?1,?2,?3)
+             ON CONFLICT(uid) DO UPDATE SET source=excluded.source, updated_at=excluded.updated_at",
+            params![uid, source, now_ms()],
         )?;
         Ok(())
     }
@@ -424,12 +535,17 @@ impl Library {
     /// Applies details the user accepted (e.g. from recognition) to every copy of the song,
     /// and keeps them across rescans.
     pub fn set_override(&mut self, uid: &str, title: &str, artist: &str, album: &str, mbid: Option<&str>) -> Result<()> {
+        self.set_override_at(uid, title, artist, album, mbid, now_ms())
+    }
+
+    /// [`Self::set_override`] with the time of the change (sync keeps the other device's time).
+    pub fn set_override_at(&mut self, uid: &str, title: &str, artist: &str, album: &str, mbid: Option<&str>, at: i64) -> Result<()> {
         let tx = self.conn.transaction()?;
         tx.execute(
             "INSERT INTO overrides(uid,title,artist,album,mbid,updated_at) VALUES(?1,?2,?3,?4,?5,?6)
              ON CONFLICT(uid) DO UPDATE SET title=excluded.title, artist=excluded.artist, album=excluded.album,
                mbid=excluded.mbid, updated_at=excluded.updated_at",
-            params![uid, title, artist, album, mbid, now_ms()],
+            params![uid, title, artist, album, mbid, at],
         )?;
         let rows: Vec<(i64, String, String, String)> = {
             let mut st = tx.prepare("SELECT id, path, album_artist, genre FROM tracks WHERE uid=?1")?;
@@ -602,13 +718,19 @@ impl Library {
              ON CONFLICT(uid) DO UPDATE SET play_count=play_count+1, last_played=?2, updated_at=?2",
             params![uid, now],
         )?;
+        let me = self.device_id()?;
+        self.conn.execute(
+            "INSERT INTO sync_plays(uid,device,count,last_played) VALUES(?1,?2,1,?3)
+             ON CONFLICT(uid,device) DO UPDATE SET count=count+1, last_played=?3",
+            params![uid, me, now],
+        )?;
         Ok(())
     }
 
     pub fn set_favorite(&self, uid: &str, on: bool) -> Result<()> {
         self.conn.execute(
-            "INSERT INTO stats(uid, favorite, updated_at) VALUES(?1, ?2, ?3)
-             ON CONFLICT(uid) DO UPDATE SET favorite=?2, updated_at=?3",
+            "INSERT INTO stats(uid, favorite, updated_at, fav_at) VALUES(?1, ?2, ?3, ?3)
+             ON CONFLICT(uid) DO UPDATE SET favorite=?2, updated_at=?3, fav_at=?3",
             params![uid, on as i64, now_ms()],
         )?;
         Ok(())
@@ -655,23 +777,31 @@ impl Library {
         if name.is_empty() {
             return Err(Error::Other("empty playlist name".into()));
         }
-        self.conn.execute("UPDATE playlists SET name=?2, updated_at=?3 WHERE id=?1", params![id, name, now_ms()])?;
+        self.conn.execute("UPDATE playlists SET name=?2, updated_at=?3, changed_by='' WHERE id=?1", params![id, name, now_ms()])?;
         Ok(())
     }
 
     pub fn delete_playlist(&self, id: &str) -> Result<()> {
         self.conn.execute("DELETE FROM playlist_items WHERE playlist_id=?1", [id])?;
-        self.conn.execute("DELETE FROM playlists WHERE id=?1", [id])?;
+        let n = self.conn.execute("DELETE FROM playlists WHERE id=?1", [id])?;
+        if n > 0 {
+            self.tombstone("playlist", id, now_ms())?;
+        }
         Ok(())
     }
 
-    fn raw_items(&self, id: &str) -> Result<Vec<(String, String)>> {
-        let mut st = self.conn.prepare("SELECT kind, ref FROM playlist_items WHERE playlist_id=?1 ORDER BY pos")?;
-        let v = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+    pub(crate) fn raw_items(&self, id: &str) -> Result<Vec<RawItem>> {
+        let mut st = self.conn.prepare("SELECT kind, ref, hint FROM playlist_items WHERE playlist_id=?1 ORDER BY pos")?;
+        let v = st
+            .query_map([id], |r| {
+                let hint: Option<String> = r.get(2)?;
+                Ok(RawItem { kind: r.get(0)?, r#ref: r.get(1)?, hint: hint.and_then(|h| serde_json::from_str(&h).ok()) })
+            })?
+            .collect::<rusqlite::Result<_>>()?;
         Ok(v)
     }
 
-    fn write_items(&mut self, id: &str, items: &[(String, String)]) -> Result<()> {
+    fn write_items(&mut self, id: &str, items: &[RawItem]) -> Result<()> {
         let exists: bool = self.conn.query_row("SELECT 1 FROM playlists WHERE id=?1", [id], |_| Ok(())).optional()?.is_some();
         if !exists {
             return Err(Error::Other("playlist not found".into()));
@@ -679,12 +809,13 @@ impl Library {
         let tx = self.conn.transaction()?;
         tx.execute("DELETE FROM playlist_items WHERE playlist_id=?1", [id])?;
         {
-            let mut st = tx.prepare("INSERT INTO playlist_items(playlist_id,pos,kind,ref) VALUES(?1,?2,?3,?4)")?;
-            for (i, (k, r)) in items.iter().enumerate() {
-                st.execute(params![id, i as i64, k, r])?;
+            let mut st = tx.prepare("INSERT INTO playlist_items(playlist_id,pos,kind,ref,hint) VALUES(?1,?2,?3,?4,?5)")?;
+            for (i, it) in items.iter().enumerate() {
+                let hint = it.hint.as_ref().map(serde_json::to_string).transpose()?;
+                st.execute(params![id, i as i64, it.kind, it.r#ref, hint])?;
             }
         }
-        tx.execute("UPDATE playlists SET updated_at=?2 WHERE id=?1", params![id, now_ms()])?;
+        tx.execute("UPDATE playlists SET updated_at=?2, changed_by='' WHERE id=?1", params![id, now_ms()])?;
         tx.commit()?;
         Ok(())
     }
@@ -694,8 +825,11 @@ impl Library {
         let mut items = self.raw_items(id)?;
         for t in self.tracks_by_ids(track_ids)? {
             match t.youtube {
-                Some(y) => items.push(("youtube".into(), y.video_id)),
-                None => items.push(("local".into(), t.uid)),
+                Some(y) => items.push(RawItem { kind: "youtube".into(), r#ref: y.video_id, hint: None }),
+                None => {
+                    let hint = Some(Hint::of(&t));
+                    items.push(RawItem { kind: "local".into(), r#ref: t.uid, hint })
+                }
             }
         }
         self.write_items(id, &items)
@@ -734,22 +868,47 @@ impl Library {
 
     pub fn playlist_items(&self, id: &str) -> Result<Vec<PlaylistItem>> {
         let raw = self.raw_items(id)?;
-        let uids: Vec<&str> = raw.iter().filter(|(k, _)| k == "local").map(|(_, r)| r.as_str()).collect();
+        let uids: Vec<&str> = raw.iter().filter(|x| x.kind == "local").map(|x| x.r#ref.as_str()).collect();
         let map = self.tracks_by_uid(&uids)?;
-        let vids: Vec<&str> = raw.iter().filter(|(k, _)| k == "youtube").map(|(_, r)| r.as_str()).collect();
+        let vids: Vec<&str> = raw.iter().filter(|x| x.kind == "youtube").map(|x| x.r#ref.as_str()).collect();
         let yt = self.yt_tracks_by_video(&vids)?;
-        Ok(raw
-            .into_iter()
-            .enumerate()
-            .map(|(i, (kind, r))| {
-                let track = match kind.as_str() {
-                    "local" => map.get(&r).cloned(),
-                    "youtube" => yt.get(&r).cloned(),
-                    _ => None,
-                };
-                PlaylistItem { pos: i as u32, kind, r#ref: r, track }
-            })
-            .collect())
+        let mut out = Vec::with_capacity(raw.len());
+        for (i, it) in raw.into_iter().enumerate() {
+            let track = match it.kind.as_str() {
+                // Another device's copy of the song may differ (other format, re-tagged):
+                // then the hint (title, artist, length) finds this device's copy.
+                "local" => match map.get(&it.r#ref) {
+                    Some(t) => Some(t.clone()),
+                    None => match &it.hint {
+                        Some(h) => self.track_by_hint(h)?,
+                        None => None,
+                    },
+                },
+                "youtube" => yt.get(&it.r#ref).cloned(),
+                _ => None,
+            };
+            out.push(PlaylistItem { pos: i as u32, kind: it.kind, r#ref: it.r#ref, track, hint: it.hint });
+        }
+        Ok(out)
+    }
+
+    /// The one local song that matches a hint (same title and artist, length within 3 s).
+    pub fn track_by_hint(&self, h: &Hint) -> Result<Option<Track>> {
+        if h.t.trim().is_empty() {
+            return Ok(None);
+        }
+        let sql = format!(
+            "SELECT {TRACK_COLS} FROM tracks t LEFT JOIN stats s ON s.uid=t.uid
+             WHERE t.title=?1 COLLATE NOCASE AND t.artist=?2 COLLATE NOCASE AND abs(t.duration_ms-?3) <= 3000 LIMIT 3"
+        );
+        let mut st = self.conn.prepare(&sql)?;
+        let found = st.query_map(params![h.t.trim(), h.a.trim(), h.d as i64], track_from_row)?.collect::<rusqlite::Result<Vec<_>>>()?;
+        let first_uid = found.first().map(|t| t.uid.clone());
+        // Several different songs fit: do not guess.
+        if found.iter().any(|t| Some(&t.uid) != first_uid.as_ref()) {
+            return Ok(None);
+        }
+        Ok(found.into_iter().next())
     }
 
     /// Ids to queue for a playlist, in order: local files, and YouTube videos

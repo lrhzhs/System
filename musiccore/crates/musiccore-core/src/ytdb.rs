@@ -315,6 +315,7 @@ impl Library {
         let cut = now_ms() - MAX_AGE_MS;
         let n = self.conn.execute("DELETE FROM yt_videos WHERE fetched_at < ?1", [cut])? as u32;
         self.conn.execute("DELETE FROM yt_playlists WHERE fetched_at < ?1", [cut])?;
+        self.conn.execute("DELETE FROM yt_seen WHERE seen_at < ?1", [cut])?;
         self.yt_drop_orphans()?;
         Ok(n)
     }
@@ -323,27 +324,31 @@ impl Library {
     fn yt_drop_orphans(&mut self) -> Result<u32> {
         let tx = self.conn.transaction()?;
         let gone = "NOT IN (SELECT video_id FROM yt_videos)";
+        // Playlist entries stay while another device confirmed the video in the last 30 days
+        // (yt_seen, from sync); they show as "not loaded" here.
+        let not_seen = "ref NOT IN (SELECT video_id FROM yt_seen)";
         let gone_uid = format!("LIKE '{UID_PREFIX}%' AND substr(uid,{}) {gone}", UID_PREFIX.len() + 1);
         tx.execute(&format!("DELETE FROM yt_items WHERE video_id {gone}"), [])?;
         let n = tx.execute(&format!("DELETE FROM yt_matches WHERE video_id {gone}"), [])? as u32;
         let changed: Vec<String> = {
-            let mut st = tx.prepare(&format!("SELECT DISTINCT playlist_id FROM playlist_items WHERE kind='youtube' AND ref {gone}"))?;
+            let mut st = tx.prepare(&format!("SELECT DISTINCT playlist_id FROM playlist_items WHERE kind='youtube' AND ref {gone} AND {not_seen}"))?;
             let r = st.query_map([], |r| r.get(0))?;
             r.collect::<rusqlite::Result<_>>()?
         };
-        tx.execute(&format!("DELETE FROM playlist_items WHERE kind='youtube' AND ref {gone}"), [])?;
+        tx.execute(&format!("DELETE FROM playlist_items WHERE kind='youtube' AND ref {gone} AND {not_seen}"), [])?;
         for p in &changed {
             // Close the gaps left in the positions.
-            let rest: Vec<(String, String)> = {
-                let mut st = tx.prepare("SELECT kind, ref FROM playlist_items WHERE playlist_id=?1 ORDER BY pos")?;
-                let r = st.query_map([p], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            let rest: Vec<(String, String, Option<String>)> = {
+                let mut st = tx.prepare("SELECT kind, ref, hint FROM playlist_items WHERE playlist_id=?1 ORDER BY pos")?;
+                let r = st.query_map([p], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
                 r.collect::<rusqlite::Result<_>>()?
             };
             tx.execute("DELETE FROM playlist_items WHERE playlist_id=?1", [p])?;
-            for (i, (k, r)) in rest.iter().enumerate() {
-                tx.execute("INSERT INTO playlist_items(playlist_id,pos,kind,ref) VALUES(?1,?2,?3,?4)", params![p, i as i64, k, r])?;
+            for (i, (k, r, h)) in rest.iter().enumerate() {
+                tx.execute("INSERT INTO playlist_items(playlist_id,pos,kind,ref,hint) VALUES(?1,?2,?3,?4,?5)", params![p, i as i64, k, r, h])?;
             }
-            tx.execute("UPDATE playlists SET updated_at=?2 WHERE id=?1", params![p, now_ms()])?;
+            // Not a change by the user: updated_at stays, so sync does not pass the removal
+            // on to devices that still have the video.
         }
         for table in ["stats", "lyrics", "lyrics_prefs"] {
             tx.execute(&format!("DELETE FROM {table} WHERE uid {gone_uid}"), [])?;
@@ -355,7 +360,7 @@ impl Library {
     /// Everything from YouTube, for "disconnect": videos, playlists, matches, YouTube entries
     /// in local playlists, and favorites, play counts and lyrics of videos.
     pub fn yt_clear_all(&mut self) -> Result<()> {
-        self.conn.execute_batch("DELETE FROM yt_items; DELETE FROM yt_playlists; DELETE FROM yt_videos;")?;
+        self.conn.execute_batch("DELETE FROM yt_items; DELETE FROM yt_playlists; DELETE FROM yt_videos; DELETE FROM yt_seen;")?;
         self.yt_drop_orphans()?;
         Ok(())
     }

@@ -168,6 +168,32 @@ pub struct PlaylistItem {
     pub r#ref: String,
     /// Resolved track: the local file, or the YouTube video if its details are stored.
     pub track: Option<Track>,
+    /// What the song is, for entries whose file is not on this device (from sync). v1.3
+    pub hint: Option<Hint>,
+}
+
+/// Title, artist and length of a song: names entries whose file is missing, and finds the
+/// same song when two devices have different files of it.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct Hint {
+    pub t: String,
+    pub a: String,
+    /// Length in ms.
+    pub d: u64,
+}
+
+impl Hint {
+    pub fn of(t: &Track) -> Self {
+        Self { t: t.title.clone(), a: t.artist.clone(), d: t.duration_ms }
+    }
+}
+
+/// A playlist entry as stored.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RawItem {
+    pub kind: String,
+    pub r#ref: String,
+    pub hint: Option<Hint>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
