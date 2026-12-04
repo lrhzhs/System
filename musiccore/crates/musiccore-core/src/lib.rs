@@ -9,6 +9,7 @@
 //! * [`lyrics`]        LRC / SRT parsing, lyrics sources and choice
 //! * [`net`]           LRCLIB and AcoustID clients
 //! * [`fingerprint`]   Chromaprint fingerprints for song recognition
+//! * [`youtube`]       Google OAuth token calls, YouTube Data API (read-only), song matching
 //!
 //! Kept free of platform code so it builds and tests on any host, and so the
 //! Android and Windows engines share exactly the same library and queue logic.
@@ -25,6 +26,8 @@ pub mod queue;
 pub mod scan;
 pub mod tags;
 pub mod uid;
+pub mod youtube;
+pub mod ytdb;
 
 pub use error::{Error, Result};
 

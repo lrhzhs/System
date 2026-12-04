@@ -12,6 +12,9 @@ pub enum Error {
     Image(String),
     #[error("json: {0}")]
     Json(#[from] serde_json::Error),
+    /// Sign-in needed again (revoked, expired) or refused; the text is a short code.
+    #[error("auth: {0}")]
+    Auth(String),
     #[error("network: {0}")]
     Net(String),
     #[error("{0}")]

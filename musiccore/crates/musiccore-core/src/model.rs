@@ -7,7 +7,8 @@ pub fn is_audio_path(p: &std::path::Path) -> bool {
     p.extension().and_then(|e| e.to_str()).map(|e| AUDIO_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str())).unwrap_or(false)
 }
 
-/// One local track as the UI and the API see it.
+/// One track as the UI and the API see it: a local file, or a YouTube video (`source` "youtube",
+/// negative `id`, details in `youtube`).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Track {
@@ -28,8 +29,46 @@ pub struct Track {
     pub has_lyrics: bool,
     pub favorite: bool,
     pub play_count: u32,
-    /// Always "local" here; YouTube items arrive in phase 4.
+    /// "local" or "youtube".
     pub source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub youtube: Option<YtInfo>,
+}
+
+/// YouTube details of a track. Played only in the official embedded player.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct YtInfo {
+    pub video_id: String,
+    pub channel: String,
+    pub thumb: String,
+    /// The owner allows playback outside youtube.com.
+    pub embeddable: bool,
+    /// Library id of the local file the user matched to this video.
+    pub matched_id: Option<i64>,
+}
+
+/// One of the user's YouTube playlists (or "Liked videos": `special` = "likes").
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct YtPlaylistRow {
+    pub id: String,
+    pub title: String,
+    pub item_count: u32,
+    pub thumb: String,
+    pub special: Option<String>,
+    /// Private or deleted videos left out of the list.
+    pub hidden: u32,
+    /// When the list of videos was last loaded (0 = never).
+    pub items_at: i64,
+}
+
+/// A local song that may be the same as a YouTube video.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MatchCandidate {
+    pub track: Track,
+    pub score: f32,
 }
 
 /// Tag data read from a file (no database ids yet).
@@ -120,14 +159,14 @@ pub struct Playlist {
     pub updated_at: i64,
 }
 
-/// One entry of a playlist. `kind` is "local" (ref = track uid) or, from phase 4, "youtube".
+/// One entry of a playlist. `kind` is "local" (ref = track uid) or "youtube" (ref = video ID).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct PlaylistItem {
     pub pos: u32,
     pub kind: String,
     pub r#ref: String,
-    /// Resolved local track, if the uid exists in this device's library.
+    /// Resolved track: the local file, or the YouTube video if its details are stored.
     pub track: Option<Track>,
 }
 

@@ -87,6 +87,42 @@ CREATE TABLE IF NOT EXISTS lyrics_prefs(
   source TEXT
 );
 -- Song details the user accepted from recognition; they win over the file's tags.
+-- YouTube API data. Refreshed or deleted within 30 days (YouTube API Services policies);
+-- see ytdb.rs. A video's queue id is -yt_videos.id; AUTOINCREMENT so ids are never reused.
+CREATE TABLE IF NOT EXISTS yt_videos(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  video_id TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  channel TEXT NOT NULL,
+  duration_ms INTEGER NOT NULL DEFAULT 0,
+  thumb TEXT NOT NULL DEFAULT '',
+  embeddable INTEGER NOT NULL DEFAULT 1,
+  fetched_at INTEGER NOT NULL,
+  details_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS yt_playlists(
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  item_count INTEGER NOT NULL,
+  thumb TEXT NOT NULL,
+  pos INTEGER NOT NULL,
+  special TEXT,
+  hidden INTEGER NOT NULL DEFAULT 0,
+  fetched_at INTEGER NOT NULL,
+  items_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS yt_items(
+  playlist_id TEXT NOT NULL REFERENCES yt_playlists(id) ON DELETE CASCADE,
+  pos INTEGER NOT NULL,
+  video_id TEXT NOT NULL,
+  PRIMARY KEY(playlist_id, pos)
+);
+-- "This video is my local file X" (the user's choice).
+CREATE TABLE IF NOT EXISTS yt_matches(
+  video_id TEXT PRIMARY KEY,
+  uid TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS overrides(
   uid TEXT PRIMARY KEY,
   title TEXT NOT NULL,
@@ -124,6 +160,7 @@ fn track_from_row(r: &Row) -> rusqlite::Result<Track> {
         favorite: r.get::<_, i64>(14)? != 0,
         play_count: r.get::<_, i64>(15)? as u32,
         source: "local".into(),
+        youtube: None,
     })
 }
 
@@ -132,7 +169,7 @@ fn search_text(path: &Path, t: &TagInfo) -> String {
     format!("{} {} {} {} {} {}", t.title, t.artist, t.album, t.album_artist, t.genre, file).to_lowercase()
 }
 
-fn like_escape(w: &str) -> String {
+pub(crate) fn like_escape(w: &str) -> String {
     let mut s = String::with_capacity(w.len() + 2);
     s.push('%');
     for c in w.chars() {
@@ -178,7 +215,7 @@ pub struct Indexed {
 }
 
 pub struct Library {
-    conn: Connection,
+    pub(crate) conn: Connection,
 }
 
 impl Library {
@@ -416,7 +453,11 @@ impl Library {
 
     // ------------------------------------------------------------------ tracks
 
+    /// A local track (positive id) or a YouTube video (negative id).
     pub fn track(&self, id: i64) -> Result<Option<Track>> {
+        if id < 0 {
+            return Ok(self.yt_tracks(&[id])?.remove(&id));
+        }
         let sql = format!("SELECT {TRACK_COLS} FROM tracks t LEFT JOIN stats s ON s.uid=t.uid WHERE t.id=?1");
         Ok(self.conn.query_row(&sql, [id], track_from_row).optional()?)
     }
@@ -427,8 +468,10 @@ impl Library {
 
     /// Tracks for the given ids, in the same order; unknown ids are skipped.
     pub fn tracks_by_ids(&self, ids: &[i64]) -> Result<Vec<Track>> {
-        let mut map: HashMap<i64, Track> = HashMap::with_capacity(ids.len());
-        for chunk in ids.chunks(500) {
+        let neg: Vec<i64> = ids.iter().copied().filter(|i| *i < 0).collect();
+        let mut map: HashMap<i64, Track> = if neg.is_empty() { HashMap::with_capacity(ids.len()) } else { self.yt_tracks(&neg)? };
+        let pos: Vec<i64> = ids.iter().copied().filter(|i| *i > 0).collect();
+        for chunk in pos.chunks(500) {
             let marks = vec!["?"; chunk.len()].join(",");
             let sql = format!("SELECT {TRACK_COLS} FROM tracks t LEFT JOIN stats s ON s.uid=t.uid WHERE t.id IN ({marks})");
             let mut st = self.conn.prepare(&sql)?;
@@ -575,11 +618,12 @@ impl Library {
 
     pub fn playlists(&self) -> Result<Vec<Playlist>> {
         let mut st = self.conn.prepare(
-            "SELECT p.id, p.name, p.updated_at, COUNT(i.pos), COALESCE(SUM(d.duration_ms),0)
+            "SELECT p.id, p.name, p.updated_at, COUNT(i.pos), COALESCE(SUM(COALESCE(d.duration_ms, y.duration_ms)),0)
              FROM playlists p
              LEFT JOIN playlist_items i ON i.playlist_id=p.id
              LEFT JOIN (SELECT uid, MIN(duration_ms) duration_ms FROM tracks GROUP BY uid) d
                     ON i.kind='local' AND d.uid=i.ref
+             LEFT JOIN yt_videos y ON i.kind='youtube' AND y.video_id=i.ref
              GROUP BY p.id ORDER BY p.name COLLATE NOCASE",
         )?;
         let rows = st.query_map([], |r| {
@@ -645,11 +689,14 @@ impl Library {
         Ok(())
     }
 
-    /// Appends local tracks (by library id) to a playlist.
+    /// Appends tracks (by library id; negative = YouTube video) to a playlist.
     pub fn add_tracks_to_playlist(&mut self, id: &str, track_ids: &[i64]) -> Result<()> {
         let mut items = self.raw_items(id)?;
         for t in self.tracks_by_ids(track_ids)? {
-            items.push(("local".into(), t.uid));
+            match t.youtube {
+                Some(y) => items.push(("youtube".into(), y.video_id)),
+                None => items.push(("local".into(), t.uid)),
+            }
         }
         self.write_items(id, &items)
     }
@@ -689,19 +736,26 @@ impl Library {
         let raw = self.raw_items(id)?;
         let uids: Vec<&str> = raw.iter().filter(|(k, _)| k == "local").map(|(_, r)| r.as_str()).collect();
         let map = self.tracks_by_uid(&uids)?;
+        let vids: Vec<&str> = raw.iter().filter(|(k, _)| k == "youtube").map(|(_, r)| r.as_str()).collect();
+        let yt = self.yt_tracks_by_video(&vids)?;
         Ok(raw
             .into_iter()
             .enumerate()
             .map(|(i, (kind, r))| {
-                let track = if kind == "local" { map.get(&r).cloned() } else { None };
+                let track = match kind.as_str() {
+                    "local" => map.get(&r).cloned(),
+                    "youtube" => yt.get(&r).cloned(),
+                    _ => None,
+                };
                 PlaylistItem { pos: i as u32, kind, r#ref: r, track }
             })
             .collect())
     }
 
-    /// Library ids of the playlist's playable local items, in playlist order.
+    /// Ids to queue for a playlist, in order: local files, and YouTube videos
+    /// (as their matched local file when there is one).
     pub fn playlist_track_ids(&self, id: &str) -> Result<Vec<i64>> {
-        Ok(self.playlist_items(id)?.into_iter().filter_map(|i| i.track.map(|t| t.id)).collect())
+        Ok(self.playlist_items(id)?.into_iter().filter_map(|i| i.track.and_then(|t| crate::ytdb::queue_id(&t))).collect())
     }
 }
 
