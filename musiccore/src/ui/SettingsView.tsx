@@ -5,6 +5,7 @@ import { useAction, useMc, useT } from "./context";
 import { useDebounced } from "./hooks";
 import { Icon } from "./icons";
 import { ExtLink } from "./YouTubeView";
+import { FocusSection } from "./FocusSection";
 import { SyncSection } from "./SyncSection";
 import { GOOGLE_PERMISSIONS, GOOGLE_PRIVACY, YT_TERMS } from "./yt";
 
@@ -42,6 +43,7 @@ export function SettingsView({
       <FoldersSection />
       <EqSection snap={snap} />
       <SleepSection snap={snap} />
+      <FocusSection />
       <LyricsSection />
       <SyncSection />
       <YouTubeSection />

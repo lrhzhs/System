@@ -1228,3 +1228,50 @@
 .mc-row-missing .mc-row-sub {
   color: var(--mc-faint);
 }
+
+/* ------------------------------------------------------------ focus mode */
+.mc-focus-now {
+  margin: 4px 0 10px;
+}
+.mc-focus-rules {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.mc-focus-rules.off {
+  opacity: 0.5;
+}
+.mc-focus-rule {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mc-focus-sess {
+  flex: 0 0 110px;
+}
+.mc-focus-pl {
+  flex: 1 1 160px;
+  max-width: 280px;
+}
+.mc-focus-shuffle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+@media (max-width: 600px) {
+  .mc-focus-sess {
+    flex-basis: 100%;
+    font-weight: 600;
+  }
+}
+.mc-focus-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 6px 0;
+}
+.mc-focus-check input {
+  flex: none;
+  margin-top: 3px;
+}
