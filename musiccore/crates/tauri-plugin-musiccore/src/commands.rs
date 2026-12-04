@@ -50,6 +50,7 @@ pub(crate) async fn api_info() -> ApiInfo {
         "identify",
         "youtube",
         "sync",
+        "focus",
     ];
     if cfg!(desktop) {
         capabilities.push("transcribe");
@@ -322,6 +323,7 @@ pub(crate) async fn play_playlist<R: Runtime>(
         return Err(Error::Other("playlist has no playable tracks".into()));
     }
     mc.player.play_ids(&ids, start_index.unwrap_or(0), shuffle);
+    mc.focus.note_played(&mc, crate::focus::PlaylistKind::Local, &id);
     Ok(())
 }
 
@@ -713,6 +715,7 @@ pub(crate) async fn play_youtube_playlist<R: Runtime>(
         return Err(Error::Other("playlist has no playable tracks".into()));
     }
     mc.player.play_ids(&ids, start, shuffle);
+    mc.focus.note_played(&mc, crate::focus::PlaylistKind::Youtube, &id);
     Ok(())
 }
 
@@ -800,7 +803,12 @@ pub(crate) async fn sync_status<R: Runtime>(app: AppHandle<R>) -> Result<SyncSta
 
 /// The Nextcloud account (FocusForest passes its own). Checked with the server first.
 #[tauri::command]
-pub(crate) async fn sync_set_account<R: Runtime>(app: AppHandle<R>, server: String, user: String, app_password: String) -> Result<SyncStatus> {
+pub(crate) async fn sync_set_account<R: Runtime>(
+    app: AppHandle<R>,
+    server: String,
+    user: String,
+    app_password: String,
+) -> Result<SyncStatus> {
     blocking(app, move |mc| {
         mc.sync.set_account(&mc.lib, &server, &user, &app_password)?;
         Ok(mc.sync.status(&mc.lib))
@@ -883,4 +891,48 @@ pub(crate) async fn sync_remove_uploads<R: Runtime>(app: AppHandle<R>) -> Result
         Ok(mc.sync.status(&mc.lib))
     })
     .await
+}
+
+// --------------------------------------------------------------- focus mode
+
+use crate::focus::{FocusSettings, FocusStatus, SessionType};
+
+#[tauri::command]
+pub(crate) async fn focus_status<R: Runtime>(app: AppHandle<R>) -> Result<FocusStatus> {
+    let mc = app.state::<MusicCore<R>>();
+    Ok(mc.focus.status(&mc))
+}
+
+#[tauri::command]
+pub(crate) async fn focus_settings<R: Runtime>(app: AppHandle<R>) -> Result<FocusSettings> {
+    Ok(crate::focus::Focus::settings(&app.state::<MusicCore<R>>()))
+}
+
+#[tauri::command]
+pub(crate) async fn set_focus_settings<R: Runtime>(app: AppHandle<R>, settings: FocusSettings) -> Result<FocusStatus> {
+    app.state::<MusicCore<R>>().focus.save_settings(&app, settings)
+}
+
+/// FocusForest: a session of this type started (also when one type follows another).
+#[tauri::command]
+pub(crate) async fn focus_session_start<R: Runtime>(app: AppHandle<R>, session: SessionType, label: Option<String>) -> Result<FocusStatus> {
+    app.state::<MusicCore<R>>().focus.session_start(&app, session, label)
+}
+
+/// FocusForest: the timer was paused.
+#[tauri::command]
+pub(crate) async fn focus_session_pause<R: Runtime>(app: AppHandle<R>) -> Result<FocusStatus> {
+    app.state::<MusicCore<R>>().focus.session_pause(&app)
+}
+
+/// FocusForest: the paused timer runs again.
+#[tauri::command]
+pub(crate) async fn focus_session_resume<R: Runtime>(app: AppHandle<R>) -> Result<FocusStatus> {
+    app.state::<MusicCore<R>>().focus.session_resume(&app)
+}
+
+/// FocusForest: no session any more (timer stopped, or the last break is over).
+#[tauri::command]
+pub(crate) async fn focus_session_end<R: Runtime>(app: AppHandle<R>) -> Result<FocusStatus> {
+    app.state::<MusicCore<R>>().focus.session_end(&app)
 }

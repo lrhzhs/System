@@ -623,6 +623,17 @@ impl<R: Runtime> Player<R> {
         self.publish(&st, None);
     }
 
+    /// One step of a volume fade: changes the sound and the snapshot, saved only on the last step.
+    pub fn fade_step(&self, v: f32, last: bool) {
+        let mut st = lock(&self.st);
+        st.volume = v.clamp(0.0, 1.0);
+        self.engine.set_volume(st.volume);
+        if last {
+            self.persist(&st);
+        }
+        self.publish(&st, None);
+    }
+
     pub fn set_shuffle(&self, on: bool) {
         let mut st = lock(&self.st);
         st.queue.set_shuffle(on);

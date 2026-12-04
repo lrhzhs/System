@@ -1,7 +1,7 @@
 "$schema" = "schemas/schema.json"
 
 [default]
-description = "Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics, song recognition, YouTube playlists and Nextcloud sync."
+description = "Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics, song recognition, YouTube playlists, Nextcloud sync and focus mode."
 permissions = [
   "allow-api-info",
   "allow-list-folders",
@@ -85,4 +85,11 @@ permissions = [
   "allow-sync-download-missing",
   "allow-sync-cancel-transfer",
   "allow-sync-remove-uploads",
+  "allow-focus-status",
+  "allow-focus-settings",
+  "allow-set-focus-settings",
+  "allow-focus-session-start",
+  "allow-focus-session-pause",
+  "allow-focus-session-resume",
+  "allow-focus-session-end",
 ]

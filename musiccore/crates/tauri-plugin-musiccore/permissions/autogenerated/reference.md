@@ -1,6 +1,6 @@
 ## Default Permission
 
-Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics, song recognition, YouTube playlists and Nextcloud sync.
+Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics, song recognition, YouTube playlists, Nextcloud sync and focus mode.
 
 #### This default permission set includes the following:
 
@@ -86,6 +86,13 @@ Everything the MusicCore UI needs: library, playlists, queue, playback control, 
 - `allow-sync-download-missing`
 - `allow-sync-cancel-transfer`
 - `allow-sync-remove-uploads`
+- `allow-focus-status`
+- `allow-focus-settings`
+- `allow-set-focus-settings`
+- `allow-focus-session-start`
+- `allow-focus-session-pause`
+- `allow-focus-session-resume`
+- `allow-focus-session-end`
 
 ## Permission Table
 
@@ -352,6 +359,162 @@ Enables the enqueue command without any pre-configured scope.
 <td>
 
 Denies the enqueue command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-focus-session-end`
+
+</td>
+<td>
+
+Enables the focus_session_end command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-focus-session-end`
+
+</td>
+<td>
+
+Denies the focus_session_end command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-focus-session-pause`
+
+</td>
+<td>
+
+Enables the focus_session_pause command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-focus-session-pause`
+
+</td>
+<td>
+
+Denies the focus_session_pause command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-focus-session-resume`
+
+</td>
+<td>
+
+Enables the focus_session_resume command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-focus-session-resume`
+
+</td>
+<td>
+
+Denies the focus_session_resume command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-focus-session-start`
+
+</td>
+<td>
+
+Enables the focus_session_start command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-focus-session-start`
+
+</td>
+<td>
+
+Denies the focus_session_start command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-focus-settings`
+
+</td>
+<td>
+
+Enables the focus_settings command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-focus-settings`
+
+</td>
+<td>
+
+Denies the focus_settings command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-focus-status`
+
+</td>
+<td>
+
+Enables the focus_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-focus-status`
+
+</td>
+<td>
+
+Denies the focus_status command without any pre-configured scope.
 
 </td>
 </tr>
@@ -1366,6 +1529,32 @@ Enables the set_favorite command without any pre-configured scope.
 <td>
 
 Denies the set_favorite command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-set-focus-settings`
+
+</td>
+<td>
+
+Enables the set_focus_settings command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-set-focus-settings`
+
+</td>
+<td>
+
+Denies the set_focus_settings command without any pre-configured scope.
 
 </td>
 </tr>

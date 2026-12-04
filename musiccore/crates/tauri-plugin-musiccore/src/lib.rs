@@ -7,7 +7,8 @@
 //! * Events:   `musiccore://state` (full snapshot), `musiccore://event` (trackChanged, paused,
 //!   resumed, stopped, ended, error), `musiccore://scan`, `musiccore://scan-done`,
 //!   `musiccore://youtube` (seek requests for the YouTube player), `musiccore://youtube-sync`,
-//!   `musiccore://sync` (Nextcloud sync status), `musiccore://sync-transfer` (file progress).
+//!   `musiccore://sync` (Nextcloud sync status), `musiccore://sync-transfer` (file progress),
+//!   `musiccore://focus` (focus mode status).
 //! * Covers:   `musiccore://localhost/cover/<trackId>` (Windows/Android:
 //!   `http://musiccore.localhost/cover/<trackId>`), small cached JPEGs.
 
@@ -26,6 +27,7 @@ use tauri::{AppHandle, Manager, RunEvent, Runtime};
 mod commands;
 mod engine;
 mod error;
+mod focus;
 mod lyrics;
 mod media;
 mod player;
@@ -40,7 +42,7 @@ pub use player::{PlayerEvent, Snapshot, Status, PLAYER_EVENT, STATE_EVENT};
 
 /// Version of the public interface (commands, events, TS client). Semantic versioning:
 /// additions bump the minor, anything that could break a caller bumps the major.
-pub const API_VERSION: &str = "1.3.0";
+pub const API_VERSION: &str = "1.4.0";
 
 /// Requests from system media controls, handled on the pump thread.
 #[derive(Debug, Clone, Copy)]
@@ -93,6 +95,7 @@ pub struct MusicCore<R: Runtime> {
     pub(crate) jobs: lyrics::Jobs,
     pub(crate) yt: youtube::YouTubeSession,
     pub(crate) sync: sync::SyncSession,
+    pub(crate) focus: focus::Focus,
 }
 
 impl<R: Runtime> MusicCore<R> {
@@ -251,6 +254,13 @@ impl Builder {
                 commands::sync_download_missing,
                 commands::sync_cancel_transfer,
                 commands::sync_remove_uploads,
+                commands::focus_status,
+                commands::focus_settings,
+                commands::set_focus_settings,
+                commands::focus_session_start,
+                commands::focus_session_pause,
+                commands::focus_session_resume,
+                commands::focus_session_end,
             ])
             .setup(move |app, _api| {
                 let data = app.path().app_data_dir()?.join("musiccore");
@@ -346,6 +356,7 @@ impl Builder {
                     jobs: Default::default(),
                     yt,
                     sync,
+                    focus: Default::default(),
                 });
                 sync::start(app.clone(), sync_rx)?;
 

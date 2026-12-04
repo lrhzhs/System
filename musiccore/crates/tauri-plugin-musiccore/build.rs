@@ -81,6 +81,13 @@ const COMMANDS: &[&str] = &[
     "sync_download_missing",
     "sync_cancel_transfer",
     "sync_remove_uploads",
+    "focus_status",
+    "focus_settings",
+    "set_focus_settings",
+    "focus_session_start",
+    "focus_session_pause",
+    "focus_session_resume",
+    "focus_session_end",
 ];
 
 fn main() {
