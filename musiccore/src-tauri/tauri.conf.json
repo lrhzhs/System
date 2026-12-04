@@ -27,7 +27,44 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico", "icons/icon.png"]
+    "targets": [
+      "nsis",
+      "msi"
+    ],
+    "publisher": "MusicCore",
+    "category": "Music",
+    "shortDescription": "Music player for FocusForest",
+    "longDescription": "Offline music player: local library, playlists, lyrics, YouTube playlists in the official player, Nextcloud sync and focus mode for FocusForest.",
+    "copyright": "MIT License",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "English",
+          "German"
+        ],
+        "displayLanguageSelector": true
+      },
+      "wix": {
+        "language": [
+          "en-US",
+          "de-DE"
+        ]
+      }
+    },
+    "android": {
+      "minSdkVersion": 24
+    }
   }
 }
