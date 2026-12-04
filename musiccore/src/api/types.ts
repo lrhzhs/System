@@ -24,6 +24,20 @@ export interface Track {
   favorite: boolean;
   playCount: number;
   source: TrackSource;
+  /** Set for YouTube videos (source "youtube", negative id). v1.2 */
+  youtube?: YtInfo | null;
+}
+
+/** A YouTube video in the library. It plays only in the official YouTube player. */
+export interface YtInfo {
+  videoId: string;
+  channel: string;
+  /** Thumbnail URL on i.ytimg.com. */
+  thumb: string;
+  /** The owner allows playback outside youtube.com. Others are skipped when playing. */
+  embeddable: boolean;
+  /** The local song the user matched to this video; it plays instead. */
+  matchedId: number | null;
 }
 
 export type SortKey = "artist" | "title" | "album" | "added" | "duration" | "playCount";
@@ -171,6 +185,10 @@ export interface MusicCoreEvents {
   error: Extract<PlayerEvent, { type: "error" }>;
   scan: ScanProgress;
   scanDone: ScanReport;
+  /** v1.2: the YouTube player must jump (the user seeked in MusicCore's controls). */
+  youtubeSeek: YtCommand;
+  /** v1.2: YouTube playlists changed (sync, sign-out). */
+  youtubeSync: SyncReport;
 }
 
 // ------------------------------------------------------------- lyrics (v1.1)
@@ -223,4 +241,60 @@ export interface IdentifyCandidate {
   album: string;
   /** 0…1 */
   score: number;
+}
+
+// ------------------------------------------------------------ YouTube (v1.2)
+
+export interface YtStatus {
+  /** The build or environment has a Google client id. */
+  configured: boolean;
+  signedIn: boolean;
+  /** Was signed in; Google needs the user to sign in again. */
+  expired: boolean;
+  channel: string | null;
+  /** Epoch ms, 0 = never. */
+  lastSync: number;
+  /** The sign-in is kept by the system (Windows Credential Manager / Google Play services). */
+  secureStorage: boolean;
+  signingIn: boolean;
+}
+
+export interface SyncReport {
+  playlists: number;
+  videos: number;
+  /** Videos gone from YouTube, or not refreshed for 30 days (YouTube API rules). */
+  removed: number;
+}
+
+/** One of the user's YouTube playlists; `special` "likes" = Liked videos. */
+export interface YtPlaylistRow {
+  id: string;
+  title: string;
+  itemCount: number;
+  thumb: string;
+  special: "likes" | null;
+  /** Private or deleted videos not shown. */
+  hidden: number;
+  /** When the videos were last loaded (0 = not yet). */
+  itemsAt: number;
+}
+
+/** A local song that may be the same as a YouTube video. */
+export interface MatchCandidate {
+  track: Track;
+  /** 0…1 */
+  score: number;
+}
+
+/** What the UI's YouTube player reports to MusicCore. */
+export type YtReport =
+  | { kind: "playing"; positionMs: number }
+  | { kind: "paused"; positionMs: number }
+  | { kind: "progress"; positionMs: number }
+  | { kind: "ended" }
+  /** YouTube player error code (2, 5, 100, 101, 150). */
+  | { kind: "error"; code: number };
+
+export interface YtCommand {
+  seekMs: number;
 }

@@ -7,4 +7,5 @@
 export * from "./api/types";
 export { MusicCore, MUSICCORE_API_VERSION, coverUrl, currentPosition, getMusicCore, isCompatible } from "./api/client";
 export { MusicPanel, type MusicPanelProps } from "./ui/MusicPanel";
+export { YouTubeDock, youtubeEmbedUrl, type YouTubeDockProps } from "./ui/YouTubeDock";
 export { setLanguage, getLanguage, type Lang } from "./i18n";

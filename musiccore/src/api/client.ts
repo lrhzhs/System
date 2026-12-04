@@ -11,6 +11,7 @@ import type {
   LyricsSettings,
   LyricsSettingsView,
   LyricsSource,
+  MatchCandidate,
   MusicCoreEvents,
   NowPlaying,
   Page,
@@ -25,10 +26,15 @@ import type {
   ScanReport,
   Track,
   TrackQuery,
+  SyncReport,
+  YtCommand,
+  YtPlaylistRow,
+  YtReport,
+  YtStatus,
 } from "./types";
 
 /** Version of this interface. Major = breaking change; FocusForest checks it with `isCompatible`. */
-export const MUSICCORE_API_VERSION = "1.1.0";
+export const MUSICCORE_API_VERSION = "1.2.0";
 
 export function isCompatible(required: string, actual: string = MUSICCORE_API_VERSION): boolean {
   const [rMaj, rMin = 0] = required.split(".").map(Number);
@@ -80,6 +86,8 @@ export class MusicCore {
       }),
       listen<ScanProgress>("musiccore://scan", (e) => this.emit("scan", e.payload)),
       listen<ScanReport>("musiccore://scan-done", (e) => this.emit("scanDone", e.payload)),
+      listen<YtCommand>("musiccore://youtube", (e) => this.emit("youtubeSeek", e.payload)),
+      listen<SyncReport>("musiccore://youtube-sync", (e) => this.emit("youtubeSync", e.payload)),
     ]);
   }
 
@@ -189,6 +197,33 @@ export class MusicCore {
   /** faster-whisper transcription (desktop, when enabled). Can take minutes. */
   transcribeLyrics = (trackId: number) => call<Lyrics | null>("transcribe_lyrics", { trackId });
   cancelTranscription = () => call<void>("cancel_transcription");
+
+  // ------------------------------------------------------ YouTube (v1.2)
+  // Videos play only in the official YouTube player (<YouTubeDock>); nothing is downloaded.
+
+  youtubeStatus = () => call<YtStatus>("youtube_status");
+  /** Opens Google's sign-in and waits for it (desktop: system browser, up to 5 minutes). */
+  youtubeSignIn = () => call<YtStatus>("youtube_sign_in");
+  youtubeCancelSignIn = () => call<void>("youtube_cancel_sign_in");
+  /** Revokes access at Google and deletes every YouTube record. */
+  youtubeSignOut = () => call<void>("youtube_sign_out");
+  /** Loads playlists from YouTube (skipped if done in the last minutes unless `force`). */
+  youtubeSync = (force = false) => call<SyncReport>("youtube_sync", { force });
+  youtubePlaylists = () => call<YtPlaylistRow[]>("youtube_playlists");
+  youtubePlaylistTracks = (id: string) => call<Track[]>("youtube_playlist_tracks", { id });
+  playYoutubePlaylist = (id: string, startTrackId: number | null = null, shuffle: boolean | null = null) =>
+    call<void>("play_youtube_playlist", { id, startTrackId, shuffle });
+  youtubeMatchCandidates = (trackId: number) => call<MatchCandidate[]>("youtube_match_candidates", { trackId });
+  /** Use a local file for this video (null: undo). Returns the updated video. */
+  youtubeSetMatch = (trackId: number, localTrackId: number | null) => call<Track | null>("youtube_set_match", { trackId, localTrackId });
+  /** Matches the videos that clearly are one of the local songs; returns how many. */
+  youtubeAutoMatch = (playlistId: string) => call<number>("youtube_auto_match", { playlistId });
+  /** For the YouTube player host only. */
+  youtubeReport = (videoId: string, report: YtReport) => call<void>("youtube_report", { videoId, report });
+  /** For the YouTube player host only: true while the player is shown in a visible window. */
+  youtubeSetReady = (ready: boolean) => call<void>("youtube_set_ready", { ready });
+  /** Opens a YouTube or Google page in the system browser (other links are refused). */
+  openExternal = (url: string) => call<void>("open_external", { url });
 }
 
 /** Position now, extrapolated from a snapshot. */
@@ -202,6 +237,7 @@ const isWinOrAndroid = typeof navigator !== "undefined" && /windows|android/i.te
 
 /** URL of a track's cover thumbnail (served by the plugin, cached on disk). */
 export function coverUrl(trackId: number): string {
+  // YouTube videos (negative ids) have no cover file; use `track.youtube.thumb`.
   return isWinOrAndroid ? `http://musiccore.localhost/cover/${trackId}` : `musiccore://localhost/cover/${trackId}`;
 }
 
