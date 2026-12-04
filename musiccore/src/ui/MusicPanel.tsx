@@ -7,11 +7,15 @@ import { usePlayer } from "./hooks";
 import { IdentifyDialog } from "./IdentifyDialog";
 import { LibraryView, type LibraryMode } from "./LibraryView";
 import { LyricsView } from "./LyricsView";
+import { MatchDialog } from "./MatchDialog";
 import { MenuCtx, MenuLayer } from "./Menu";
 import { NowPlayingBar } from "./NowPlayingBar";
 import { PlaylistsView } from "./PlaylistsView";
 import { QueueView } from "./QueueView";
 import { SettingsView } from "./SettingsView";
+import { YouTubeDock } from "./YouTubeDock";
+import { YouTubeView } from "./YouTubeView";
+import { errorText } from "./yt";
 
 export interface MusicPanelProps {
   /** Client to use; defaults to the window-wide instance. */
@@ -19,14 +23,20 @@ export interface MusicPanelProps {
   /** Host language. When set, MusicCore follows it and hides its own language switch. */
   lang?: Lang;
   className?: string;
+  /**
+   * Show the YouTube player inside the panel (default). Pass false only when the host
+   * mounts its own <YouTubeDock> elsewhere, so videos keep playing while the panel is hidden.
+   */
+  youtubeDock?: boolean;
 }
 
-type Tab = LibraryMode | "playlists" | "queue" | "settings";
+type Tab = LibraryMode | "playlists" | "youtube" | "queue" | "settings";
 const TABS: { id: Tab; key: TextKey }[] = [
   { id: "songs", key: "songs" },
   { id: "albums", key: "albums" },
   { id: "artists", key: "artists" },
   { id: "playlists", key: "playlists" },
+  { id: "youtube", key: "youtube" },
   { id: "queue", key: "queue" },
   { id: "settings", key: "settings" },
 ];
@@ -35,7 +45,7 @@ const TABS: { id: Tab; key: TextKey }[] = [
  * The whole MusicCore UI: library, playlists, queue, settings and the player bar.
  * `translate="no"` keeps host page translators (FocusForest's i18n observer) out.
  */
-export function MusicPanel({ client, lang: hostLang, className = "" }: MusicPanelProps) {
+export function MusicPanel({ client, lang: hostLang, className = "", youtubeDock = true }: MusicPanelProps) {
   const mc = useMemo(() => client ?? getMusicCore(), [client]);
   const [ownLang, setOwnLang] = useState<Lang>(getLanguage);
   const lang = hostLang ?? ownLang;
@@ -45,6 +55,7 @@ export function MusicPanel({ client, lang: hostLang, className = "" }: MusicPane
   const [menu, setMenu] = useState<{ track: Track; rect: DOMRect } | null>(null);
   const [lyricsOpen, setLyricsOpen] = useState(false);
   const [identifyFor, setIdentifyFor] = useState<Track | null>(null);
+  const [matchFor, setMatchFor] = useState<Track | null>(null);
   const toastId = useRef(0);
   const snap = usePlayer(mc);
 
@@ -56,9 +67,11 @@ export function MusicPanel({ client, lang: hostLang, className = "" }: MusicPane
   const bumpLibrary = useCallback(() => setLibraryVersion((v) => v + 1), []);
 
   useEffect(() => {
-    const a = mc.on("error", (e) =>
-      toast(translate(lang, "error") + ": " + (e.track ? e.track.title + " – " : "") + e.message),
-    );
+    const tr = (k: TextKey, v?: Record<string, string | number>) => translate(lang, k, v);
+    const a = mc.on("error", (e) => {
+      const text = errorText(tr, e.message);
+      toast(text !== e.message ? (e.track ? e.track.title + ": " : "") + text : tr("error") + ": " + (e.track ? e.track.title + " – " : "") + e.message);
+    });
     const b = mc.on("scanDone", () => bumpLibrary());
     return () => {
       a();
@@ -89,6 +102,7 @@ export function MusicPanel({ client, lang: hostLang, className = "" }: MusicPane
               <main className="mc-main">
                 {(tab === "songs" || tab === "albums" || tab === "artists") && <LibraryView mode={tab} currentTrackId={currentId} />}
                 {tab === "playlists" && <PlaylistsView currentTrackId={currentId} />}
+                {tab === "youtube" && <YouTubeView currentTrackId={currentId} />}
                 {tab === "queue" && <QueueView snap={snap} />}
                 {tab === "settings" && (
                   <SettingsView
@@ -103,9 +117,11 @@ export function MusicPanel({ client, lang: hostLang, className = "" }: MusicPane
               </main>
             </>
           )}
+          {youtubeDock && <YouTubeDock client={mc} lang={lang} />}
           <NowPlayingBar snap={snap} onOpenQueue={() => setTab("queue")} onOpenLyrics={() => setLyricsOpen((o) => !o)} />
-          <MenuLayer state={menu} close={() => setMenu(null)} onIdentify={setIdentifyFor} />
+          <MenuLayer state={menu} close={() => setMenu(null)} onIdentify={setIdentifyFor} onMatch={setMatchFor} />
           {identifyFor && <IdentifyDialog track={identifyFor} onClose={() => setIdentifyFor(null)} />}
+          {matchFor && <MatchDialog track={matchFor} onClose={() => setMatchFor(null)} />}
           <div className="mc-toasts" aria-live="polite">
             {toasts.map((x) => (
               <div key={x.id} className="mc-toast">

@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import type { ApiInfo, EqSettings, Folder, LyricsSettingsView, PlayerSnapshot, ScanProgress, ScanReport } from "../api/types";
+import type { YtStatus, ApiInfo, EqSettings, Folder, LyricsSettingsView, PlayerSnapshot, ScanProgress, ScanReport } from "../api/types";
 import { locale, type Lang } from "../i18n";
 import { useAction, useMc, useT } from "./context";
 import { useDebounced } from "./hooks";
 import { Icon } from "./icons";
+import { ExtLink } from "./YouTubeView";
+import { GOOGLE_PERMISSIONS, GOOGLE_PRIVACY, YT_TERMS } from "./yt";
 
 const BANDS = ["31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
 const PRESETS: Record<string, number[]> = {
@@ -40,6 +42,7 @@ export function SettingsView({
       <EqSection snap={snap} />
       <SleepSection snap={snap} />
       <LyricsSection />
+      <YouTubeSection />
       {!langControlled && (
         <section>
           <h3>{t("language")}</h3>
@@ -295,6 +298,42 @@ function AboutSection() {
       <h3>{t("about")}</h3>
       <p className="mc-muted">MusicCore · {info ? t("apiVersion", { v: info.apiVersion, platform: info.platform }) : ""}</p>
       <p className="mc-muted">{t("privacy")}</p>
+    </section>
+  );
+}
+
+/** What MusicCore does with YouTube, and where to remove access. */
+function YouTubeSection() {
+  const t = useT();
+  const { mc, lang } = useMc();
+  const [s, setS] = useState<YtStatus | null>(null);
+  useEffect(() => {
+    const load = () => mc.youtubeStatus().then(setS, () => {});
+    load();
+    return mc.on("youtubeSync", load);
+  }, [mc]);
+  return (
+    <section>
+      <h3>{t("ytPrivacyTitle")}</h3>
+      {s && !s.configured ? (
+        <p className="mc-muted">{t("ytNotConfigured")}</p>
+      ) : (
+        <p className="mc-muted">
+          {s?.signedIn ? t("ytSignedInAs", { name: s.channel || "—" }) : t("ytIntro")}
+          {s?.signedIn && s.lastSync ? " · " + t("ytLastSync", { when: new Date(s.lastSync).toLocaleDateString(locale(lang)) }) : ""}
+        </p>
+      )}
+      <ul className="mc-yt-points mc-muted">
+        <li>{t("ytWhat1")}</li>
+        <li>{t("ytWhat2")}</li>
+        <li>{t("ytWhat3")}</li>
+        <li>{t("ytWhat4")}</li>
+        {s?.configured && <li>{t(s.secureStorage ? "ytSecure" : "ytNotSecure")}</li>}
+      </ul>
+      <p className="mc-muted">
+        {t("ytApiNote")} <ExtLink href={YT_TERMS}>{t("ytTerms")}</ExtLink> · <ExtLink href={GOOGLE_PRIVACY}>{t("ytPrivacy")}</ExtLink> ·{" "}
+        <ExtLink href={GOOGLE_PERMISSIONS}>{t("ytRevoke")}</ExtLink>
+      </p>
     </section>
   );
 }

@@ -4,6 +4,7 @@ import { useAction, useMc, useT } from "./context";
 import { fmtTotal } from "./format";
 import { Icon } from "./icons";
 import { TrackRow } from "./TrackRow";
+import { isPlayable } from "./yt";
 
 export function PlaylistsView({ currentTrackId }: { currentTrackId: number | null }) {
   const t = useT();
@@ -80,8 +81,9 @@ function PlaylistDetail({ playlist, onBack, currentTrackId }: { playlist: Playli
     reload();
   }, [reload]);
 
-  // Index among playable items (missing files are skipped when playing).
-  const playableIndex = (pos: number) => (items ?? []).filter((x) => x.track && x.pos < pos).length;
+  // Index among playable items (missing files and YouTube-only videos are skipped when playing).
+  const playableIndex = (pos: number) => (items ?? []).filter((x) => isPlayable(x.track) && x.pos < pos).length;
+  const anyPlayable = items?.some((i) => isPlayable(i.track)) ?? false;
 
   return (
     <div className="mc-view">
@@ -109,10 +111,10 @@ function PlaylistDetail({ playlist, onBack, currentTrackId }: { playlist: Playli
         )}
         <span className="mc-muted">{items ? t("tracksCount", { n: items.length }) : ""}</span>
         <div className="mc-spacer" />
-        <button className="mc-btn mc-primary" disabled={!items?.some((i) => i.track)} onClick={() => run(mc.playPlaylist(playlist.id, { startIndex: 0, shuffle: false }))}>
+        <button className="mc-btn mc-primary" disabled={!anyPlayable} onClick={() => run(mc.playPlaylist(playlist.id, { startIndex: 0, shuffle: false }))}>
           <Icon name="play" size={16} /> {t("playAll")}
         </button>
-        <button className="mc-btn" disabled={!items?.some((i) => i.track)} onClick={() => run(mc.playPlaylist(playlist.id, { startIndex: 0, shuffle: true }))}>
+        <button className="mc-btn" disabled={!anyPlayable} onClick={() => run(mc.playPlaylist(playlist.id, { startIndex: 0, shuffle: true }))}>
           <Icon name="shuffle" size={16} /> {t("shuffleAll")}
         </button>
         {!renaming && (
@@ -135,7 +137,7 @@ function PlaylistDetail({ playlist, onBack, currentTrackId }: { playlist: Playli
             key={it.pos}
             track={it.track}
             active={it.track?.id === currentTrackId}
-            onPlay={() => run(mc.playPlaylist(playlist.id, { startIndex: playableIndex(it.pos) }))}
+            onPlay={isPlayable(it.track) ? () => run(mc.playPlaylist(playlist.id, { startIndex: playableIndex(it.pos) })) : undefined}
             onFavorite={reload}
             actions={
               <>

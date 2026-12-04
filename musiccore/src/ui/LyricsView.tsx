@@ -4,6 +4,7 @@ import type { LyricLine, Lyrics, LyricsSettingsView, LyricsSource, PlayerSnapsho
 import type { TextKey } from "../i18n";
 import { useMc, useT } from "./context";
 import { Icon } from "./icons";
+import { safeThumb } from "./yt";
 import { IdentifyDialog } from "./IdentifyDialog";
 
 const SOURCE_KEY: Record<LyricsSource, TextKey> = {
@@ -172,7 +173,12 @@ export function LyricsView({ snap, onClose }: { snap: PlayerSnapshot | null; onC
 
   return (
     <div ref={root} className="mc-lyrics" role="dialog" aria-label={t("lyrics")}>
-      {track && <div className="mc-lyrics-bg" style={{ "--mc-cover": `url("${coverUrl(track.id)}")` } as CSSProperties} />}
+      {track && (
+        <div
+          className="mc-lyrics-bg"
+          style={{ "--mc-cover": `url("${track.youtube ? safeThumb(track.youtube.thumb) : coverUrl(track.id)}")` } as CSSProperties}
+        />
+      )}
       <div className="mc-lyrics-top">
         <button className="mc-icon-btn" onClick={onClose} aria-label={t("close")} title={t("close")}>
           <Icon name="back" />
@@ -289,10 +295,12 @@ export function LyricsView({ snap, onClose }: { snap: PlayerSnapshot | null; onC
           <button className="mc-btn" disabled={!!busy} onClick={() => setPasting((p) => !p)}>
             {t("pasteLyrics")}
           </button>
-          <button className="mc-btn" disabled={!!busy} onClick={() => setIdentify(track)}>
-            <Icon name="fingerprint" size={16} /> {t("identify")}
-          </button>
-          {canTranscribe && (
+          {!track.youtube && (
+            <button className="mc-btn" disabled={!!busy} onClick={() => setIdentify(track)}>
+              <Icon name="fingerprint" size={16} /> {t("identify")}
+            </button>
+          )}
+          {canTranscribe && !track.youtube && (
             <button className="mc-btn" disabled={!!busy} onClick={() => run("transcribe", mc.transcribeLyrics(track.id))}>
               {t("transcribe")}
             </button>

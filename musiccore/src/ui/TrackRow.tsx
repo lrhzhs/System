@@ -5,6 +5,7 @@ import { useMc, useT } from "./context";
 import { fmtTime } from "./format";
 import { Icon } from "./icons";
 import { useMenu } from "./Menu";
+import { isPlayable } from "./yt";
 
 /** One song. `track` undefined = still loading (placeholder row). */
 export function TrackRow({
@@ -37,12 +38,16 @@ export function TrackRow({
         {actions && <div className="mc-row-actions">{actions}</div>}
       </div>
     );
-  const sub = [track.artist || t("unknownArtist"), track.album].filter(Boolean).join(" · ");
+  const yt = track.youtube;
+  const sub = yt
+    ? [track.artist || yt.channel, track.artist && yt.channel !== track.artist ? yt.channel : ""].filter(Boolean).join(" · ")
+    : [track.artist || t("unknownArtist"), track.album].filter(Boolean).join(" · ");
+  const dim = !isPlayable(track);
   return (
-    <div className={"mc-row" + (active ? " mc-active" : "")} onDoubleClick={onPlay}>
+    <div className={"mc-row" + (active ? " mc-active" : "") + (dim ? " mc-row-dim" : "")} onDoubleClick={onPlay}>
       {showCover && (
         <button className="mc-row-cover" onClick={onPlay} aria-label={t("play")} title={t("play")}>
-          <Cover trackId={track.id} size={36} />
+          <Cover track={track} size={36} />
           <span className="mc-row-playover">
             <Icon name="play" size={18} />
           </span>
@@ -51,9 +56,7 @@ export function TrackRow({
       <div className="mc-row-main" onClick={onPlay}>
         <div className="mc-row-title">
           <span className="mc-ellipsis">{track.title}</span>
-          <span className="mc-src mc-src-local" title={t("localHint")}>
-            {t("local")}
-          </span>
+          <SourceChips track={track} />
         </div>
         <div className="mc-row-sub">{sub}</div>
       </div>
@@ -74,5 +77,35 @@ export function TrackRow({
         <Icon name="more" size={18} />
       </button>
     </div>
+  );
+}
+
+/** Where a song comes from: LOCAL, YOUTUBE (red), linked to a local file, or YouTube-only. */
+export function SourceChips({ track }: { track: Track }) {
+  const t = useT();
+  const yt = track.youtube;
+  if (!yt)
+    return (
+      <span className="mc-src mc-src-local" title={t("localHint")}>
+        {t("local")}
+      </span>
+    );
+  return (
+    <>
+      <span className="mc-src mc-src-youtube" title={t("youtubeHint")}>
+        {t("youtube")}
+      </span>
+      {yt.matchedId != null ? (
+        <span className="mc-src mc-src-local" title={t("matchedHint")}>
+          ⇄ {t("local")}
+        </span>
+      ) : (
+        !yt.embeddable && (
+          <span className="mc-src mc-src-off" title={t("notEmbeddableHint")}>
+            {t("notEmbeddable")}
+          </span>
+        )
+      )}
+    </>
   );
 }

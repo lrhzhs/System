@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Playlist, Track } from "../api/types";
 import { useAction, useMc, useT } from "./context";
+import { errorText, isPlayable, queueId, watchUrl } from "./yt";
 
 type Open = (track: Track, anchor: HTMLElement) => void;
 export const MenuCtx = createContext<Open>(() => {});
@@ -11,10 +12,13 @@ export function MenuLayer({
   state,
   close,
   onIdentify,
+  onMatch,
 }: {
   state: { track: Track; rect: DOMRect } | null;
   close: () => void;
   onIdentify?: (t: Track) => void;
+  /** YouTube videos: link to a local file. */
+  onMatch?: (t: Track) => void;
 }) {
   const t = useT();
   const { mc, toast, bumpLibrary } = useMc();
@@ -49,6 +53,7 @@ export function MenuLayer({
 
   if (!state) return null;
   const { track } = state;
+  const yt = track.youtube;
   const addTo = (p: Playlist) => {
     run(mc.addToPlaylist(p.id, [track.id]).then(() => {
       toast(`${track.title} → ${p.name}`);
@@ -60,13 +65,41 @@ export function MenuLayer({
     <div className="mc-menu-backdrop" onMouseDown={close}>
       <div ref={ref} className="mc-menu" style={pos} onMouseDown={(e) => e.stopPropagation()} role="menu">
         <div className="mc-menu-head">{track.title}</div>
-        <button role="menuitem" onClick={() => (run(mc.enqueue([track.id], true)), close())}>
-          {t("playNext")}
-        </button>
-        <button role="menuitem" onClick={() => (run(mc.enqueue([track.id], false)), close())}>
-          {t("addToQueue")}
-        </button>
-        {onIdentify && (
+        {isPlayable(track) && (
+          <>
+            <button role="menuitem" onClick={() => (run(mc.enqueue([queueId(track)], true)), close())}>
+              {t("playNext")}
+            </button>
+            <button role="menuitem" onClick={() => (run(mc.enqueue([queueId(track)], false)), close())}>
+              {t("addToQueue")}
+            </button>
+          </>
+        )}
+        {yt && onMatch && (
+          <button role="menuitem" onClick={() => (onMatch(track), close())}>
+            {t("ytMatch")}
+          </button>
+        )}
+        {yt?.matchedId != null && (
+          <button
+            role="menuitem"
+            onClick={() => {
+              mc.youtubeSetMatch(track.id, null).then(
+                () => (toast(t("ytUnmatch")), bumpLibrary()),
+                (e) => toast(String(e)),
+              );
+              close();
+            }}
+          >
+            {t("ytUnmatch")}
+          </button>
+        )}
+        {yt && (
+          <button role="menuitem" onClick={() => (mc.openExternal(watchUrl(yt.videoId)).catch((e) => toast(errorText(t, String(e)))), close())}>
+            {t("ytOpen")}
+          </button>
+        )}
+        {onIdentify && !yt && (
           <button role="menuitem" onClick={() => (onIdentify(track), close())}>
             {t("identify")}
           </button>

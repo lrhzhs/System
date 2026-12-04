@@ -5,6 +5,7 @@ import { useAction, useMc, useT } from "./context";
 import { fmtTime } from "./format";
 import { useDebounced, usePosition } from "./hooks";
 import { Icon } from "./icons";
+import { SourceChips } from "./TrackRow";
 
 const NEXT_REPEAT: Record<Repeat, Repeat> = { off: "all", all: "one", one: "off" };
 
@@ -37,15 +38,11 @@ export function NowPlayingBar({
   return (
     <div className="mc-bar">
       <button className="mc-bar-track" onClick={onOpenQueue} title={t("queue")}>
-        <Cover trackId={track?.id} size={44} />
+        <Cover track={track} size={44} />
         <div className="mc-bar-text">
           <div className="mc-bar-title">{track ? track.title : t("nothingPlaying")}</div>
           <div className="mc-bar-sub">
-            {track && (
-              <span className="mc-src mc-src-local" title={t("localHint")}>
-                {t("local")}
-              </span>
-            )}
+            {track && <SourceChips track={track} />}
             <span className="mc-ellipsis">{track ? track.artist || t("unknownArtist") : ""}</span>
           </div>
         </div>
