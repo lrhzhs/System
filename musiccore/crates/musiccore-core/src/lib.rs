@@ -1,0 +1,31 @@
+//! MusicCore core: everything that does not need Tauri or an audio device.
+//!
+//! * [`db::Library`]   SQLite library (tracks, folders, playlists, stats, settings)
+//! * [`scan`]          incremental folder scanner (mp3/flac/m4a/ogg/wav)
+//! * [`tags`]          tag + cover reading via `lofty`
+//! * [`art`]           lazy, cached album-art thumbnails
+//! * [`queue::Queue`]  play queue with shuffle / repeat
+//! * [`eq`]            10-band peaking equalizer (RBJ biquads)
+//!
+//! Kept free of platform code so it builds and tests on any host, and so the
+//! Android and Windows engines share exactly the same library and queue logic.
+
+pub mod art;
+pub mod db;
+pub mod eq;
+pub mod error;
+pub mod model;
+pub mod queue;
+pub mod scan;
+pub mod tags;
+pub mod uid;
+
+pub use error::{Error, Result};
+
+/// Milliseconds since the Unix epoch.
+pub fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
