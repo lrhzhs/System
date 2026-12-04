@@ -1,0 +1,176 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type {
+  AlbumRow,
+  ApiInfo,
+  ArtistRow,
+  EqSettings,
+  Folder,
+  MusicCoreEvents,
+  NowPlaying,
+  Page,
+  PlayerEvent,
+  PlayerSnapshot,
+  Playlist,
+  PlaylistItem,
+  PlayOptions,
+  QueueEntry,
+  Repeat,
+  ScanProgress,
+  ScanReport,
+  Track,
+  TrackQuery,
+} from "./types";
+
+/** Version of this interface. Major = breaking change; FocusForest checks it with `isCompatible`. */
+export const MUSICCORE_API_VERSION = "1.0.0";
+
+export function isCompatible(required: string, actual: string = MUSICCORE_API_VERSION): boolean {
+  const [rMaj, rMin = 0] = required.split(".").map(Number);
+  const [aMaj, aMin = 0] = actual.split(".").map(Number);
+  return rMaj === aMaj && aMin >= rMin;
+}
+
+const call = <T>(cmd: string, args?: Record<string, unknown>) => invoke<T>(`plugin:musiccore|${cmd}`, args);
+
+type Handler<K extends keyof MusicCoreEvents> = (payload: MusicCoreEvents[K]) => void;
+
+/**
+ * The MusicCore client: everything the UI and FocusForest use.
+ * One instance per window is enough (`getMusicCore()`).
+ */
+export class MusicCore {
+  readonly apiVersion = MUSICCORE_API_VERSION;
+  private handlers = new Map<keyof MusicCoreEvents, Set<Handler<never>>>();
+  private unlisten: Promise<UnlistenFn[]> | null = null;
+
+  // ------------------------------------------------------------- events
+
+  /** Subscribe; returns an unsubscribe function. */
+  on<K extends keyof MusicCoreEvents>(event: K, handler: Handler<K>): () => void {
+    this.ensureListening();
+    let set = this.handlers.get(event);
+    if (!set) this.handlers.set(event, (set = new Set()));
+    set.add(handler as Handler<never>);
+    return () => set!.delete(handler as Handler<never>);
+  }
+
+  private emit<K extends keyof MusicCoreEvents>(event: K, payload: MusicCoreEvents[K]) {
+    this.handlers.get(event)?.forEach((h) => {
+      try {
+        (h as Handler<K>)(payload);
+      } catch (e) {
+        console.error("musiccore handler", e);
+      }
+    });
+  }
+
+  private ensureListening() {
+    if (this.unlisten) return;
+    this.unlisten = Promise.all([
+      listen<PlayerSnapshot>("musiccore://state", (e) => this.emit("state", e.payload)),
+      listen<PlayerEvent>("musiccore://event", (e) => {
+        const p = e.payload;
+        this.emit(p.type, p as never);
+      }),
+      listen<ScanProgress>("musiccore://scan", (e) => this.emit("scan", e.payload)),
+      listen<ScanReport>("musiccore://scan-done", (e) => this.emit("scanDone", e.payload)),
+    ]);
+  }
+
+  /** Stop listening to the backend (e.g. when the host unmounts the module). */
+  async dispose() {
+    const fns = await this.unlisten;
+    fns?.forEach((f) => f());
+    this.unlisten = null;
+    this.handlers.clear();
+  }
+
+  // ---------------------------------------------------------- transport
+
+  info = () => call<ApiInfo>("api_info");
+  getState = () => call<PlayerSnapshot>("get_state");
+  play = () => call<void>("play");
+  pause = () => call<void>("pause");
+  toggle = () => call<void>("toggle");
+  stop = () => call<void>("stop");
+  next = () => call<void>("next");
+  previous = () => call<void>("previous");
+  seek = (positionMs: number) => call<void>("seek", { positionMs: Math.max(0, Math.round(positionMs)) });
+  setVolume = (volume: number) => call<void>("set_volume", { volume: Math.min(1, Math.max(0, volume)) });
+  setShuffle = (on: boolean) => call<void>("set_shuffle", { on });
+  setRepeat = (repeat: Repeat) => call<void>("set_repeat", { repeat });
+  setEq = (eq: EqSettings) => call<void>("set_eq", { eq });
+  /** minutes: fade out and pause after n minutes; endOfTrack: pause after this song; neither: cancel. */
+  setSleepTimer = (minutes: number | null, endOfTrack = false) => call<void>("set_sleep_timer", { minutes, endOfTrack });
+
+  async getNowPlaying(): Promise<NowPlaying | null> {
+    const s = await this.getState();
+    if (!s.track) return null;
+    return { track: s.track, status: s.status, positionMs: currentPosition(s), durationMs: s.track.durationMs };
+  }
+
+  // -------------------------------------------------------------- queue
+
+  playTracks = (trackIds: number[], o: PlayOptions = {}) =>
+    call<void>("play_tracks", { trackIds, startIndex: o.startIndex ?? 0, shuffle: o.shuffle ?? null });
+  playPlaylist = (id: string, o: PlayOptions = {}) =>
+    call<void>("play_playlist", { id, startIndex: o.startIndex ?? 0, shuffle: o.shuffle ?? null });
+  playQuery = (query: TrackQuery, o: PlayOptions = {}) =>
+    call<void>("play_query", { query, startIndex: o.startIndex ?? 0, shuffle: o.shuffle ?? null });
+  enqueue = (trackIds: number[], next = false) => call<void>("enqueue", { trackIds, next });
+  queuePage = (offset: number, limit: number) => call<Page<QueueEntry>>("queue_page", { offset, limit });
+  queueRemove = (index: number) => call<void>("queue_remove", { index });
+  queueMove = (from: number, to: number) => call<void>("queue_move", { from, to });
+  queueClear = () => call<void>("queue_clear");
+  queueJump = (index: number) => call<void>("queue_jump", { index });
+
+  // ------------------------------------------------------------ library
+
+  listFolders = () => call<Folder[]>("list_folders");
+  addFolder = (path: string) => call<Folder>("add_folder", { path });
+  pickFolder = () => call<string | null>("pick_folder");
+  removeFolder = (id: number) => call<void>("remove_folder", { id });
+  androidAudioDirs = () => call<string[]>("android_audio_dirs");
+  requestAudioPermission = () => call<boolean>("request_audio_permission");
+  scan = () => call<void>("scan");
+  cancelScan = () => call<void>("cancel_scan");
+  queryTracks = (query: TrackQuery) => call<Page<Track>>("query_tracks", { query });
+  queryTrackIds = (query: TrackQuery) => call<number[]>("query_track_ids", { query });
+  getTracks = (ids: number[]) => call<Track[]>("get_tracks", { ids });
+  listAlbums = (search = "") => call<AlbumRow[]>("list_albums", { search });
+  listArtists = (search = "") => call<ArtistRow[]>("list_artists", { search });
+  setFavorite = (trackId: number, favorite: boolean) => call<void>("set_favorite", { trackId, favorite });
+
+  // ---------------------------------------------------------- playlists
+
+  listPlaylists = () => call<Playlist[]>("list_playlists");
+  createPlaylist = (name: string) => call<Playlist>("create_playlist", { name });
+  renamePlaylist = (id: string, name: string) => call<void>("rename_playlist", { id, name });
+  deletePlaylist = (id: string) => call<void>("delete_playlist", { id });
+  playlistItems = (id: string) => call<PlaylistItem[]>("playlist_items", { id });
+  addToPlaylist = (id: string, trackIds: number[]) => call<void>("add_to_playlist", { id, trackIds });
+  removeFromPlaylist = (id: string, positions: number[]) => call<void>("remove_from_playlist", { id, positions });
+  moveInPlaylist = (id: string, from: number, to: number) => call<void>("move_in_playlist", { id, from, to });
+}
+
+/** Position now, extrapolated from a snapshot. */
+export function currentPosition(s: PlayerSnapshot, now = Date.now()): number {
+  const base = s.positionMs + (s.status === "playing" ? Math.max(0, now - s.positionAt) : 0);
+  const dur = s.track?.durationMs ?? 0;
+  return dur > 0 ? Math.min(base, dur) : base;
+}
+
+const isWinOrAndroid = typeof navigator !== "undefined" && /windows|android/i.test(navigator.userAgent);
+
+/** URL of a track's cover thumbnail (served by the plugin, cached on disk). */
+export function coverUrl(trackId: number): string {
+  return isWinOrAndroid ? `http://musiccore.localhost/cover/${trackId}` : `musiccore://localhost/cover/${trackId}`;
+}
+
+let shared: MusicCore | null = null;
+
+/** The window-wide client instance. */
+export function getMusicCore(): MusicCore {
+  return (shared ??= new MusicCore());
+}

@@ -10,3 +10,4 @@ gen/android/build/
 gen/android/buildSrc/build/
 gen/android/buildSrc/.gradle/
 gen/schemas/
+src-tauri/gen/
