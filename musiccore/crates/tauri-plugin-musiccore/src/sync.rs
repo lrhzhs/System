@@ -386,7 +386,8 @@ impl SyncSession {
         }
         dav.ensure_dir(FILES_DIR)?;
         let total_bytes = todo.iter().map(|u| u.size).sum();
-        let cancel = self.begin(Transfer { kind: "upload", done: 0, total: todo.len() as u32, bytes: 0, total_bytes, title: String::new() });
+        let cancel =
+            self.begin(Transfer { kind: "upload", done: 0, total: todo.len() as u32, bytes: 0, total_bytes, title: String::new() });
         let mut last = Instant::now() - Duration::from_secs(1);
         let mut done = 0;
         let mut base = 0u64;
@@ -587,7 +588,12 @@ fn download_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf> {
 /// "Artist - Title.ext", made safe for file systems; another name if that one is taken.
 fn unique_path(dir: &Path, artist: &str, title: &str, uid: &str, ext: &str) -> PathBuf {
     let clean = |s: &str| -> String {
-        s.chars().map(|c| if "<>:\"/\\|?*".contains(c) || c.is_control() { '_' } else { c }).collect::<String>().trim().trim_matches('.').to_string()
+        s.chars()
+            .map(|c| if "<>:\"/\\|?*".contains(c) || c.is_control() { '_' } else { c })
+            .collect::<String>()
+            .trim()
+            .trim_matches('.')
+            .to_string()
     };
     let ext: String = ext.chars().filter(|c| c.is_ascii_alphanumeric()).take(5).collect();
     let mut stem = match (clean(artist), clean(title)) {
@@ -610,12 +616,22 @@ fn unique_path(dir: &Path, artist: &str, title: &str, uid: &str, ext: &str) -> P
 struct Shared {
     eq: musiccore_core::eq::EqSettings,
     lyrics_online: bool,
+    /// Focus mode settings (API 1.4.0). Missing in data from older versions.
+    #[serde(default)]
+    focus: Option<crate::focus::FocusSettings>,
+}
+fn current_shared<R: Runtime>(mc: &MusicCore<R>) -> Shared {
+    Shared {
+        eq: mc.player.snapshot().eq,
+        lyrics_online: crate::lyrics::settings(&mc.lib).online,
+        focus: Some(crate::focus::Focus::settings(mc)),
+    }
 }
 
 /// The settings that travel (equalizer, online lyrics search), with when they last changed.
 /// A change is noticed here by comparing with the last value seen.
 fn shared_settings<R: Runtime>(mc: &MusicCore<R>) -> Result<Stamped<serde_json::Value>> {
-    let v = serde_json::to_value(Shared { eq: mc.player.snapshot().eq, lyrics_online: crate::lyrics::settings(&mc.lib).online }).map_err(musiccore_core::Error::from)?;
+    let v = serde_json::to_value(current_shared(mc)).map_err(musiccore_core::Error::from)?;
     let l = lock(&mc.lib);
     let old: Option<Stamped<serde_json::Value>> = l.get_setting(SHARED_SETTINGS_KEY);
     match old {
@@ -636,9 +652,12 @@ fn apply_shared_settings<R: Runtime>(mc: &MusicCore<R>, st: &Stamped<serde_json:
             ly.online = s.lyrics_online;
             crate::lyrics::save_settings(&mc.lib, &ly)?;
         }
+        if let Some(f) = s.focus {
+            crate::focus::Focus::store_settings(mc, &f)?;
+        }
     }
     // Keep the stamp of the device that made the change.
-    let v = serde_json::to_value(Shared { eq: mc.player.snapshot().eq, lyrics_online: crate::lyrics::settings(&mc.lib).online }).map_err(musiccore_core::Error::from)?;
+    let v = serde_json::to_value(current_shared(mc)).map_err(musiccore_core::Error::from)?;
     lock(&mc.lib).set_setting(SHARED_SETTINGS_KEY, &Stamped { v, at: st.at, dev: st.dev.clone() })?;
     Ok(())
 }
