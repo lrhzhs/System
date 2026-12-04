@@ -70,13 +70,40 @@ CREATE TABLE IF NOT EXISTS playlist_items(
   ref TEXT NOT NULL,
   PRIMARY KEY(playlist_id, pos)
 );
+-- Lyrics found online, imported or transcribed (embedded and .lrc are read from the files).
+-- missing=1 remembers "LRCLIB has nothing" so it is not asked again every time.
+CREATE TABLE IF NOT EXISTS lyrics(
+  uid TEXT NOT NULL,
+  source TEXT NOT NULL,
+  text TEXT NOT NULL,
+  instrumental INTEGER NOT NULL DEFAULT 0,
+  missing INTEGER NOT NULL DEFAULT 0,
+  fetched_at INTEGER NOT NULL,
+  PRIMARY KEY(uid, source)
+);
+CREATE TABLE IF NOT EXISTS lyrics_prefs(
+  uid TEXT PRIMARY KEY,
+  offset_ms INTEGER NOT NULL DEFAULT 0,
+  source TEXT
+);
+-- Song details the user accepted from recognition; they win over the file's tags.
+CREATE TABLE IF NOT EXISTS overrides(
+  uid TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  artist TEXT NOT NULL,
+  album TEXT NOT NULL,
+  mbid TEXT,
+  updated_at INTEGER NOT NULL
+);
 "#;
 
 /// "Album artist, else artist": how albums are grouped.
 const AA: &str = "COALESCE(NULLIF(t.album_artist,''), t.artist)";
 
 const TRACK_COLS: &str = "t.id, t.uid, t.path, t.title, t.artist, t.album, t.album_artist, t.track_no, t.disc_no, \
-     t.year, t.genre, t.duration_ms, t.codec, t.has_lyrics, COALESCE(s.favorite,0), COALESCE(s.play_count,0)";
+     t.year, t.genre, t.duration_ms, t.codec, \
+     (t.has_lyrics OR EXISTS(SELECT 1 FROM lyrics l WHERE l.uid=t.uid AND l.missing=0 AND l.instrumental=0)), \
+     COALESCE(s.favorite,0), COALESCE(s.play_count,0)";
 
 fn track_from_row(r: &Row) -> rusqlite::Result<Track> {
     Ok(Track {
@@ -240,6 +267,17 @@ impl Library {
     /// Inserts or updates one file; returns true if it was new.
     pub fn upsert_track(tx: &Transaction, folder_id: i64, path: &Path, size: u64, mtime: i64, uid: &str, t: &TagInfo) -> Result<bool> {
         let p = path.to_string_lossy();
+        let over: Option<(String, String, String)> = tx
+            .query_row("SELECT title, artist, album FROM overrides WHERE uid=?1", [uid], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .optional()?;
+        let patched;
+        let t = match over {
+            Some((title, artist, album)) => {
+                patched = TagInfo { title, artist, album, ..t.clone() };
+                &patched
+            }
+            None => t,
+        };
         let existed: bool = tx.query_row("SELECT 1 FROM tracks WHERE path=?1", [p.as_ref()], |_| Ok(())).optional()?.is_some();
         tx.execute(
             "INSERT INTO tracks(uid,path,folder_id,size,mtime,title,artist,album,album_artist,track_no,disc_no,year,genre,
@@ -284,6 +322,96 @@ impl Library {
         }
         tx.commit()?;
         Ok(())
+    }
+
+    // ------------------------------------------------------------------ lyrics
+
+    /// Stored lyrics rows for a song (all sources).
+    pub fn lyrics_rows(&self, uid: &str) -> Result<Vec<StoredLyrics>> {
+        let mut st = self.conn.prepare("SELECT source, text, instrumental, missing, fetched_at FROM lyrics WHERE uid=?1")?;
+        let rows = st.query_map([uid], |r| {
+            Ok(StoredLyrics {
+                source: r.get(0)?,
+                text: r.get(1)?,
+                instrumental: r.get::<_, i64>(2)? != 0,
+                missing: r.get::<_, i64>(3)? != 0,
+                fetched_at: r.get(4)?,
+            })
+        })?;
+        let v = rows.collect::<rusqlite::Result<_>>()?;
+        Ok(v)
+    }
+
+    pub fn put_lyrics(&self, uid: &str, source: &str, text: &str, instrumental: bool, missing: bool) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO lyrics(uid,source,text,instrumental,missing,fetched_at) VALUES(?1,?2,?3,?4,?5,?6)
+             ON CONFLICT(uid,source) DO UPDATE SET text=excluded.text, instrumental=excluded.instrumental,
+               missing=excluded.missing, fetched_at=excluded.fetched_at",
+            params![uid, source, text, instrumental as i64, missing as i64, now_ms()],
+        )?;
+        Ok(())
+    }
+
+    pub fn delete_lyrics(&self, uid: &str, source: &str) -> Result<()> {
+        self.conn.execute("DELETE FROM lyrics WHERE uid=?1 AND source=?2", params![uid, source])?;
+        Ok(())
+    }
+
+    /// (offset in ms, preferred source) for a song.
+    pub fn lyrics_prefs(&self, uid: &str) -> Result<(i64, Option<String>)> {
+        let v = self
+            .conn
+            .query_row("SELECT offset_ms, source FROM lyrics_prefs WHERE uid=?1", [uid], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        Ok(v.unwrap_or((0, None)))
+    }
+
+    pub fn set_lyrics_offset(&self, uid: &str, offset_ms: i64) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO lyrics_prefs(uid,offset_ms) VALUES(?1,?2) ON CONFLICT(uid) DO UPDATE SET offset_ms=excluded.offset_ms",
+            params![uid, offset_ms],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_lyrics_source(&self, uid: &str, source: Option<&str>) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO lyrics_prefs(uid,source) VALUES(?1,?2) ON CONFLICT(uid) DO UPDATE SET source=excluded.source",
+            params![uid, source],
+        )?;
+        Ok(())
+    }
+
+    // --------------------------------------------------------------- overrides
+
+    /// Applies details the user accepted (e.g. from recognition) to every copy of the song,
+    /// and keeps them across rescans.
+    pub fn set_override(&mut self, uid: &str, title: &str, artist: &str, album: &str, mbid: Option<&str>) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        tx.execute(
+            "INSERT INTO overrides(uid,title,artist,album,mbid,updated_at) VALUES(?1,?2,?3,?4,?5,?6)
+             ON CONFLICT(uid) DO UPDATE SET title=excluded.title, artist=excluded.artist, album=excluded.album,
+               mbid=excluded.mbid, updated_at=excluded.updated_at",
+            params![uid, title, artist, album, mbid, now_ms()],
+        )?;
+        let rows: Vec<(i64, String, String, String)> = {
+            let mut st = tx.prepare("SELECT id, path, album_artist, genre FROM tracks WHERE uid=?1")?;
+            let r = st.query_map([uid], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+            r.collect::<rusqlite::Result<_>>()?
+        };
+        for (id, path, album_artist, genre) in rows {
+            let t = TagInfo { title: title.into(), artist: artist.into(), album: album.into(), album_artist, genre, ..Default::default() };
+            tx.execute(
+                "UPDATE tracks SET title=?1, artist=?2, album=?3, search=?4 WHERE id=?5",
+                params![title, artist, album, search_text(Path::new(&path), &t), id],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn uid_of(&self, track_id: i64) -> Result<Option<String>> {
+        Ok(self.conn.query_row("SELECT uid FROM tracks WHERE id=?1", [track_id], |r| r.get(0)).optional()?)
     }
 
     // ------------------------------------------------------------------ tracks
@@ -698,5 +826,47 @@ mod tests {
         lib.set_setting("eq", &vec![1.0f32, -2.0]).unwrap();
         assert_eq!(lib.get_setting::<Vec<f32>>("eq"), Some(vec![1.0, -2.0]));
         assert_eq!(lib.get_setting::<u32>("missing"), None);
+    }
+
+    #[test]
+    fn lyrics_cache_and_prefs() {
+        let mut lib = Library::open_in_memory().unwrap();
+        seed(&mut lib);
+        let id = lib.query(&TrackQuery { search: "lonely".into(), ..Default::default() }).unwrap().items[0].id;
+        assert!(!lib.track(id).unwrap().unwrap().has_lyrics);
+        lib.put_lyrics("uid3", "lrclib", "", false, true).unwrap();
+        assert!(!lib.track(id).unwrap().unwrap().has_lyrics, "a remembered miss is not lyrics");
+        lib.put_lyrics("uid3", "lrclib", "[00:01.00]hi", false, false).unwrap();
+        lib.put_lyrics("uid3", "imported", "hello", false, false).unwrap();
+        assert!(lib.track(id).unwrap().unwrap().has_lyrics);
+        let rows = lib.lyrics_rows("uid3").unwrap();
+        assert_eq!(rows.len(), 2);
+        assert!(rows.iter().any(|r| r.source == "lrclib" && r.text == "[00:01.00]hi" && !r.missing));
+        lib.delete_lyrics("uid3", "imported").unwrap();
+        assert_eq!(lib.lyrics_rows("uid3").unwrap().len(), 1);
+
+        assert_eq!(lib.lyrics_prefs("uid3").unwrap(), (0, None));
+        lib.set_lyrics_offset("uid3", -250).unwrap();
+        lib.set_lyrics_source("uid3", Some("embedded")).unwrap();
+        assert_eq!(lib.lyrics_prefs("uid3").unwrap(), (-250, Some("embedded".into())));
+        lib.set_lyrics_source("uid3", None).unwrap();
+        assert_eq!(lib.lyrics_prefs("uid3").unwrap(), (-250, None));
+    }
+
+    #[test]
+    fn overrides_apply_now_and_survive_rescan() {
+        let mut lib = Library::open_in_memory().unwrap();
+        let fid = seed(&mut lib);
+        lib.set_override("uid3", "Lonely Night", "Abba", "Gold", Some("mbid-1")).unwrap();
+        let found = lib.query(&TrackQuery { search: "gold".into(), ..Default::default() }).unwrap();
+        assert_eq!(found.total, 1);
+        assert_eq!(found.items[0].title, "Lonely Night");
+        // The file changes and is read again: the accepted details stay.
+        let tx = lib.transaction().unwrap();
+        Library::upsert_track(&tx, fid, Path::new("/music/3.mp3"), 99, 9, "uid3", &info("Lonely", "Abba", "", 1)).unwrap();
+        tx.commit().unwrap();
+        let t = lib.query(&TrackQuery { search: "lonely".into(), ..Default::default() }).unwrap().items[0].clone();
+        assert_eq!((t.title.as_str(), t.album.as_str()), ("Lonely Night", "Gold"));
+        assert_eq!(lib.uid_of(t.id).unwrap().as_deref(), Some("uid3"));
     }
 }

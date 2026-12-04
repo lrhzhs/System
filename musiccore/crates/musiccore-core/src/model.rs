@@ -149,3 +149,14 @@ pub struct ScanProgress {
     pub changed: u32,
     pub done: bool,
 }
+
+/// A lyrics row from the database cache.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StoredLyrics {
+    pub source: String,
+    pub text: String,
+    pub instrumental: bool,
+    /// The source was asked and had nothing.
+    pub missing: bool,
+    pub fetched_at: i64,
+}

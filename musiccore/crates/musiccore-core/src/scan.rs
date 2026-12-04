@@ -93,7 +93,8 @@ pub fn scan_folder(
         let unchanged = index.get(&key).is_some_and(|i| i.size == size && i.mtime == mtime);
         if !unchanged {
             match (tags::read_tags(path), uid::track_uid(path)) {
-                (Ok(info), Ok(uid)) => {
+                (Ok(mut info), Ok(uid)) => {
+                    info.has_lyrics = info.has_lyrics || crate::lyrics::sidecar_path(path).is_some();
                     pending.push(Pending { path: path.to_path_buf(), size, mtime, uid, info });
                     prog.changed += 1;
                 }
@@ -142,7 +143,7 @@ pub fn scan_all(lib: &mut Library, cancel: &AtomicBool, progress: &mut dyn FnMut
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::model::TrackQuery;
 

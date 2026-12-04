@@ -12,6 +12,8 @@ pub enum Error {
     Image(String),
     #[error("json: {0}")]
     Json(#[from] serde_json::Error),
+    #[error("network: {0}")]
+    Net(String),
     #[error("{0}")]
     Other(String),
 }
