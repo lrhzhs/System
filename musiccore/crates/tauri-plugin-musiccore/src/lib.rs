@@ -42,7 +42,7 @@ pub use player::{PlayerEvent, Snapshot, Status, PLAYER_EVENT, STATE_EVENT};
 
 /// Version of the public interface (commands, events, TS client). Semantic versioning:
 /// additions bump the minor, anything that could break a caller bumps the major.
-pub const API_VERSION: &str = "1.4.0";
+pub const API_VERSION: &str = "1.5.0";
 
 /// Requests from system media controls, handled on the pump thread.
 #[derive(Debug, Clone, Copy)]
@@ -178,6 +178,7 @@ impl Builder {
                 commands::pick_folder,
                 commands::remove_folder,
                 commands::android_audio_dirs,
+                commands::system_insets,
                 commands::request_audio_permission,
                 commands::scan,
                 commands::cancel_scan,

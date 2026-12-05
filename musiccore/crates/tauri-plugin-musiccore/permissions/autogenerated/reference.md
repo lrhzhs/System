@@ -10,6 +10,7 @@ Everything the MusicCore UI needs: library, playlists, queue, playback control, 
 - `allow-pick-folder`
 - `allow-remove-folder`
 - `allow-android-audio-dirs`
+- `allow-system-insets`
 - `allow-request-audio-permission`
 - `allow-scan`
 - `allow-cancel-scan`
@@ -2049,6 +2050,32 @@ Enables the sync_status command without any pre-configured scope.
 <td>
 
 Denies the sync_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-system-insets`
+
+</td>
+<td>
+
+Enables the system_insets command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-system-insets`
+
+</td>
+<td>
+
+Denies the system_insets command without any pre-configured scope.
 
 </td>
 </tr>

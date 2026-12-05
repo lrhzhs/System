@@ -9,6 +9,7 @@ permissions = [
   "allow-pick-folder",
   "allow-remove-folder",
   "allow-android-audio-dirs",
+  "allow-system-insets",
   "allow-request-audio-permission",
   "allow-scan",
   "allow-cancel-scan",

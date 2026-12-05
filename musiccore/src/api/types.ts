@@ -172,6 +172,13 @@ export interface ScanReport {
   errors: string[];
 }
 
+export interface Insets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
 export interface ApiInfo {
   apiVersion: string;
   platform: string;

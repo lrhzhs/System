@@ -5,6 +5,7 @@ const COMMANDS: &[&str] = &[
     "pick_folder",
     "remove_folder",
     "android_audio_dirs",
+    "system_insets",
     "request_audio_permission",
     "scan",
     "cancel_scan",

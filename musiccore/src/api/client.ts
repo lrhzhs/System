@@ -8,6 +8,7 @@ import type {
   FocusSettings,
   FocusStatus,
   Folder,
+  Insets,
   IdentifyCandidate,
   Lyrics,
   LyricsSettings,
@@ -42,7 +43,7 @@ import type {
 } from "./types";
 
 /** Version of this interface. Major = breaking change; FocusForest checks it with `isCompatible`. */
-export const MUSICCORE_API_VERSION = "1.4.0";
+export const MUSICCORE_API_VERSION = "1.5.0";
 
 export function isCompatible(required: string, actual: string = MUSICCORE_API_VERSION): boolean {
   const [rMaj, rMin = 0] = required.split(".").map(Number);
@@ -157,6 +158,26 @@ export class MusicCore {
   removeFolder = (id: number) => call<void>("remove_folder", { id });
   androidAudioDirs = () => call<string[]>("android_audio_dirs");
   requestAudioPermission = () => call<boolean>("request_audio_permission");
+  /** Space the Android status bar, navigation bar and keyboard take (CSS px). Zero elsewhere. */
+  systemInsets = () => call<Insets>("system_insets");
+  /**
+   * Android: asks for the audio permission, adds every folder that holds music (from the
+   * phone's media index) and scans. Returns the number of folders added, or null when the
+   * permission was refused.
+   */
+  importPhoneMusic = async (): Promise<number | null> => {
+    if (!(await this.requestAudioPermission())) return null;
+    const [dirs, have] = await Promise.all([this.androidAudioDirs(), this.listFolders()]);
+    const known = new Set(have.map((f) => f.path));
+    let added = 0;
+    for (const d of dirs) {
+      if (known.has(d) || have.some((f) => d.startsWith(f.path + "/"))) continue;
+      await this.addFolder(d);
+      added++;
+    }
+    if (dirs.length) await this.scan();
+    return added;
+  };
   scan = () => call<void>("scan");
   cancelScan = () => call<void>("cancel_scan");
   queryTracks = (query: TrackQuery) => call<Page<Track>>("query_tracks", { query });

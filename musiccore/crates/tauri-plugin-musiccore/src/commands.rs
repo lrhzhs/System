@@ -77,17 +77,46 @@ pub(crate) async fn add_folder<R: Runtime>(app: AppHandle<R>, path: String) -> R
     Ok(r)
 }
 
-/// Native folder dialog on desktop; on Android there is none (use `android_audio_dirs`).
+/// Native folder dialog: the system one on desktop, Android's document picker on Android.
 #[tauri::command]
-pub(crate) async fn pick_folder() -> Result<Option<String>> {
+pub(crate) async fn pick_folder<R: Runtime>(app: AppHandle<R>) -> Result<Option<String>> {
+    let _ = &app;
     #[cfg(desktop)]
     {
         let picked = rfd::AsyncFileDialog::new().pick_folder().await;
         Ok(picked.map(|h| h.path().to_string_lossy().to_string()))
     }
-    #[cfg(mobile)]
+    #[cfg(target_os = "android")]
+    {
+        #[derive(serde::Deserialize)]
+        struct Picked {
+            path: Option<String>,
+        }
+        // Waits for the user, so not on an async worker.
+        let p: Picked = tauri::async_runtime::spawn_blocking(move || {
+            app.state::<MusicCore<R>>().mobile.run_mobile_plugin("pickFolder", serde_json::json!({}))
+        })
+        .await
+        .map_err(|e| Error::Other(e.to_string()))??;
+        Ok(p.path)
+    }
+    #[cfg(all(mobile, not(target_os = "android")))]
     {
         Ok(None)
+    }
+}
+
+/// Space the Android system bars and keyboard take, in CSS px. Zero elsewhere.
+#[tauri::command]
+pub(crate) async fn system_insets<R: Runtime>(app: AppHandle<R>) -> Result<serde_json::Value> {
+    let _mc = app.state::<MusicCore<R>>();
+    #[cfg(target_os = "android")]
+    {
+        Ok(_mc.mobile.run_mobile_plugin("systemInsets", serde_json::json!({}))?)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        Ok(serde_json::json!({ "top": 0, "right": 0, "bottom": 0, "left": 0 }))
     }
 }
 

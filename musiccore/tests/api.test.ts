@@ -4,14 +4,14 @@ import type { PlayerSnapshot } from "../src/api/types";
 
 describe("isCompatible", () => {
   it("accepts the same major with an equal or newer minor", () => {
-    expect(isCompatible("1.0.0", "1.4.0")).toBe(true);
-    expect(isCompatible("1.4.0", "1.4.0")).toBe(true);
-    expect(isCompatible("1.5.0", "1.4.0")).toBe(false);
-    expect(isCompatible("2.0.0", "1.4.0")).toBe(false);
+    expect(isCompatible("1.0.0", "1.5.0")).toBe(true);
+    expect(isCompatible("1.5.0", "1.5.0")).toBe(true);
+    expect(isCompatible("1.6.0", "1.5.0")).toBe(false);
+    expect(isCompatible("2.0.0", "1.5.0")).toBe(false);
     expect(isCompatible("1.0.0")).toBe(true);
   });
   it("is the version the plugin reports", () => {
-    expect(MUSICCORE_API_VERSION).toBe("1.4.0");
+    expect(MUSICCORE_API_VERSION).toBe("1.5.0");
   });
 });
 

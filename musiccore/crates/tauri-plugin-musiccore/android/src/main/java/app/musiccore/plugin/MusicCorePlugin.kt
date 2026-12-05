@@ -9,7 +9,11 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.webkit.WebView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.media3.common.MediaItem
@@ -131,6 +135,48 @@ class MusicCorePlugin(private val activity: Activity) : Plugin(activity) {
     private var announce = false
     private var equalizer: Equalizer? = null
     private var eqSettings: EqArgs? = null
+
+    /** Space the system bars, display cutout and keyboard take, in CSS px (edge-to-edge layout). */
+    private var insets = intArrayOf(0, 0, 0, 0)
+    private var webView: WebView? = null
+
+    override fun load(webView: WebView) {
+        super.load(webView)
+        this.webView = webView
+        // The page has its own sizes; Android's font-size setting would make every text larger
+        // than the layout allows (the "everything is too big" effect on phones).
+        webView.settings.textZoom = 100
+        ViewCompat.setOnApplyWindowInsetsListener(webView) { v, all ->
+            val bars = all.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = all.getInsets(WindowInsetsCompat.Type.ime())
+            val d = v.resources.displayMetrics.density
+            val next = intArrayOf(
+                (bars.top / d).toInt(), (bars.right / d).toInt(),
+                (maxOf(bars.bottom, ime.bottom) / d).toInt(), (bars.left / d).toInt()
+            )
+            if (!next.contentEquals(insets)) {
+                insets = next
+                pushInsets()
+            }
+            all
+        }
+        ViewCompat.requestApplyInsets(webView)
+    }
+
+    private fun insetsJson() = JSObject().put("top", insets[0]).put("right", insets[1]).put("bottom", insets[2]).put("left", insets[3])
+
+    /** Sets --mc-safe-top/right/bottom/left on the page (also read at start through `systemInsets`). */
+    private fun pushInsets() {
+        val (t, r, b, l) = insets.toList()
+        val js = "(function(s){if(!s)return;s.setProperty('--mc-safe-top','${t}px');s.setProperty('--mc-safe-right','${r}px');" +
+            "s.setProperty('--mc-safe-bottom','${b}px');s.setProperty('--mc-safe-left','${l}px')})(document.documentElement&&document.documentElement.style)"
+        main.post { webView?.evaluateJavascript(js, null) }
+    }
+
+    @Command
+    fun systemInsets(invoke: Invoke) {
+        invoke.resolve(insetsJson())
+    }
 
     private fun send(obj: JSObject) {
         try {
@@ -422,6 +468,46 @@ class MusicCorePlugin(private val activity: Activity) : Plugin(activity) {
         val arr = JSArray()
         dirs.forEach { arr.put(it) }
         invoke.resolve(JSObject().put("dirs", arr))
+    }
+
+    /**
+     * Android's own folder picker. Returns the folder as a file path (the library reads files by
+     * path, with the audio permission), or null when cancelled. Folders that are not on the
+     * phone's storage or SD card (e.g. cloud drives) have no path and are refused.
+     */
+    @Command
+    fun pickFolder(invoke: Invoke) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+        startActivityForResult(invoke, intent, "folderPicked")
+    }
+
+    @ActivityCallback
+    private fun folderPicked(invoke: Invoke, result: ActivityResult) {
+        val uri = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || uri == null) {
+            invoke.resolve(JSObject().put("path", null))
+            return
+        }
+        val path = treeToPath(uri)
+        if (path == null) invoke.reject("unsupportedFolder") else invoke.resolve(JSObject().put("path", path))
+    }
+
+    private fun treeToPath(uri: Uri): String? {
+        val id = try {
+            DocumentsContract.getTreeDocumentId(uri)
+        } catch (_: Exception) {
+            return null
+        }
+        if (id.startsWith("raw:")) return id.removePrefix("raw:")
+        if (uri.authority == "com.android.providers.downloads.documents" && id == "downloads") {
+            @Suppress("DEPRECATION")
+            return android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS).path
+        }
+        if (uri.authority != "com.android.externalstorage.documents") return null
+        val volume = id.substringBefore(':')
+        val rel = id.substringAfter(':', "")
+        val root = if (volume == "primary") "/storage/emulated/0" else "/storage/$volume"
+        return if (rel.isEmpty()) root else "$root/$rel"
     }
 
     // ------------------------------------------------------------- YouTube sign-in
