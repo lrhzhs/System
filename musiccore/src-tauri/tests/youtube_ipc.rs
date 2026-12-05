@@ -150,7 +150,8 @@ fn youtube_sign_in_playlists_matching_playback_and_disconnect() {
     let music = tmp.path().join("Music");
     std::fs::create_dir_all(&music).unwrap();
     std::fs::write(music.join("Blue Hour.wav"), wav(3000)).unwrap();
-    std::fs::write(music.join("Other Song.wav"), wav(3000)).unwrap();
+    // A different length, so the two files have different content ids (identical bytes = the same song).
+    std::fs::write(music.join("Other Song.wav"), wav(3500)).unwrap();
 
     let app = mock_builder().plugin(tauri_plugin_musiccore::init()).build(tauri::generate_context!(test = true)).unwrap();
     let w = WebviewWindowBuilder::new(&app, "main", Default::default()).build().unwrap();
