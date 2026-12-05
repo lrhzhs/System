@@ -11,6 +11,10 @@ Everything the MusicCore UI needs: library, playlists, queue, playback control, 
 - `allow-remove-folder`
 - `allow-android-audio-dirs`
 - `allow-system-insets`
+- `allow-remote-devices`
+- `allow-remote-watch`
+- `allow-remote-command`
+- `allow-remote-play-here`
 - `allow-request-audio-permission`
 - `allow-scan`
 - `allow-cancel-scan`
@@ -1296,6 +1300,110 @@ Enables the refresh_lyrics command without any pre-configured scope.
 <td>
 
 Denies the refresh_lyrics command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-remote-command`
+
+</td>
+<td>
+
+Enables the remote_command command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-remote-command`
+
+</td>
+<td>
+
+Denies the remote_command command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-remote-devices`
+
+</td>
+<td>
+
+Enables the remote_devices command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-remote-devices`
+
+</td>
+<td>
+
+Denies the remote_devices command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-remote-play-here`
+
+</td>
+<td>
+
+Enables the remote_play_here command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-remote-play-here`
+
+</td>
+<td>
+
+Denies the remote_play_here command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-remote-watch`
+
+</td>
+<td>
+
+Enables the remote_watch command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-remote-watch`
+
+</td>
+<td>
+
+Denies the remote_watch command without any pre-configured scope.
 
 </td>
 </tr>

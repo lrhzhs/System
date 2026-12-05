@@ -15,7 +15,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 use crate::player::{QueueEntry, Snapshot};
 use crate::{Error, MusicCore, Result, API_VERSION};
 
-fn lib<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lib<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -871,9 +871,10 @@ pub(crate) async fn sync_set_options<R: Runtime>(
     app: AppHandle<R>,
     device_name: Option<String>,
     upload_files: Option<bool>,
+    copy_all: Option<bool>,
 ) -> Result<SyncStatus> {
     let mc = app.state::<MusicCore<R>>();
-    mc.sync.set_options(&mc.lib, device_name, upload_files)?;
+    mc.sync.set_options(&mc.lib, device_name, upload_files, copy_all)?;
     Ok(mc.sync.status(&mc.lib))
 }
 
@@ -964,4 +965,32 @@ pub(crate) async fn focus_session_resume<R: Runtime>(app: AppHandle<R>) -> Resul
 #[tauri::command]
 pub(crate) async fn focus_session_end<R: Runtime>(app: AppHandle<R>) -> Result<FocusStatus> {
     app.state::<MusicCore<R>>().focus.session_end(&app)
+}
+
+// ------------------------------------------------------------ other devices
+
+/// What the other devices (same Nextcloud) play right now. Updates: `musiccore://remote`.
+#[tauri::command]
+pub(crate) async fn remote_devices<R: Runtime>(app: AppHandle<R>) -> Result<Vec<crate::remote::RemoteNow>> {
+    let mc = app.state::<MusicCore<R>>();
+    Ok(mc.remote.list(&mc))
+}
+
+/// The devices view is open (faster updates, also on the other devices) or closed.
+#[tauri::command]
+pub(crate) async fn remote_watch<R: Runtime>(app: AppHandle<R>, on: bool) -> Result<()> {
+    app.state::<MusicCore<R>>().remote.watch(on);
+    Ok(())
+}
+
+/// Remote control: play | pause | toggle | next | previous on another device.
+#[tauri::command]
+pub(crate) async fn remote_command<R: Runtime>(app: AppHandle<R>, device: String, cmd: String) -> Result<()> {
+    blocking(app, move |mc| mc.remote.command(mc, &device, &cmd)).await
+}
+
+/// Continues another device's song on this one (at its position) and pauses it there.
+#[tauri::command]
+pub(crate) async fn remote_play_here<R: Runtime>(app: AppHandle<R>, device: String) -> Result<()> {
+    blocking(app, move |mc| mc.remote.play_here(mc, &device)).await
 }

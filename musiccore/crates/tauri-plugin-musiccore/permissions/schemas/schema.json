@@ -847,6 +847,54 @@
           "markdownDescription": "Denies the refresh_lyrics command without any pre-configured scope."
         },
         {
+          "description": "Enables the remote_command command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remote-command",
+          "markdownDescription": "Enables the remote_command command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remote_command command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remote-command",
+          "markdownDescription": "Denies the remote_command command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the remote_devices command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remote-devices",
+          "markdownDescription": "Enables the remote_devices command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remote_devices command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remote-devices",
+          "markdownDescription": "Denies the remote_devices command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the remote_play_here command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remote-play-here",
+          "markdownDescription": "Enables the remote_play_here command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remote_play_here command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remote-play-here",
+          "markdownDescription": "Denies the remote_play_here command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the remote_watch command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remote-watch",
+          "markdownDescription": "Enables the remote_watch command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remote_watch command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remote-watch",
+          "markdownDescription": "Denies the remote_watch command without any pre-configured scope."
+        },
+        {
           "description": "Enables the remove_folder command without any pre-configured scope.",
           "type": "string",
           "const": "allow-remove-folder",
@@ -1375,10 +1423,10 @@
           "markdownDescription": "Denies the youtube_sync command without any pre-configured scope."
         },
         {
-          "description": "Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics, song recognition, YouTube playlists, Nextcloud sync and focus mode.\n#### This default permission set includes:\n\n- `allow-api-info`\n- `allow-list-folders`\n- `allow-add-folder`\n- `allow-pick-folder`\n- `allow-remove-folder`\n- `allow-android-audio-dirs`\n- `allow-system-insets`\n- `allow-request-audio-permission`\n- `allow-scan`\n- `allow-cancel-scan`\n- `allow-query-tracks`\n- `allow-query-track-ids`\n- `allow-get-tracks`\n- `allow-list-albums`\n- `allow-list-artists`\n- `allow-set-favorite`\n- `allow-list-playlists`\n- `allow-create-playlist`\n- `allow-rename-playlist`\n- `allow-delete-playlist`\n- `allow-playlist-items`\n- `allow-add-to-playlist`\n- `allow-remove-from-playlist`\n- `allow-move-in-playlist`\n- `allow-play-tracks`\n- `allow-play-playlist`\n- `allow-play-query`\n- `allow-enqueue`\n- `allow-queue-page`\n- `allow-queue-remove`\n- `allow-queue-move`\n- `allow-queue-clear`\n- `allow-queue-jump`\n- `allow-play`\n- `allow-pause`\n- `allow-toggle`\n- `allow-stop`\n- `allow-next`\n- `allow-previous`\n- `allow-seek`\n- `allow-set-volume`\n- `allow-set-shuffle`\n- `allow-set-repeat`\n- `allow-get-state`\n- `allow-set-eq`\n- `allow-set-sleep-timer`\n- `allow-get-lyrics`\n- `allow-refresh-lyrics`\n- `allow-import-lyrics`\n- `allow-remove-lyrics`\n- `allow-set-lyrics-offset`\n- `allow-set-lyrics-source`\n- `allow-get-lyrics-settings`\n- `allow-set-lyrics-settings`\n- `allow-identify-track`\n- `allow-apply-identity`\n- `allow-transcribe-lyrics`\n- `allow-cancel-transcription`\n- `allow-youtube-status`\n- `allow-youtube-sign-in`\n- `allow-youtube-cancel-sign-in`\n- `allow-youtube-sign-out`\n- `allow-youtube-sync`\n- `allow-youtube-playlists`\n- `allow-youtube-playlist-tracks`\n- `allow-play-youtube-playlist`\n- `allow-youtube-match-candidates`\n- `allow-youtube-set-match`\n- `allow-youtube-auto-match`\n- `allow-youtube-report`\n- `allow-youtube-set-ready`\n- `allow-open-external`\n- `allow-sync-status`\n- `allow-sync-set-account`\n- `allow-sync-forget-account`\n- `allow-sync-now`\n- `allow-sync-set-options`\n- `allow-sync-log`\n- `allow-sync-devices`\n- `allow-sync-missing`\n- `allow-sync-download-missing`\n- `allow-sync-cancel-transfer`\n- `allow-sync-remove-uploads`\n- `allow-focus-status`\n- `allow-focus-settings`\n- `allow-set-focus-settings`\n- `allow-focus-session-start`\n- `allow-focus-session-pause`\n- `allow-focus-session-resume`\n- `allow-focus-session-end`",
+          "description": "Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics, song recognition, YouTube playlists, Nextcloud sync and focus mode.\n#### This default permission set includes:\n\n- `allow-api-info`\n- `allow-list-folders`\n- `allow-add-folder`\n- `allow-pick-folder`\n- `allow-remove-folder`\n- `allow-android-audio-dirs`\n- `allow-system-insets`\n- `allow-remote-devices`\n- `allow-remote-watch`\n- `allow-remote-command`\n- `allow-remote-play-here`\n- `allow-request-audio-permission`\n- `allow-scan`\n- `allow-cancel-scan`\n- `allow-query-tracks`\n- `allow-query-track-ids`\n- `allow-get-tracks`\n- `allow-list-albums`\n- `allow-list-artists`\n- `allow-set-favorite`\n- `allow-list-playlists`\n- `allow-create-playlist`\n- `allow-rename-playlist`\n- `allow-delete-playlist`\n- `allow-playlist-items`\n- `allow-add-to-playlist`\n- `allow-remove-from-playlist`\n- `allow-move-in-playlist`\n- `allow-play-tracks`\n- `allow-play-playlist`\n- `allow-play-query`\n- `allow-enqueue`\n- `allow-queue-page`\n- `allow-queue-remove`\n- `allow-queue-move`\n- `allow-queue-clear`\n- `allow-queue-jump`\n- `allow-play`\n- `allow-pause`\n- `allow-toggle`\n- `allow-stop`\n- `allow-next`\n- `allow-previous`\n- `allow-seek`\n- `allow-set-volume`\n- `allow-set-shuffle`\n- `allow-set-repeat`\n- `allow-get-state`\n- `allow-set-eq`\n- `allow-set-sleep-timer`\n- `allow-get-lyrics`\n- `allow-refresh-lyrics`\n- `allow-import-lyrics`\n- `allow-remove-lyrics`\n- `allow-set-lyrics-offset`\n- `allow-set-lyrics-source`\n- `allow-get-lyrics-settings`\n- `allow-set-lyrics-settings`\n- `allow-identify-track`\n- `allow-apply-identity`\n- `allow-transcribe-lyrics`\n- `allow-cancel-transcription`\n- `allow-youtube-status`\n- `allow-youtube-sign-in`\n- `allow-youtube-cancel-sign-in`\n- `allow-youtube-sign-out`\n- `allow-youtube-sync`\n- `allow-youtube-playlists`\n- `allow-youtube-playlist-tracks`\n- `allow-play-youtube-playlist`\n- `allow-youtube-match-candidates`\n- `allow-youtube-set-match`\n- `allow-youtube-auto-match`\n- `allow-youtube-report`\n- `allow-youtube-set-ready`\n- `allow-open-external`\n- `allow-sync-status`\n- `allow-sync-set-account`\n- `allow-sync-forget-account`\n- `allow-sync-now`\n- `allow-sync-set-options`\n- `allow-sync-log`\n- `allow-sync-devices`\n- `allow-sync-missing`\n- `allow-sync-download-missing`\n- `allow-sync-cancel-transfer`\n- `allow-sync-remove-uploads`\n- `allow-focus-status`\n- `allow-focus-settings`\n- `allow-set-focus-settings`\n- `allow-focus-session-start`\n- `allow-focus-session-pause`\n- `allow-focus-session-resume`\n- `allow-focus-session-end`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics, song recognition, YouTube playlists, Nextcloud sync and focus mode.\n#### This default permission set includes:\n\n- `allow-api-info`\n- `allow-list-folders`\n- `allow-add-folder`\n- `allow-pick-folder`\n- `allow-remove-folder`\n- `allow-android-audio-dirs`\n- `allow-system-insets`\n- `allow-request-audio-permission`\n- `allow-scan`\n- `allow-cancel-scan`\n- `allow-query-tracks`\n- `allow-query-track-ids`\n- `allow-get-tracks`\n- `allow-list-albums`\n- `allow-list-artists`\n- `allow-set-favorite`\n- `allow-list-playlists`\n- `allow-create-playlist`\n- `allow-rename-playlist`\n- `allow-delete-playlist`\n- `allow-playlist-items`\n- `allow-add-to-playlist`\n- `allow-remove-from-playlist`\n- `allow-move-in-playlist`\n- `allow-play-tracks`\n- `allow-play-playlist`\n- `allow-play-query`\n- `allow-enqueue`\n- `allow-queue-page`\n- `allow-queue-remove`\n- `allow-queue-move`\n- `allow-queue-clear`\n- `allow-queue-jump`\n- `allow-play`\n- `allow-pause`\n- `allow-toggle`\n- `allow-stop`\n- `allow-next`\n- `allow-previous`\n- `allow-seek`\n- `allow-set-volume`\n- `allow-set-shuffle`\n- `allow-set-repeat`\n- `allow-get-state`\n- `allow-set-eq`\n- `allow-set-sleep-timer`\n- `allow-get-lyrics`\n- `allow-refresh-lyrics`\n- `allow-import-lyrics`\n- `allow-remove-lyrics`\n- `allow-set-lyrics-offset`\n- `allow-set-lyrics-source`\n- `allow-get-lyrics-settings`\n- `allow-set-lyrics-settings`\n- `allow-identify-track`\n- `allow-apply-identity`\n- `allow-transcribe-lyrics`\n- `allow-cancel-transcription`\n- `allow-youtube-status`\n- `allow-youtube-sign-in`\n- `allow-youtube-cancel-sign-in`\n- `allow-youtube-sign-out`\n- `allow-youtube-sync`\n- `allow-youtube-playlists`\n- `allow-youtube-playlist-tracks`\n- `allow-play-youtube-playlist`\n- `allow-youtube-match-candidates`\n- `allow-youtube-set-match`\n- `allow-youtube-auto-match`\n- `allow-youtube-report`\n- `allow-youtube-set-ready`\n- `allow-open-external`\n- `allow-sync-status`\n- `allow-sync-set-account`\n- `allow-sync-forget-account`\n- `allow-sync-now`\n- `allow-sync-set-options`\n- `allow-sync-log`\n- `allow-sync-devices`\n- `allow-sync-missing`\n- `allow-sync-download-missing`\n- `allow-sync-cancel-transfer`\n- `allow-sync-remove-uploads`\n- `allow-focus-status`\n- `allow-focus-settings`\n- `allow-set-focus-settings`\n- `allow-focus-session-start`\n- `allow-focus-session-pause`\n- `allow-focus-session-resume`\n- `allow-focus-session-end`"
+          "markdownDescription": "Everything the MusicCore UI needs: library, playlists, queue, playback control, lyrics, song recognition, YouTube playlists, Nextcloud sync and focus mode.\n#### This default permission set includes:\n\n- `allow-api-info`\n- `allow-list-folders`\n- `allow-add-folder`\n- `allow-pick-folder`\n- `allow-remove-folder`\n- `allow-android-audio-dirs`\n- `allow-system-insets`\n- `allow-remote-devices`\n- `allow-remote-watch`\n- `allow-remote-command`\n- `allow-remote-play-here`\n- `allow-request-audio-permission`\n- `allow-scan`\n- `allow-cancel-scan`\n- `allow-query-tracks`\n- `allow-query-track-ids`\n- `allow-get-tracks`\n- `allow-list-albums`\n- `allow-list-artists`\n- `allow-set-favorite`\n- `allow-list-playlists`\n- `allow-create-playlist`\n- `allow-rename-playlist`\n- `allow-delete-playlist`\n- `allow-playlist-items`\n- `allow-add-to-playlist`\n- `allow-remove-from-playlist`\n- `allow-move-in-playlist`\n- `allow-play-tracks`\n- `allow-play-playlist`\n- `allow-play-query`\n- `allow-enqueue`\n- `allow-queue-page`\n- `allow-queue-remove`\n- `allow-queue-move`\n- `allow-queue-clear`\n- `allow-queue-jump`\n- `allow-play`\n- `allow-pause`\n- `allow-toggle`\n- `allow-stop`\n- `allow-next`\n- `allow-previous`\n- `allow-seek`\n- `allow-set-volume`\n- `allow-set-shuffle`\n- `allow-set-repeat`\n- `allow-get-state`\n- `allow-set-eq`\n- `allow-set-sleep-timer`\n- `allow-get-lyrics`\n- `allow-refresh-lyrics`\n- `allow-import-lyrics`\n- `allow-remove-lyrics`\n- `allow-set-lyrics-offset`\n- `allow-set-lyrics-source`\n- `allow-get-lyrics-settings`\n- `allow-set-lyrics-settings`\n- `allow-identify-track`\n- `allow-apply-identity`\n- `allow-transcribe-lyrics`\n- `allow-cancel-transcription`\n- `allow-youtube-status`\n- `allow-youtube-sign-in`\n- `allow-youtube-cancel-sign-in`\n- `allow-youtube-sign-out`\n- `allow-youtube-sync`\n- `allow-youtube-playlists`\n- `allow-youtube-playlist-tracks`\n- `allow-play-youtube-playlist`\n- `allow-youtube-match-candidates`\n- `allow-youtube-set-match`\n- `allow-youtube-auto-match`\n- `allow-youtube-report`\n- `allow-youtube-set-ready`\n- `allow-open-external`\n- `allow-sync-status`\n- `allow-sync-set-account`\n- `allow-sync-forget-account`\n- `allow-sync-now`\n- `allow-sync-set-options`\n- `allow-sync-log`\n- `allow-sync-devices`\n- `allow-sync-missing`\n- `allow-sync-download-missing`\n- `allow-sync-cancel-transfer`\n- `allow-sync-remove-uploads`\n- `allow-focus-status`\n- `allow-focus-settings`\n- `allow-set-focus-settings`\n- `allow-focus-session-start`\n- `allow-focus-session-pause`\n- `allow-focus-session-resume`\n- `allow-focus-session-end`"
         }
       ]
     }

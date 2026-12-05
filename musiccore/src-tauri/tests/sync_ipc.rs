@@ -104,7 +104,7 @@ fn nextcloud_sync_between_app_and_phone() {
     let ev2 = events.clone();
     app.listen_any("musiccore://sync", move |e| ev2.lock().unwrap().push(e.payload().to_string()));
 
-    assert_eq!(ok("api_info", json!({}))["apiVersion"], json!("1.5.0"));
+    assert_eq!(ok("api_info", json!({}))["apiVersion"], json!("1.6.0"));
     assert!(ok("api_info", json!({}))["capabilities"].as_array().unwrap().contains(&json!("sync")));
 
     // The PC's library: a playlist and a favorite.

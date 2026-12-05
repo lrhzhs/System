@@ -852,7 +852,7 @@ impl Library {
         self.write_items(id, &items)
     }
 
-    fn tracks_by_uid(&self, uids: &[&str]) -> Result<HashMap<String, Track>> {
+    pub fn tracks_by_uid(&self, uids: &[&str]) -> Result<HashMap<String, Track>> {
         let mut map = HashMap::new();
         for chunk in uids.chunks(500) {
             let marks = vec!["?"; chunk.len()].join(",");

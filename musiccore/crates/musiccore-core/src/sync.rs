@@ -928,17 +928,44 @@ pub struct MissingSong {
 impl Library {
     /// Songs worth having on the other devices: in a playlist or a favorite.
     pub fn upload_candidates(&self) -> Result<Vec<UploadItem>> {
-        let mut st = self.conn.prepare(
-            "SELECT t.uid, t.path, t.size, t.title FROM tracks t
-             WHERE t.uid IN (SELECT ref FROM playlist_items WHERE kind='local')
-                OR t.uid IN (SELECT uid FROM stats WHERE favorite=1)
-             GROUP BY t.uid ORDER BY t.uid",
-        )?;
+        self.upload_list(false)
+    }
+
+    /// Every song of this device ("copy all songs between my devices").
+    pub fn upload_candidates_all(&self) -> Result<Vec<UploadItem>> {
+        self.upload_list(true)
+    }
+
+    fn upload_list(&self, all: bool) -> Result<Vec<UploadItem>> {
+        let filter = if all {
+            ""
+        } else {
+            "WHERE t.uid IN (SELECT ref FROM playlist_items WHERE kind='local')
+                OR t.uid IN (SELECT uid FROM stats WHERE favorite=1)"
+        };
+        let mut st = self.conn.prepare(&format!(
+            "SELECT t.uid, t.path, t.size, t.title FROM tracks t {filter} GROUP BY t.uid ORDER BY t.uid"
+        ))?;
         let v = st
             .query_map([], |r| {
                 let path: String = r.get(1)?;
                 let ext = std::path::Path::new(&path).extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
                 Ok(UploadItem { uid: r.get(0)?, path, size: r.get::<_, i64>(2)? as u64, ext, title: r.get(3)? })
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(v)
+    }
+
+    /// Songs the other devices have and this one does not (from their library indexes).
+    pub fn missing_from_devices(&self) -> Result<Vec<MissingSong>> {
+        let mut st = self.conn.prepare(
+            "SELECT r.uid, r.title, r.artist, r.ext, r.size FROM remote_tracks r
+             WHERE NOT EXISTS (SELECT 1 FROM tracks t WHERE t.uid = r.uid)
+             GROUP BY r.uid ORDER BY r.artist, r.title",
+        )?;
+        let v = st
+            .query_map([], |r| {
+                Ok(MissingSong { uid: r.get(0)?, title: r.get(1)?, artist: r.get(2)?, ext: r.get(3)?, size: r.get::<_, i64>(4)? as u64 })
             })?
             .collect::<rusqlite::Result<_>>()?;
         Ok(v)
@@ -1254,6 +1281,25 @@ mod tests {
         let up = a.lib.lock().unwrap().upload_candidates().unwrap();
         assert_eq!(up.iter().map(|u| u.uid.as_str()).collect::<Vec<_>>(), ["u1", "u2"]);
         assert_eq!(file_path("u1", "mp3"), "musiccore/files/u1.mp3");
+    }
+
+    #[test]
+    fn copy_all_lists() {
+        let (_srv, dav) = server();
+        let a = device("PC", &[("Blue Hour", "Aurora Fields", 200, "u1"), ("Night Drive", "Kerala Dust", 250, "u3")]);
+        let b = device("Phone", &[("Slow Rise", "Aurora Fields", 180, "u2"), ("Blue Hour", "Aurora Fields", 200, "u1")]);
+        // No playlists or favorites: the normal upload list is empty, "all" has everything.
+        assert!(a.lib.lock().unwrap().upload_candidates().unwrap().is_empty());
+        let all = a.lib.lock().unwrap().upload_candidates_all().unwrap();
+        assert_eq!(all.iter().map(|u| u.uid.as_str()).collect::<Vec<_>>(), ["u1", "u3"]);
+        sync_index(&a.lib, &dav, &a.me).unwrap();
+        sync_index(&b.lib, &dav, &b.me).unwrap();
+        sync_index(&a.lib, &dav, &a.me).unwrap();
+        // Each side lacks exactly what only the other has.
+        let on_b = b.lib.lock().unwrap().missing_from_devices().unwrap();
+        assert_eq!(on_b.iter().map(|m| (m.uid.as_str(), m.title.as_str())).collect::<Vec<_>>(), [("u3", "Night Drive")]);
+        let on_a = a.lib.lock().unwrap().missing_from_devices().unwrap();
+        assert_eq!(on_a.iter().map(|m| m.uid.as_str()).collect::<Vec<_>>(), ["u2"]);
         assert_eq!(file_path("u1", "../x"), "musiccore/files/u1.x");
     }
 

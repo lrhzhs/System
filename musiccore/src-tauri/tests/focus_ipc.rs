@@ -76,7 +76,7 @@ fn focus_mode_follows_the_timer() {
     app.listen_any("musiccore://focus", move |e| ev2.lock().unwrap().push(serde_json::from_str(e.payload()).unwrap()));
 
     let info = ok("api_info", json!({}));
-    assert_eq!(info["apiVersion"], json!("1.5.0"));
+    assert_eq!(info["apiVersion"], json!("1.6.0"));
     assert!(info["capabilities"].as_array().unwrap().contains(&json!("focus")));
 
     ok("add_folder", json!({ "path": music.to_string_lossy() }));

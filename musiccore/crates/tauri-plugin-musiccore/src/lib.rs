@@ -31,6 +31,7 @@ mod focus;
 mod lyrics;
 mod media;
 mod player;
+mod remote;
 mod secrets;
 mod sync;
 #[cfg(desktop)]
@@ -42,7 +43,7 @@ pub use player::{PlayerEvent, Snapshot, Status, PLAYER_EVENT, STATE_EVENT};
 
 /// Version of the public interface (commands, events, TS client). Semantic versioning:
 /// additions bump the minor, anything that could break a caller bumps the major.
-pub const API_VERSION: &str = "1.5.0";
+pub const API_VERSION: &str = "1.6.0";
 
 /// Requests from system media controls, handled on the pump thread.
 #[derive(Debug, Clone, Copy)]
@@ -96,6 +97,7 @@ pub struct MusicCore<R: Runtime> {
     pub(crate) yt: youtube::YouTubeSession,
     pub(crate) sync: sync::SyncSession,
     pub(crate) focus: focus::Focus,
+    pub(crate) remote: remote::Remote,
 }
 
 impl<R: Runtime> MusicCore<R> {
@@ -107,7 +109,7 @@ impl<R: Runtime> MusicCore<R> {
         self.covers.get_or_create(&key, || tags::read_cover(&path))
     }
 
-    fn handle_control(&self, c: Control) {
+    pub(crate) fn handle_control(&self, c: Control) {
         let p = &self.player;
         match c {
             Control::Play => p.play(),
@@ -179,6 +181,10 @@ impl Builder {
                 commands::remove_folder,
                 commands::android_audio_dirs,
                 commands::system_insets,
+                commands::remote_devices,
+                commands::remote_watch,
+                commands::remote_command,
+                commands::remote_play_here,
                 commands::request_audio_permission,
                 commands::scan,
                 commands::cancel_scan,
@@ -358,8 +364,10 @@ impl Builder {
                     yt,
                     sync,
                     focus: Default::default(),
+                    remote: Default::default(),
                 });
                 sync::start(app.clone(), sync_rx)?;
+                remote::start(app.clone())?;
 
                 // Keep YouTube data fresh (30-day rule) without the user opening the tab.
                 let handle = app.clone();

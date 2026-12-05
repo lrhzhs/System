@@ -51,6 +51,8 @@ struct Saved {
     user: String,
     device_name: String,
     upload_files: bool,
+    /// Copy every song between the devices: upload all, download what the others have.
+    copy_all: bool,
     last_sync: i64,
     last_error: Option<String>,
 }
@@ -65,6 +67,10 @@ pub struct SyncStatus {
     pub device_id: String,
     pub device_name: String,
     pub upload_files: bool,
+    /// Every song is copied between the devices (upload all, download all).
+    pub copy_all: bool,
+    /// Songs the other devices have and this one does not (yet).
+    pub from_other_devices: u32,
     /// The app password is kept by the system (Credential Manager / Android Keystore).
     pub secure_storage: bool,
     pub running: bool,
@@ -168,6 +174,8 @@ impl SyncSession {
             user: s.user,
             device_name: s.device_name,
             upload_files: s.upload_files,
+            copy_all: s.copy_all,
+            from_other_devices: lock(lib).missing_from_devices().map(|v| v.len() as u32).unwrap_or(0),
             secure_storage: self.store.secure(),
             running: self.running.load(Ordering::Relaxed),
             last_sync: s.last_sync,
@@ -176,7 +184,18 @@ impl SyncSession {
         }
     }
 
-    fn dav(&self, lib: &Mutex<Library>) -> Result<Option<Dav>> {
+    /// This device's name for the other devices.
+    pub(crate) fn device_name(lib: &Mutex<Library>) -> String {
+        Self::saved(lib).device_name
+    }
+
+    /// Server and user, if sync is set up (no password lookup: cheap to call often).
+    pub(crate) fn account(lib: &Mutex<Library>) -> Option<(String, String)> {
+        let s = Self::saved(lib);
+        (!s.server.is_empty() && !s.user.is_empty()).then_some((s.server, s.user))
+    }
+
+    pub(crate) fn dav(&self, lib: &Mutex<Library>) -> Result<Option<Dav>> {
         let s = Self::saved(lib);
         match self.store.get() {
             Some(pw) if !s.server.is_empty() && !s.user.is_empty() => Ok(Some(Dav::new(&s.server, &s.user, &pw)?)),
@@ -220,7 +239,13 @@ impl SyncSession {
         Ok(())
     }
 
-    pub fn set_options(&self, lib: &Mutex<Library>, device_name: Option<String>, upload_files: Option<bool>) -> Result<()> {
+    pub fn set_options(
+        &self,
+        lib: &Mutex<Library>,
+        device_name: Option<String>,
+        upload_files: Option<bool>,
+        copy_all: Option<bool>,
+    ) -> Result<()> {
         let mut s = Self::saved(lib);
         let mut changed = false;
         if let Some(n) = device_name {
@@ -232,6 +257,13 @@ impl SyncSession {
             changed |= u != s.upload_files;
             s.upload_files = u;
             if !u {
+                self.cancel_transfer();
+            }
+        }
+        if let Some(c) = copy_all {
+            changed |= c != s.copy_all;
+            s.copy_all = c;
+            if !c {
                 self.cancel_transfer();
             }
         }
@@ -275,8 +307,9 @@ impl SyncSession {
     }
 
     /// Is there anything to do? (A change here, or the shared file changed.)
-    fn worth_it(&self, dav: &Dav) -> bool {
-        if self.dirty.load(Ordering::Relaxed) {
+    fn worth_it(&self, lib: &Mutex<Library>, dav: &Dav) -> bool {
+        // Copying all songs: the other devices' libraries may have grown; always look.
+        if self.dirty.load(Ordering::Relaxed) || Self::saved(lib).copy_all {
             return true;
         }
         let seen = lock(&self.seen_etag).clone();
@@ -291,7 +324,7 @@ impl SyncSession {
         let mc = app.state::<MusicCore<R>>();
         let Some(dav) = self.dav(&mc.lib)? else { return Ok(None) };
         let _one = lock(&self.run);
-        if only_if_needed && !self.worth_it(&dav) {
+        if only_if_needed && !self.worth_it(&mc.lib, &dav) {
             return Ok(None);
         }
         self.running.store(true, Ordering::Relaxed);
@@ -339,8 +372,16 @@ impl SyncSession {
         }
         cs::sync_index(&mc.lib, dav, &me)?;
         *lock(&self.seen_etag) = dav.etag(STATE_FILE).ok().flatten();
-        if Self::saved(&mc.lib).upload_files {
+        let saved = Self::saved(&mc.lib);
+        if saved.upload_files || saved.copy_all {
             self.upload(app, mc, dav)?;
+        }
+        if saved.copy_all {
+            let todo = self.available(mc, dav, None)?;
+            if !todo.is_empty() {
+                let cancel = self.begin_download(&todo);
+                self.fetch(app, dav, todo, cancel);
+            }
         }
         Ok(out)
     }
@@ -372,11 +413,20 @@ impl SyncSession {
         }
     }
 
-    /// Uploads the songs of playlists and favorites that the Nextcloud does not have yet.
+    /// Uploads the songs the Nextcloud does not have yet: those of playlists and favorites,
+    /// or all of them when every song is copied between the devices.
     fn upload<R: Runtime>(&self, app: &AppHandle<R>, mc: &MusicCore<R>, dav: &Dav) -> Result<()> {
         let there: HashSet<String> = dav.list(FILES_DIR)?.into_iter().filter(|e| !e.dir).map(|e| e.name).collect();
-        let todo: Vec<_> = lock(&mc.lib)
-            .upload_candidates()?
+        let all = Self::saved(&mc.lib).copy_all;
+        let candidates = {
+            let l = lock(&mc.lib);
+            if all {
+                l.upload_candidates_all()?
+            } else {
+                l.upload_candidates()?
+            }
+        };
+        let todo: Vec<_> = candidates
             .into_iter()
             .filter(|u| !there.contains(file_path(&u.uid, &u.ext).trim_start_matches(&format!("{FILES_DIR}/"))))
             .filter(|u| Path::new(&u.path).is_file())
@@ -393,7 +443,12 @@ impl SyncSession {
         let mut base = 0u64;
         let mut result = Ok(());
         for u in &todo {
-            if cancel.load(Ordering::Relaxed) || !Self::saved(&mc.lib).upload_files {
+            if cancel.load(Ordering::Relaxed)
+                || !{
+                    let s = Self::saved(&mc.lib);
+                    s.upload_files || s.copy_all
+                }
+            {
                 break;
             }
             self.progress(app, &mut last, |t| t.title = u.title.clone());
@@ -442,6 +497,31 @@ impl SyncSession {
             .collect()
     }
 
+    /// Missing songs whose file another device uploaded: of a playlist, or (None) every song the
+    /// other devices have. With the file's name in the Nextcloud and its size.
+    fn available<R: Runtime>(&self, mc: &MusicCore<R>, dav: &Dav, playlist: Option<&str>) -> Result<Vec<(cs::MissingSong, String, u64)>> {
+        let files: Vec<(String, u64)> = dav.list(FILES_DIR)?.into_iter().filter(|e| !e.dir).map(|e| (e.name, e.size)).collect();
+        let songs = {
+            let l = lock(&mc.lib);
+            match playlist {
+                Some(p) => l.missing_songs(Some(p))?,
+                None => l.missing_from_devices()?,
+            }
+        };
+        Ok(songs
+            .into_iter()
+            .filter_map(|s| {
+                let f = files.iter().find(|(n, _)| n.split('.').next() == Some(s.uid.as_str()))?;
+                Some((s, f.0.clone(), f.1))
+            })
+            .collect())
+    }
+
+    fn begin_download(&self, todo: &[(cs::MissingSong, String, u64)]) -> Arc<AtomicBool> {
+        let total_bytes = todo.iter().map(|t| t.2).sum();
+        self.begin(Transfer { kind: "download", done: 0, total: todo.len() as u32, bytes: 0, total_bytes, title: String::new() })
+    }
+
     /// Downloads the playlist's missing songs that another device uploaded, into the
     /// MusicCore download folder, then scans it. Returns how many will be downloaded.
     pub fn download_missing<R: Runtime>(&self, app: &AppHandle<R>, playlist: &str) -> Result<u32> {
@@ -450,84 +530,86 @@ impl SyncSession {
         if lock(&self.transfer).is_some() {
             return Err(Error::Other("syncTransferRunning".into()));
         }
-        let files: Vec<(String, u64)> = dav.list(FILES_DIR)?.into_iter().filter(|e| !e.dir).map(|e| (e.name, e.size)).collect();
-        let todo: Vec<(cs::MissingSong, String, u64)> = lock(&mc.lib)
-            .missing_songs(Some(playlist))?
-            .into_iter()
-            .filter_map(|s| {
-                let f = files.iter().find(|(n, _)| n.split('.').next() == Some(s.uid.as_str()))?;
-                Some((s, f.0.clone(), f.1))
-            })
-            .collect();
+        let todo = self.available(&mc, &dav, Some(playlist))?;
         if todo.is_empty() {
             return Ok(0);
         }
-        let dir = download_dir(app)?;
-        std::fs::create_dir_all(&dir).map_err(musiccore_core::Error::from)?;
         let n = todo.len() as u32;
-        let total_bytes = todo.iter().map(|t| t.2).sum();
-        let cancel = self.begin(Transfer { kind: "download", done: 0, total: n, bytes: 0, total_bytes, title: String::new() });
+        let cancel = self.begin_download(&todo);
         let app = app.clone();
         std::thread::Builder::new()
             .name("musiccore-download".into())
-            .spawn(move || {
-                let mc = app.state::<MusicCore<R>>();
-                let me = &mc.sync;
-                let mut last = Instant::now() - Duration::from_secs(1);
-                let (mut done, mut base) = (0u32, 0u64);
-                let mut failed = None;
-                for (song, name, size) in &todo {
-                    if cancel.load(Ordering::Relaxed) {
-                        break;
-                    }
-                    let title = if song.title.is_empty() { name.clone() } else { song.title.clone() };
-                    me.progress(&app, &mut last, |t| t.title = title.clone());
-                    let ext = name.rsplit('.').next().unwrap_or("bin");
-                    let dest = unique_path(&dir, &song.artist, &song.title, &song.uid, ext);
-                    let r = dav.download(&format!("{FILES_DIR}/{name}"), &dest, &cancel, &mut |b| {
-                        me.progress(&app, &mut last, |t| t.bytes = base + b);
-                    });
-                    match r {
-                        Ok(()) => {
-                            done += 1;
-                            base += size;
-                            me.progress(&app, &mut last, |t| t.done = done);
-                        }
-                        Err(musiccore_core::Error::Other(c)) if c == "cancelled" => break,
-                        Err(e) => {
-                            failed = Some(code(&Error::Core(e)));
-                            break;
-                        }
-                    }
-                }
-                me.end();
-                {
-                    let l = lock(&mc.lib);
-                    if done > 0 {
-                        let _ = l.sync_log_add("download", "", &done.to_string());
-                    }
-                    if let Some(c) = &failed {
-                        let _ = l.sync_log_add("error", "", c);
-                    }
-                }
-                if done > 0 {
-                    let folder = dir.to_string_lossy().to_string();
-                    let known = lock(&mc.lib).folders().map(|f| f.iter().any(|x| x.path == folder)).unwrap_or(false);
-                    if known || lock(&mc.lib).add_folder(&folder).is_ok() {
-                        // Wait for a running scan, then scan (the new files keep their uids).
-                        for _ in 0..600 {
-                            if lock(&mc.scan_cancel).is_none() {
-                                break;
-                            }
-                            std::thread::sleep(Duration::from_millis(500));
-                        }
-                        let _ = crate::commands::start_scan(app.clone());
-                    }
-                }
-                let _ = app.emit(SYNC_EVENT, me.status(&mc.lib));
-            })
+            .spawn(move || app.state::<MusicCore<R>>().sync.fetch(&app, &dav, todo, cancel))
             .map_err(|e| Error::Other(e.to_string()))?;
         Ok(n)
+    }
+
+    /// Downloads songs into the MusicCore download folder (adds it to the library), then
+    /// scans. Runs on the calling thread; `begin_download` must have been called.
+    fn fetch<R: Runtime>(&self, app: &AppHandle<R>, dav: &Dav, todo: Vec<(cs::MissingSong, String, u64)>, cancel: Arc<AtomicBool>) {
+        let mc = app.state::<MusicCore<R>>();
+        let dir = match download_dir(app)
+            .and_then(|d| std::fs::create_dir_all(&d).map(|_| d).map_err(|e| musiccore_core::Error::from(e).into()))
+        {
+            Ok(d) => d,
+            Err(e) => {
+                self.end();
+                let _ = lock(&mc.lib).sync_log_add("error", "", &code(&e));
+                return;
+            }
+        };
+        let mut last = Instant::now() - Duration::from_secs(1);
+        let (mut done, mut base) = (0u32, 0u64);
+        let mut failed = None;
+        for (song, name, size) in &todo {
+            if cancel.load(Ordering::Relaxed) {
+                break;
+            }
+            let title = if song.title.is_empty() { name.clone() } else { song.title.clone() };
+            self.progress(app, &mut last, |t| t.title = title.clone());
+            let ext = name.rsplit('.').next().unwrap_or("bin");
+            let dest = unique_path(&dir, &song.artist, &song.title, &song.uid, ext);
+            let r = dav.download(&format!("{FILES_DIR}/{name}"), &dest, &cancel, &mut |b| {
+                self.progress(app, &mut last, |t| t.bytes = base + b);
+            });
+            match r {
+                Ok(()) => {
+                    done += 1;
+                    base += size;
+                    self.progress(app, &mut last, |t| t.done = done);
+                }
+                Err(musiccore_core::Error::Other(c)) if c == "cancelled" => break,
+                Err(e) => {
+                    failed = Some(code(&Error::Core(e)));
+                    break;
+                }
+            }
+        }
+        self.end();
+        {
+            let l = lock(&mc.lib);
+            if done > 0 {
+                let _ = l.sync_log_add("download", "", &done.to_string());
+            }
+            if let Some(c) = &failed {
+                let _ = l.sync_log_add("error", "", c);
+            }
+        }
+        if done > 0 {
+            let folder = dir.to_string_lossy().to_string();
+            // Already in the library (also as part of a library folder, e.g. Music\MusicCore inside Music)?
+            let known = lock(&mc.lib).folders().map(|f| f.iter().any(|x| dir.starts_with(Path::new(&x.path)))).unwrap_or(false);
+            if known || lock(&mc.lib).add_folder(&folder).is_ok() {
+                // Scan (the new files keep their uids); if a scan is running, start one after it.
+                for _ in 0..600 {
+                    if crate::commands::start_scan(app.clone()).is_ok() {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(500));
+                }
+            }
+        }
+        let _ = app.emit(SYNC_EVENT, self.status(&mc.lib));
     }
 
     /// Deletes the music files this account uploaded (the folder `musiccore/files`).
@@ -554,7 +636,7 @@ fn forget_cloud_state(lib: &Mutex<Library>) -> Result<()> {
     Ok(())
 }
 
-fn platform() -> &'static str {
+pub(crate) fn platform() -> &'static str {
     if cfg!(target_os = "android") {
         "android"
     } else if cfg!(windows) {
