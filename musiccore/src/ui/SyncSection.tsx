@@ -140,12 +140,22 @@ export function SyncSection() {
           <p className="mc-muted">{t(s.secureStorage ? "syncSecure" : "syncNotSecure")}</p>
 
           <label className="mc-check">
-            <input type="checkbox" checked={s.uploadFiles} disabled={busy} onChange={(e) => act(mc.syncSetOptions({ uploadFiles: e.target.checked }))} />
+            <input type="checkbox" checked={s.copyAll} disabled={busy} onChange={(e) => act(mc.syncSetOptions({ copyAll: e.target.checked }))} />
             <span>
-              {t("syncUpload")}
-              <span className="mc-muted mc-block">{t("syncUploadHint")}</span>
+              <b>{t("syncCopyAll")}</b>
+              <span className="mc-muted mc-block">{t("syncCopyAllHint")}</span>
             </span>
           </label>
+          {s.copyAll && s.fromOtherDevices > 0 && <p className="mc-muted">{t("syncFromOthers", { n: s.fromOtherDevices })}</p>}
+          {!s.copyAll && (
+            <label className="mc-check">
+              <input type="checkbox" checked={s.uploadFiles} disabled={busy} onChange={(e) => act(mc.syncSetOptions({ uploadFiles: e.target.checked }))} />
+              <span>
+                {t("syncUpload")}
+                <span className="mc-muted mc-block">{t("syncUploadHint")}</span>
+              </span>
+            </label>
+          )}
           {transfer && (
             <div className="mc-sync-transfer">
               <span className="mc-ellipsis">

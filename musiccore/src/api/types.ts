@@ -211,7 +211,33 @@ export interface MusicCoreEvents {
   syncTransfer: SyncTransfer;
   /** v1.4: focus mode changed (session started/ended, paused, settings). */
   focus: FocusStatus;
+  /** v1.6: what the other devices play changed. */
+  remote: RemoteNow[];
 }
+
+/** v1.6: another device's player (same Nextcloud as sync). */
+export interface RemoteNow {
+  id: string;
+  name: string;
+  platform: string;
+  status: "playing" | "paused" | "stopped";
+  /** Content id of the song (the same file has the same uid on every device). */
+  uid: string | null;
+  title: string;
+  artist: string;
+  album: string;
+  durationMs: number;
+  positionMs: number;
+  /** When positionMs was taken (ms since 1970, that device's clock). */
+  at: number;
+  /** That device shows its devices view. */
+  watching: boolean;
+  doneCmd: number;
+  /** The same song on this device, if it is here ("continue here"). */
+  localTrackId: number | null;
+}
+
+export type RemoteCommand = "play" | "pause" | "toggle" | "next" | "previous";
 
 // ------------------------------------------------------------- lyrics (v1.1)
 
@@ -337,6 +363,10 @@ export interface SyncStatus {
   deviceName: string;
   /** Music files of playlists and favorites are uploaded (off unless the user turns it on). */
   uploadFiles: boolean;
+  /** v1.6: every song is copied between the devices (all uploaded, the others' downloaded). */
+  copyAll: boolean;
+  /** v1.6: songs the other devices have and this one does not (yet). */
+  fromOtherDevices: number;
   /** The app password is kept by Windows Credential Manager / Android Keystore. */
   secureStorage: boolean;
   running: boolean;

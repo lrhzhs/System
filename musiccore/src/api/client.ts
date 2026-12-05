@@ -9,6 +9,8 @@ import type {
   FocusStatus,
   Folder,
   Insets,
+  RemoteCommand,
+  RemoteNow,
   IdentifyCandidate,
   Lyrics,
   LyricsSettings,
@@ -43,7 +45,7 @@ import type {
 } from "./types";
 
 /** Version of this interface. Major = breaking change; FocusForest checks it with `isCompatible`. */
-export const MUSICCORE_API_VERSION = "1.5.0";
+export const MUSICCORE_API_VERSION = "1.6.0";
 
 export function isCompatible(required: string, actual: string = MUSICCORE_API_VERSION): boolean {
   const [rMaj, rMin = 0] = required.split(".").map(Number);
@@ -100,6 +102,7 @@ export class MusicCore {
       listen<SyncStatus>("musiccore://sync", (e) => this.emit("sync", e.payload)),
       listen<SyncTransfer>("musiccore://sync-transfer", (e) => this.emit("syncTransfer", e.payload)),
       listen<FocusStatus>("musiccore://focus", (e) => this.emit("focus", e.payload)),
+      listen<RemoteNow[]>("musiccore://remote", (e) => this.emit("remote", e.payload)),
     ]);
   }
 
@@ -241,8 +244,8 @@ export class MusicCore {
   /** Stops syncing on this device. Deletes nothing (neither here nor in the Nextcloud). */
   syncForgetAccount = () => call<SyncStatus>("sync_forget_account");
   syncNow = () => call<SyncStatus>("sync_now");
-  syncSetOptions = (options: { deviceName?: string; uploadFiles?: boolean }) =>
-    call<SyncStatus>("sync_set_options", { deviceName: options.deviceName, uploadFiles: options.uploadFiles });
+  syncSetOptions = (options: { deviceName?: string; uploadFiles?: boolean; copyAll?: boolean }) =>
+    call<SyncStatus>("sync_set_options", { deviceName: options.deviceName, uploadFiles: options.uploadFiles, copyAll: options.copyAll });
   syncLog = (limit = 100) => call<SyncLogEntry[]>("sync_log", { limit });
   syncDevices = () => call<SyncDevice[]>("sync_devices");
   syncMissing = (playlistId: string) => call<MissingSong[]>("sync_missing", { playlistId });
@@ -251,6 +254,17 @@ export class MusicCore {
   syncCancelTransfer = () => call<void>("sync_cancel_transfer");
   /** Deletes the uploaded music files from the Nextcloud and turns uploading off. */
   syncRemoveUploads = () => call<SyncStatus>("sync_remove_uploads");
+
+  // ------------------------------------------------------- other devices (v1.6)
+
+  /** What the other devices (same Nextcloud) play. Updates come as the `remote` event. */
+  remoteDevices = () => call<RemoteNow[]>("remote_devices");
+  /** Call with true while a devices view is shown (faster updates, here and there), false after. */
+  remoteWatch = (on: boolean) => call<void>("remote_watch", { on });
+  /** Remote control of another device. Arrives there within a few seconds. */
+  remoteCommand = (device: string, cmd: RemoteCommand) => call<void>("remote_command", { device, cmd });
+  /** Continues another device's song here (at its position) and pauses it there. */
+  remotePlayHere = (device: string) => call<void>("remote_play_here", { device });
 
   // --------------------------------------------------- focus mode (v1.4)
   // The host app reports its timer; MusicCore does what the user's rules say.

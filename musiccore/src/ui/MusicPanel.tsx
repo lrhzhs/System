@@ -6,6 +6,7 @@ import { getLanguage, setLanguage, translate, type Lang, type TextKey } from "..
 import { MusicCtx, type Ctx } from "./context";
 import { usePlayer } from "./hooks";
 import { Icon, type IconName } from "./icons";
+import { DevicesView } from "./DevicesView";
 import { IdentifyDialog } from "./IdentifyDialog";
 import { LibraryView, type LibraryMode } from "./LibraryView";
 import { LyricsView } from "./LyricsView";
@@ -32,7 +33,7 @@ export interface MusicPanelProps {
   youtubeDock?: boolean;
 }
 
-type Tab = LibraryMode | "playlists" | "youtube" | "queue" | "settings";
+type Tab = LibraryMode | "playlists" | "youtube" | "queue" | "devices" | "settings";
 const LIB_TABS: { id: LibraryMode; key: TextKey }[] = [
   { id: "songs", key: "songs" },
   { id: "albums", key: "albums" },
@@ -70,6 +71,7 @@ const TABS: { id: Tab; key: TextKey }[] = [
   { id: "playlists", key: "playlists" },
   { id: "youtube", key: "youtube" },
   { id: "queue", key: "queue" },
+  { id: "devices", key: "devices" },
   { id: "settings", key: "settings" },
 ];
 
@@ -147,6 +149,14 @@ export function MusicPanel({ client, lang: hostLang, className = "", youtubeDock
                     <h2 className="mc-phone-title">{translate(lang, TABS.find((x) => x.id === tab)!.key)}</h2>
                   )}
                   <button
+                    className={"mc-icon-btn" + (tab === "devices" ? " on" : "")}
+                    aria-label={translate(lang, "devices")}
+                    title={translate(lang, "devices")}
+                    onClick={() => go("devices")}
+                  >
+                    <Icon name="devices" size={22} />
+                  </button>
+                  <button
                     className={"mc-icon-btn" + (tab === "settings" ? " on" : "")}
                     aria-label={translate(lang, "settings")}
                     title={translate(lang, "settings")}
@@ -170,6 +180,7 @@ export function MusicPanel({ client, lang: hostLang, className = "", youtubeDock
                 {tab === "playlists" && <PlaylistsView currentTrackId={currentId} />}
                 {tab === "youtube" && <YouTubeView currentTrackId={currentId} />}
                 {tab === "queue" && <QueueView snap={snap} />}
+                {tab === "devices" && <DevicesView />}
                 {tab === "settings" && (
                   <SettingsView
                     snap={snap}
