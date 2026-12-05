@@ -5,6 +5,7 @@ import { useAction, useMc, useT } from "./context";
 import { Icon } from "./icons";
 import { TrackRow } from "./TrackRow";
 import { VirtualList } from "./VirtualList";
+import { YouTubeLinkPlayer } from "./YouTubeLink";
 import { errorText, GOOGLE_PERMISSIONS, GOOGLE_PRIVACY, isPlayable, safeThumb, YT_TERMS } from "./yt";
 
 const ROW = 52;
@@ -22,16 +23,22 @@ export function YouTubeView({ currentTrackId }: { currentTrackId: number | null 
     return mc.on("youtubeSync", () => reload());
   }, [mc, reload]);
 
-  if (!status) return <div className="mc-view" />;
-  if (!status.configured)
-    return (
-      <div className="mc-view mc-pad">
-        <p className="mc-note">{t("ytNotConfigured")}</p>
-      </div>
-    );
-  if (!status.signedIn) return <Connect status={status} onStatus={setStatus} />;
-  if (open) return <YtPlaylistDetail playlist={open} onBack={() => setOpen(null)} currentTrackId={currentTrackId} />;
-  return <Account status={status} onStatus={setStatus} onOpen={setOpen} />;
+  if (status?.signedIn && open) return <YtPlaylistDetail playlist={open} onBack={() => setOpen(null)} currentTrackId={currentTrackId} />;
+  // Playing a pasted link needs no sign-in; the account part (own playlists) comes below it.
+  return (
+    <div className="mc-view">
+      <YouTubeLinkPlayer />
+      {!status ? null : !status.configured ? (
+        <div className="mc-pad">
+          <p className="mc-note">{t("ytNotConfigured")}</p>
+        </div>
+      ) : !status.signedIn ? (
+        <Connect status={status} onStatus={setStatus} />
+      ) : (
+        <Account status={status} onStatus={setStatus} onOpen={setOpen} />
+      )}
+    </div>
+  );
 }
 
 /** Opens a link in the system browser (Tauri does not open new windows). */

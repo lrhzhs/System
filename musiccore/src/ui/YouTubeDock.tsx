@@ -20,6 +20,15 @@ export function youtubeEmbedUrl(videoId: string, startMs: number, autoplay: bool
   );
 }
 
+/** Embed URL for a pasted link: a video (optionally inside its playlist) or a whole playlist. */
+export function linkEmbedUrl(link: { video: string | null; list: string | null; start: number }): string {
+  const origin = typeof location !== "undefined" && /^https?:/.test(location.origin) ? `&origin=${encodeURIComponent(location.origin)}` : "";
+  const path = link.video ? encodeURIComponent(link.video) : "videoseries";
+  const list = link.list ? `&list=${encodeURIComponent(link.list)}` : "";
+  const start = link.video && link.start > 0 ? `&start=${link.start}` : "";
+  return `${EMBED_ORIGIN}/embed/${path}?enablejsapi=1&playsinline=1&rel=0&iv_load_policy=3&autoplay=1${list}${start}${origin}`;
+}
+
 export interface YouTubeDockProps {
   /** Client to use; defaults to the window-wide instance. */
   client?: MusicCore;
