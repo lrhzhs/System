@@ -3,6 +3,7 @@ import type { AlbumRow, ArtistRow, SortKey, Track, TrackQuery } from "../api/typ
 import { Cover } from "./Cover";
 import { useAction, useMc, useT } from "./context";
 import { useDebounced, usePaged } from "./hooks";
+import { GetMusic } from "./GetMusic";
 import { Icon } from "./icons";
 import { TrackRow } from "./TrackRow";
 import { VirtualGrid, VirtualList } from "./VirtualList";
@@ -116,7 +117,7 @@ function SongsView({
         </button>
       </div>
       {list.total === 0 ? (
-        <p className="mc-empty">{search || favs || filter ? "—" : t("emptyLibrary")}</p>
+        search || favs || filter ? <p className="mc-empty">—</p> : <GetMusic />
       ) : (
         <VirtualList
           count={list.total ?? 0}
@@ -152,7 +153,7 @@ function AlbumsView({ search, searchBox, onOpen }: { search: string; searchBox: 
         {searchBox}
         <span className="mc-muted">{albums ? t("albumsCount", { n: albums.length }) : ""}</span>
       </div>
-      {albums?.length === 0 && <p className="mc-empty">{search ? "—" : t("emptyLibrary")}</p>}
+      {albums?.length === 0 && (search ? <p className="mc-empty">—</p> : <GetMusic />)}
       <VirtualGrid
         count={albums?.length ?? 0}
         minWidth={140}
@@ -189,7 +190,7 @@ function ArtistsView({ search, searchBox, onOpen }: { search: string; searchBox:
   return (
     <div className="mc-view">
       <div className="mc-toolbar">{searchBox}</div>
-      {artists?.length === 0 && <p className="mc-empty">{search ? "—" : t("emptyLibrary")}</p>}
+      {artists?.length === 0 && (search ? <p className="mc-empty">—</p> : <GetMusic />)}
       <VirtualList
         count={list.length}
         rowHeight={ROW}

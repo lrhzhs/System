@@ -3,6 +3,7 @@ import type { YtStatus, ApiInfo, EqSettings, Folder, LyricsSettingsView, PlayerS
 import { locale, type Lang } from "../i18n";
 import { useAction, useMc, useT } from "./context";
 import { useDebounced } from "./hooks";
+import { useGetMusic } from "./GetMusic";
 import { Icon } from "./icons";
 import { ExtLink } from "./YouTubeView";
 import { FocusSection } from "./FocusSection";
@@ -76,6 +77,7 @@ function FoldersSection() {
   const [progress, setProgress] = useState<ScanProgress | null>(null);
   const [report, setReport] = useState<ScanReport | null>(null);
   const android = info?.platform === "android";
+  const getMusic = useGetMusic();
 
   const reload = () => mc.listFolders().then(setFolders, (e) => toast(String(e)));
   useEffect(() => {
@@ -149,12 +151,17 @@ function FoldersSection() {
             ))}
         </div>
       )}
-      <div className="mc-row-inline">
-        {!android && (
-          <button className="mc-btn mc-primary" onClick={() => run(mc.pickFolder().then((p) => p && add(p)))}>
-            <Icon name="plus" size={16} /> {t("addFolder")}
+      <div className="mc-folder-actions">
+        {android && (
+          <button className="mc-btn mc-primary" disabled={getMusic.busy} onClick={getMusic.findPhone}>
+            <Icon name="search" size={16} /> {t("findPhoneMusic")}
           </button>
         )}
+        <button className={"mc-btn" + (android ? "" : " mc-primary")} disabled={getMusic.busy} onClick={getMusic.choose}>
+          <Icon name="plus" size={16} /> {t(android ? "chooseFolder" : "addFolder")}
+        </button>
+      </div>
+      <div className="mc-row-inline">
         <form
           className="mc-inline-form"
           onSubmit={(e) => {

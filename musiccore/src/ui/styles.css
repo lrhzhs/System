@@ -1269,3 +1269,222 @@
   flex: none;
   margin-top: 3px;
 }
+
+/* ------------------------------------------------------- phone layout */
+/* The host sets --mc-safe-* to the space system bars take (Android edge-to-edge); 0 elsewhere. */
+.mc {
+  padding: var(--mc-safe-top, 0px) var(--mc-safe-right, 0px) 0 var(--mc-safe-left, 0px);
+}
+.mc > .mc-bar:last-child {
+  padding-bottom: calc(8px + var(--mc-safe-bottom, 0px));
+}
+.mc-phone-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 0 4px;
+  border-bottom: 1px solid var(--mc-border);
+  min-height: 48px;
+}
+.mc-phone-head .mc-tabs {
+  flex: 1;
+  border-bottom: 0;
+  padding: 0;
+}
+.mc-phone-head .mc-icon-btn {
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+}
+.mc-phone-head .mc-icon-btn.on {
+  color: var(--mc-accent);
+}
+.mc-phone-title {
+  margin: 0;
+  padding: 0 10px;
+  font-size: 18px;
+  font-weight: 650;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-subtabs button {
+  padding: 10px 12px 12px;
+  font-size: 15px;
+}
+.mc-bnav {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--mc-panel);
+  border-top: 1px solid var(--mc-border);
+  padding-bottom: var(--mc-safe-bottom, 0px);
+}
+.mc-bnav button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 2px 8px;
+  background: none;
+  border: 0;
+  color: var(--mc-muted);
+}
+.mc-bnav button.on {
+  color: var(--mc-accent);
+}
+.mc-bnav-ico {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 28px;
+  border-radius: 999px;
+}
+.mc-bnav button.on .mc-bnav-ico {
+  background: color-mix(in srgb, var(--mc-accent) 16%, transparent);
+}
+.mc-bnav-dot {
+  position: absolute;
+  top: -3px;
+  left: 34px;
+  font-size: 10px;
+  line-height: 15px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--mc-pop);
+  color: var(--mc-text);
+}
+.mc-bnav-label {
+  font-size: 11.5px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Phones: inputs at 16px so Android does not zoom in on focus; bigger touch targets. */
+.mc-phone input,
+.mc-phone select {
+  font-size: 16px;
+}
+.mc-phone .mc-icon-btn {
+  min-width: 40px;
+  min-height: 40px;
+}
+.mc-phone .mc-btn {
+  min-height: 40px;
+}
+.mc-phone .mc-search {
+  max-width: none;
+}
+
+/* ------------------------------------------------- get music (empty) */
+.mc-getmusic {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--mc-muted);
+}
+.mc-getmusic p {
+  margin: 0;
+  max-width: 420px;
+}
+.mc-getmusic .mc-btn {
+  min-width: 240px;
+  justify-content: center;
+}
+.mc-folder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+/* -------------------------------------------------- YouTube link player */
+.mc-ytlink {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--mc-border);
+}
+.mc-ytlink p {
+  margin: 0;
+}
+.mc-ytlink .mc-inline-form input {
+  flex: 1;
+}
+.mc-ytlink-player {
+  position: relative;
+  width: 100%;
+  max-width: 720px;
+  aspect-ratio: 16 / 9;
+  max-height: 45vh;
+  background: #000;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.mc-ytlink-player iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+.mc-ytlink-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  background: rgba(0, 0, 0, 0.6) !important;
+  color: #fff;
+}
+.mc-ytlink-recent {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mc-ytlink-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.mc-ytlink-chip {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 92px;
+  padding: 4px;
+  background: var(--mc-sunk);
+  border: 1px solid var(--mc-border);
+  border-radius: 10px;
+  font-size: 12px;
+  color: var(--mc-muted);
+}
+.mc-ytlink-chip img,
+.mc-ytlink-chip .mc-ico {
+  width: 84px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.mc-ytlink-chip .mc-ico {
+  padding: 12px;
+  background: var(--mc-pop);
+}
+.mc-phone .mc-row-inline > .mc-inline-form {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.mc-phone .mc-inline-form input {
+  flex: 1;
+  min-width: 0;
+}

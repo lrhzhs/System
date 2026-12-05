@@ -1,9 +1,11 @@
+import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getMusicCore, type MusicCore } from "../api/client";
 import type { Track } from "../api/types";
 import { getLanguage, setLanguage, translate, type Lang, type TextKey } from "../i18n";
 import { MusicCtx, type Ctx } from "./context";
 import { usePlayer } from "./hooks";
+import { Icon, type IconName } from "./icons";
 import { IdentifyDialog } from "./IdentifyDialog";
 import { LibraryView, type LibraryMode } from "./LibraryView";
 import { LyricsView } from "./LyricsView";
@@ -31,6 +33,36 @@ export interface MusicPanelProps {
 }
 
 type Tab = LibraryMode | "playlists" | "youtube" | "queue" | "settings";
+const LIB_TABS: { id: LibraryMode; key: TextKey }[] = [
+  { id: "songs", key: "songs" },
+  { id: "albums", key: "albums" },
+  { id: "artists", key: "artists" },
+];
+/** Phone layout: bottom navigation. Settings sits in the top bar. */
+const PHONE_NAV: { id: Tab | "library"; key: TextKey; icon: IconName }[] = [
+  { id: "library", key: "library", icon: "library" },
+  { id: "playlists", key: "playlists", icon: "playlist" },
+  { id: "youtube", key: "youtube", icon: "youtube" },
+  { id: "queue", key: "queue", icon: "queue" },
+];
+/** Below this width (px) the panel uses the phone layout. */
+const NARROW = 640;
+
+/** True while the element is narrower than `NARROW` (follows the panel, not the window). */
+function useNarrow(el: React.RefObject<HTMLElement | null>): boolean {
+  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.innerWidth < NARROW);
+  useEffect(() => {
+    const node = el.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => setNarrow(e.contentRect.width < NARROW));
+    ro.observe(node);
+    return () => ro.disconnect();
+  }, [el]);
+  return narrow;
+}
+
+const isLibTab = (t: Tab): t is LibraryMode => t === "songs" || t === "albums" || t === "artists";
+
 const TABS: { id: Tab; key: TextKey }[] = [
   { id: "songs", key: "songs" },
   { id: "albums", key: "albums" },
@@ -50,6 +82,13 @@ export function MusicPanel({ client, lang: hostLang, className = "", youtubeDock
   const [ownLang, setOwnLang] = useState<Lang>(getLanguage);
   const lang = hostLang ?? ownLang;
   const [tab, setTab] = useState<Tab>("songs");
+  const [libTab, setLibTab] = useState<LibraryMode>("songs");
+  const rootRef = useRef<HTMLDivElement>(null);
+  const narrow = useNarrow(rootRef);
+  const go = useCallback((x: Tab) => {
+    if (isLibTab(x)) setLibTab(x);
+    setTab(x);
+  }, []);
   const [libraryVersion, setLibraryVersion] = useState(0);
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const [menu, setMenu] = useState<{ track: Track; rect: DOMRect } | null>(null);
@@ -89,19 +128,43 @@ export function MusicPanel({ client, lang: hostLang, className = "", youtubeDock
   return (
     <MusicCtx.Provider value={ctx}>
       <MenuCtx.Provider value={openMenu}>
-        <div className={"mc " + className} translate="no" lang={lang}>
+        <div ref={rootRef} className={"mc " + (narrow ? "mc-phone " : "") + className} translate="no" lang={lang}>
           {lyricsOpen ? (
             <LyricsView snap={snap} onClose={() => setLyricsOpen(false)} />
           ) : (
             <>
-              <nav className="mc-tabs" role="tablist">
-                {TABS.map((x) => (
-                  <button key={x.id} role="tab" aria-selected={tab === x.id} className={tab === x.id ? "on" : ""} onClick={() => setTab(x.id)}>
-                    {translate(lang, x.key)}
-                    {x.id === "queue" && snap?.queueLength ? <span className="mc-badge">{snap.queueLength}</span> : null}
+              {narrow ? (
+                <header className="mc-phone-head">
+                  {isLibTab(tab) ? (
+                    <nav className="mc-tabs mc-subtabs" role="tablist">
+                      {LIB_TABS.map((x) => (
+                        <button key={x.id} role="tab" aria-selected={tab === x.id} className={tab === x.id ? "on" : ""} onClick={() => go(x.id)}>
+                          {translate(lang, x.key)}
+                        </button>
+                      ))}
+                    </nav>
+                  ) : (
+                    <h2 className="mc-phone-title">{translate(lang, TABS.find((x) => x.id === tab)!.key)}</h2>
+                  )}
+                  <button
+                    className={"mc-icon-btn" + (tab === "settings" ? " on" : "")}
+                    aria-label={translate(lang, "settings")}
+                    title={translate(lang, "settings")}
+                    onClick={() => go("settings")}
+                  >
+                    <Icon name="settings" size={22} />
                   </button>
-                ))}
-              </nav>
+                </header>
+              ) : (
+                <nav className="mc-tabs" role="tablist">
+                  {TABS.map((x) => (
+                    <button key={x.id} role="tab" aria-selected={tab === x.id} className={tab === x.id ? "on" : ""} onClick={() => go(x.id)}>
+                      {translate(lang, x.key)}
+                      {x.id === "queue" && snap?.queueLength ? <span className="mc-badge">{snap.queueLength}</span> : null}
+                    </button>
+                  ))}
+                </nav>
+              )}
               <main className="mc-main">
                 {(tab === "songs" || tab === "albums" || tab === "artists") && <LibraryView mode={tab} currentTrackId={currentId} />}
                 {tab === "playlists" && <PlaylistsView currentTrackId={currentId} />}
@@ -121,7 +184,31 @@ export function MusicPanel({ client, lang: hostLang, className = "", youtubeDock
             </>
           )}
           {youtubeDock && <YouTubeDock client={mc} lang={lang} />}
-          <NowPlayingBar snap={snap} onOpenQueue={() => setTab("queue")} onOpenLyrics={() => setLyricsOpen((o) => !o)} />
+          <NowPlayingBar snap={snap} onOpenQueue={() => (setLyricsOpen(false), go("queue"))} onOpenLyrics={() => setLyricsOpen((o) => !o)} />
+          {narrow && (
+            <nav className="mc-bnav" aria-label={translate(lang, "library")}>
+              {PHONE_NAV.map((x) => {
+                const on = x.id === "library" ? isLibTab(tab) : tab === x.id;
+                return (
+                  <button
+                    key={x.id}
+                    className={on ? "on" : ""}
+                    aria-current={on ? "page" : undefined}
+                    onClick={() => {
+                      setLyricsOpen(false);
+                      go(x.id === "library" ? libTab : x.id);
+                    }}
+                  >
+                    <span className="mc-bnav-ico">
+                      <Icon name={x.icon} size={22} />
+                      {x.id === "queue" && snap?.queueLength ? <span className="mc-bnav-dot">{snap.queueLength > 999 ? "999+" : snap.queueLength}</span> : null}
+                    </span>
+                    <span className="mc-bnav-label">{translate(lang, x.key)}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          )}
           <MenuLayer state={menu} close={() => setMenu(null)} onIdentify={setIdentifyFor} onMatch={setMatchFor} />
           {identifyFor && <IdentifyDialog track={identifyFor} onClose={() => setIdentifyFor(null)} />}
           {matchFor && <MatchDialog track={matchFor} onClose={() => setMatchFor(null)} />}
