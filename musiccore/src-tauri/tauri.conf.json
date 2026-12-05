@@ -1,0 +1,70 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "MusicCore",
+  "version": "0.10.0",
+  "identifier": "app.musiccore.standalone",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1430",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "MusicCore",
+        "width": 1000,
+        "height": 700,
+        "minWidth": 360,
+        "minHeight": 480,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' ipc: http://ipc.localhost; img-src 'self' musiccore: http://musiccore.localhost asset: data: https://i.ytimg.com https://*.ytimg.com; style-src 'self' 'unsafe-inline'; frame-src https://www.youtube-nocookie.com"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis",
+      "msi"
+    ],
+    "publisher": "MusicCore",
+    "category": "Music",
+    "shortDescription": "Music player for FocusForest",
+    "longDescription": "Offline music player: local library, playlists, lyrics, YouTube playlists in the official player, Nextcloud sync and focus mode for FocusForest.",
+    "copyright": "MIT License",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "English",
+          "German"
+        ],
+        "displayLanguageSelector": true
+      },
+      "wix": {
+        "language": [
+          "en-US",
+          "de-DE"
+        ]
+      }
+    },
+    "android": {
+      "minSdkVersion": 24
+    }
+  }
+}
