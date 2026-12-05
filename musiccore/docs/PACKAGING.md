@@ -72,8 +72,25 @@ Minimum Android version: 7.0 (API 24). Permissions the plugin adds: `READ_MEDIA_
 screen off), `WAKE_LOCK`, `INTERNET` (lyrics, YouTube, Nextcloud; all optional). The media notification
 needs no notification permission (Android exempts media sessions).
 
-**Status:** the Kotlin part (player service, Keystore secrets, sign-in) has not been compiled yet, because that needs the
-Android SDK and its licenses. The Rust part is type-checked for `aarch64-linux-android`.
+**Status:** the APK builds (`--target aarch64`) and the Kotlin part compiles. It has not been run on an emulator or
+phone by the developers yet; tests on real phones are welcome.
+
+### YouTube sign-in on Android
+
+Playing pasted YouTube links needs nothing. Signing in (for your own playlists) needs the app registered with Google once:
+
+1. [Google Cloud console](https://console.cloud.google.com/): create a project (or use FocusForest's) and enable
+   **YouTube Data API v3**.
+2. **OAuth consent screen**: type External, add the scope `.../auth/youtube.readonly`, and while the app is in test
+   mode add your Google account under **Test users**.
+3. **Credentials → Create credentials → OAuth client ID → Android**: package name `app.musiccore.standalone` (or
+   FocusForest's), and the SHA-1 of the certificate the APK is signed with:
+   `keytool -list -v -keystore release.jks -alias musiccore` (line "SHA1").
+4. Install the APK signed with that same certificate. Nothing goes into the app or the repository: Google recognises it
+   by package name and certificate.
+
+Without step 3 the sign-in ends with Google's "DEVELOPER_ERROR" (code 10); MusicCore then says sign-in is not yet
+enabled for this app.
 
 ## GitHub Actions
 

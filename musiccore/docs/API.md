@@ -1,4 +1,4 @@
-# MusicCore API reference (interface 1.4.0)
+# MusicCore API reference (interface 1.5.0)
 
 Everything a host app (FocusForest) uses comes from the package's entry point:
 
@@ -34,6 +34,7 @@ and report through events.
 | 1.2.0 | 4 | YouTube: sign-in, playlists, playback in the official player (`YouTubeDock`), matching to local files |
 | 1.3.0 | 5 | Nextcloud sync of playlists, favorites, play counts, settings; optional music-file upload/download |
 | 1.4.0 | 6 | Focus mode: session reports, rules per session type, `useFocusSession`, `focus` event |
+| 1.5.0 | – | Android: `importPhoneMusic`, `pickFolder` (system picker), `systemInsets`; phone layout; YouTube links without sign-in |
 
 ## Client
 
@@ -67,8 +68,10 @@ separately); `dispose()` stops listening.
 
 | Method | Notes |
 |---|---|
-| `listFolders()` `addFolder(path)` `pickFolder()` `removeFolder(id)` | `pickFolder`: system dialog (desktop) |
+| `listFolders()` `addFolder(path)` `pickFolder()` `removeFolder(id)` | `pickFolder`: system dialog (desktop), Android's folder picker (phone storage and SD card only; rejects `unsupportedFolder` otherwise) |
 | `androidAudioDirs()` `requestAudioPermission()` | Android |
+| `importPhoneMusic(): number \| null` | Android: permission, then adds every folder with music from the phone's media index and scans. Folders added, or `null` without permission |
+| `systemInsets(): Insets` | Android (edge-to-edge): space of status bar, navigation bar and keyboard in CSS px; the plugin also sets `--mc-safe-top/right/bottom/left` on the page. Zero elsewhere |
 | `scan()` `cancelScan()` | events `scan`, `scanDone` |
 | `queryTracks(TrackQuery): Page<Track>` | search, filter (artist, album, favorites, …), sort, paging |
 | `queryTrackIds(TrackQuery)` `getTracks(ids)` | |

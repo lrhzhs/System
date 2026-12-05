@@ -8,7 +8,9 @@ German version: [BENUTZERHANDBUCH.md](BENUTZERHANDBUCH.md).
 
 1. Open **Settings → Music folders**.
    - **Windows**: "Add folder" and choose where your music is (e.g. `Music`).
-   - **Android**: allow access to audio files when asked, then pick one of the folders offered (e.g. `Music`, `Download`).
+   - **Android**: tap **Find music on this phone** (also shown while the library is empty) and allow access to
+     "Music and audio". MusicCore adds every folder that holds music and reads it. **Choose folder** opens Android's
+     folder picker for a folder of your own (phone storage or SD card).
 2. MusicCore reads the folder (formats: MP3, FLAC, M4A, OGG, WAV). When you add or change files later, press
    **Scan now** (Settings → Music folders). Your files are never changed.
 3. Find your songs under **Songs**, **Albums** and **Artists**. The search box searches titles, artists and albums.
@@ -50,6 +52,12 @@ Settings → Lyrics). It runs on your PC and takes a while.
 Choosing one changes how MusicCore shows the song, not the file. It needs an AcoustID key (built in, or your own under Settings → Lyrics).
 
 ## YouTube (optional)
+
+**Play a link** (no sign-in): paste the link of a video or playlist at the top of the YouTube tab (YouTube app:
+Share → Copy link) and tap **Play**. It plays in YouTube's official player, which stays visible; your music pauses.
+The last links are kept for 30 days.
+
+**Your own playlists** (sign-in):
 
 1. **YouTube → Connect with Google** and sign in with Google. MusicCore asks only for read access to your YouTube account.
 2. Your playlists and liked videos appear. Videos play in YouTube's official player, which must stay visible
@@ -93,6 +101,12 @@ MusicCore follows FocusForest's timer. In **Settings → Focus mode**, choose fo
 
 FocusForest plays its own relaxation sounds in breaks. Keep breaks on "Pause" if you don't want both at once.
 
+## Phone layout
+
+On a phone (or a narrow window) the sections are at the bottom: Library (Songs, Albums, Artists), Playlists, YouTube and
+Queue; the gear at the top right opens Settings. MusicCore ignores Android's text size setting so the layout fits the
+screen.
+
 ## Language and look
 
 MusicCore follows FocusForest's language (German or English) and colours. In the standalone app, the language is in Settings.
@@ -110,7 +124,7 @@ Keystore. Details: [PRIVACY.md](PRIVACY.md).
 | Songs missing after adding a folder | Wait for the scan to finish (progress in Settings), or press "Scan now". Only MP3, FLAC, M4A, OGG and WAV are read. |
 | Android finds no songs | Allow "Music and audio" access for the app in Android settings. |
 | No sound on Windows | Check the output device in Windows; MusicCore uses the default device. |
-| YouTube says "not set up in this build" | The app was built without Google credentials. Ask the app's maintainer. |
+| YouTube says "not set up in this build" or "not yet enabled for this app" | Sign-in needs the app registered with Google (see PACKAGING.md). Playing links works without it. |
 | YouTube asks to connect again after 7 days | The app is still in Google's test mode; the maintainer has to publish it. |
 | Sync: "refused the user name or app password" | Create a new app password in Nextcloud; your normal password is not accepted. |
 | Sync: "Another device uses a newer MusicCore" | Update MusicCore on this device. |

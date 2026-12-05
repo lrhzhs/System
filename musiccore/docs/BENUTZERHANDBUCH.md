@@ -8,8 +8,9 @@ English version: [USER_GUIDE.md](USER_GUIDE.md).
 
 1. Öffne **Einstellungen → Musikordner**.
    - **Windows**: „Ordner hinzufügen“ und den Ordner mit deiner Musik wählen (z. B. `Musik`).
-   - **Android**: Zugriff auf Audiodateien erlauben, wenn gefragt wird, dann einen der angebotenen Ordner wählen
-     (z. B. `Music`, `Download`).
+   - **Android**: auf **Musik auf dem Handy finden** tippen (erscheint auch, solange die Mediathek leer ist) und den
+     Zugriff auf „Musik und Audio“ erlauben. MusicCore nimmt jeden Ordner mit Musik auf und liest ihn ein. **Ordner
+     wählen** öffnet die Ordnerauswahl von Android für einen eigenen Ordner (Handyspeicher oder SD-Karte).
 2. MusicCore liest den Ordner ein (Formate: MP3, FLAC, M4A, OGG, WAV). Wenn du später Dateien hinzufügst oder änderst,
    tippe auf **Jetzt einlesen** (Einstellungen → Musikordner). Deine Dateien werden nie verändert.
 3. Deine Musik findest du unter **Titel**, **Alben** und **Interpreten**. Die Suche durchsucht Titel, Interpreten und
@@ -56,6 +57,12 @@ MusicBrainz. Was du auswählst, ändert nur die Anzeige in MusicCore, nicht die 
 (eingebaut oder ein eigener unter Einstellungen → Songtexte).
 
 ## YouTube (optional)
+
+**Link abspielen** (ohne Anmeldung): oben im YouTube-Tab den Link eines Videos oder einer Playlist einfügen (YouTube-App:
+Teilen → Link kopieren) und **Abspielen** tippen. Er läuft im offiziellen YouTube-Player, der sichtbar bleibt; deine Musik
+pausiert. Die letzten Links bleiben 30 Tage gespeichert.
+
+**Deine eigenen Playlists** (mit Anmeldung):
 
 1. **YouTube → Mit Google verbinden** und anmelden. MusicCore bittet nur um Lesezugriff auf dein YouTube-Konto.
 2. Deine Playlists und „Mag ich“-Videos erscheinen. Videos laufen im offiziellen YouTube-Player, der sichtbar bleiben
@@ -105,6 +112,12 @@ was die Musik macht:
 FocusForest spielt in den Pausen eigene Entspannungsklänge. Lass die Pausen auf „Pausieren“, wenn nicht beides
 gleichzeitig laufen soll.
 
+## Auf dem Handy
+
+Auf dem Handy (oder in einem schmalen Fenster) sind die Bereiche unten: Mediathek (Titel, Alben, Interpreten), Playlists,
+YouTube und Warteschlange; das Zahnrad oben rechts öffnet die Einstellungen. MusicCore übernimmt die Schriftgröße von
+Android nicht, damit alles auf den Bildschirm passt.
+
 ## Sprache und Aussehen
 
 MusicCore übernimmt Sprache (Deutsch oder Englisch) und Farben von FocusForest. In der eigenständigen App stellst du
@@ -123,7 +136,7 @@ Windows-Anmeldeinformationsverwaltung bzw. der Android-Keystore. Einzelheiten: [
 | Titel fehlen nach dem Hinzufügen eines Ordners | Warten, bis das Einlesen fertig ist (Fortschritt in den Einstellungen), oder „Jetzt einlesen“. Gelesen werden nur MP3, FLAC, M4A, OGG und WAV. |
 | Android findet keine Titel | In den Android-Einstellungen der App den Zugriff auf „Musik und Audio“ erlauben. |
 | Kein Ton unter Windows | Ausgabegerät in Windows prüfen; MusicCore nutzt das Standardgerät. |
-| YouTube: „in diesem Build nicht eingerichtet“ | Die App wurde ohne Google-Zugangsdaten gebaut. Frag den Betreuer der App. |
+| YouTube: „nicht eingerichtet“ oder „noch nicht freigeschaltet“ | Die Anmeldung braucht eine bei Google registrierte App (siehe PACKAGING.md). Links abspielen geht auch ohne. |
 | YouTube will nach 7 Tagen neu verbunden werden | Die App ist bei Google noch im Testmodus; der Betreuer muss sie veröffentlichen. |
 | Sync: „Benutzername oder App-Passwort abgelehnt“ | In der Nextcloud ein neues App-Passwort erstellen; das normale Passwort wird nicht angenommen. |
 | Sync: „Ein anderes Gerät nutzt eine neuere MusicCore-Version“ | MusicCore auf diesem Gerät aktualisieren. |
