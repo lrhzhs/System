@@ -75,7 +75,17 @@ Uses your **Nextcloud** (the same one FocusForest syncs with). In Settings → S
 lyrics fixes, the equalizer and focus-mode settings stay the same on all your devices. Changes made on two devices at
 once are merged; the sync log says what was decided.
 
-Music files are not uploaded unless you turn on **Also upload music files**. Then a song that is missing on one device can be
+**Copy all songs between my devices** (turn it on on both): every song of each device goes to your Nextcloud and
+from there to the other devices, so the PC has the phone's songs and the phone has the PC's. Downloaded songs are in
+`Music\MusicCore` on Windows and in the app's own storage on Android, and appear in the library. It needs space in
+the Nextcloud and on each device; on the phone, best use Wi-Fi.
+
+**Devices** (the screen icon at the top on phones, the Devices tab on the PC) shows what plays on your other devices,
+with play/pause, previous and next for that device, and **Continue here**: the song moves to this device at the same
+position and pauses there. Commands arrive within a few seconds (MusicCore checks your Nextcloud every 4 seconds while
+a Devices view is open somewhere, every 20 seconds otherwise).
+
+Without "copy all", music files are not uploaded unless you turn on **Also upload music files**. Then a song that is missing on one device can be
 downloaded there ("Download missing" in the playlist). Only use this for music you own, for your private use, and don't share that Nextcloud folder.
 
 **Disconnect** stops syncing on this device and forgets the password; nothing is deleted.
@@ -128,4 +138,6 @@ Keystore. Details: [PRIVACY.md](PRIVACY.md).
 | YouTube asks to connect again after 7 days | The app is still in Google's test mode; the maintainer has to publish it. |
 | Sync: "refused the user name or app password" | Create a new app password in Nextcloud; your normal password is not accepted. |
 | Sync: "Another device uses a newer MusicCore" | Update MusicCore on this device. |
+| Songs of the other device do not come | "Copy all songs" must be on on **both** devices; the other device uploads first (progress in its Settings → Sync). |
+| "Identify song": AcoustID refused the key | Use an *application* key from acoustid.org/new-application, not the personal user API key. |
 | Focus mode does nothing | Check that it is switched on and that the session's rule isn't "Do nothing". "Play playlist" needs a playlist (or one played before in that session type). |

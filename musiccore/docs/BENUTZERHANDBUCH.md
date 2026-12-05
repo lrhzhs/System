@@ -81,7 +81,17 @@ trägst du die Serveradresse, deinen Benutzernamen und ein **App-Passwort** ein 
 Equalizer und die Fokus-Modus-Einstellungen auf allen Geräten gleich. Gleichzeitige Änderungen auf zwei Geräten werden
 zusammengeführt; was entschieden wurde, steht im Sync-Protokoll.
 
-Musikdateien werden nur hochgeladen, wenn du **Auch Musikdateien hochladen** einschaltest. Dann kann ein Titel, der auf einem
+**Alle Titel zwischen meinen Geräten kopieren** (auf beiden Geräten einschalten): Jeder Titel jedes Geräts kommt in
+deine Nextcloud und von dort auf die anderen Geräte – der PC hat dann die Titel vom Handy und das Handy die vom PC.
+Geladene Titel liegen unter Windows in `Musik\MusicCore`, unter Android im Speicher der App, und erscheinen in der
+Mediathek. Braucht Platz in der Nextcloud und auf jedem Gerät; auf dem Handy am besten im WLAN.
+
+**Geräte** (Bildschirm-Symbol oben auf dem Handy, Tab „Geräte“ am PC) zeigt, was auf deinen anderen Geräten läuft,
+mit Abspielen/Pause, Zurück und Weiter für dieses Gerät und **Hier weiterhören**: Der Titel läuft an derselben Stelle
+hier weiter und pausiert dort. Befehle kommen nach wenigen Sekunden an (MusicCore schaut alle 4 Sekunden in deine
+Nextcloud, solange irgendwo die Geräte-Ansicht offen ist, sonst alle 20 Sekunden).
+
+Ohne „Alle Titel kopieren“ werden Musikdateien nur hochgeladen, wenn du **Auch Musikdateien hochladen** einschaltest. Dann kann ein Titel, der auf einem
 Gerät fehlt, dort geladen werden („Fehlende laden“ in der Playlist). Nur für Musik, die dir gehört, für dich privat;
 gib diesen Nextcloud-Ordner nicht frei.
 
@@ -140,4 +150,6 @@ Windows-Anmeldeinformationsverwaltung bzw. der Android-Keystore. Einzelheiten: [
 | YouTube will nach 7 Tagen neu verbunden werden | Die App ist bei Google noch im Testmodus; der Betreuer muss sie veröffentlichen. |
 | Sync: „Benutzername oder App-Passwort abgelehnt“ | In der Nextcloud ein neues App-Passwort erstellen; das normale Passwort wird nicht angenommen. |
 | Sync: „Ein anderes Gerät nutzt eine neuere MusicCore-Version“ | MusicCore auf diesem Gerät aktualisieren. |
+| Titel des anderen Geräts kommen nicht | „Alle Titel kopieren“ muss auf **beiden** Geräten an sein; das andere Gerät lädt zuerst hoch (Fortschritt dort unter Einstellungen → Synchronisierung). |
+| „Titel erkennen“: AcoustID lehnt den Schlüssel ab | Einen *Anwendungs*-Schlüssel von acoustid.org/new-application nehmen, nicht den persönlichen „User API key“. |
 | Der Fokus-Modus tut nichts | Prüfen, ob er eingeschaltet ist und die Regel der Runde nicht „Nichts tun“ ist. „Playlist spielen“ braucht eine Playlist (oder eine, die in dieser Art Runde schon lief). |
