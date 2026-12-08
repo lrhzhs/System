@@ -65,7 +65,7 @@
     <string name="mode_summary">Zusammenfassung</string>
     <string name="mode_block">Blockieren</string>
     <string name="app_notification_settings">Android-Benachrichtigungseinstellungen dieser App</string>
-    <string name="about_text">Cascade 1.5.0. Funktioniert komplett offline: keine Internet-Berechtigung, Einstellungen und Zusammenfassungen sind auf diesem Gerät verschlüsselt.</string>
+    <string name="about_text">Cascade 1.5.1. Funktioniert komplett offline: keine Internet-Berechtigung, Einstellungen und Zusammenfassungen sind auf diesem Gerät verschlüsselt.</string>
     <string name="notification_filter_name">Cascade-Benachrichtigungsfilter</string>
     <string name="focus">Fokus</string>
     <string name="focus_until">Fokus bis %1$s</string>
@@ -127,6 +127,9 @@
     <string name="today_source">Heute-Karte zeigt</string>
     <string name="today_source_own">Frosch + 2 wichtige</string>
     <string name="today_source_widget">Widget (z. B. ForestTask)</string>
-    <string name="today_source_help">„Widget“ zeigt das Widget einer anderen App (z. B. die Aufgabenliste von ForestTask) als Heute-Karte auf dem Startbildschirm – Frosch und wichtige Aufgaben bleiben in der App und sind immer aktuell.</string>
+    <string name="today_source_help">„Widget“: Das Widget deiner Aufgaben-App wird zur Heute-Karte. Im Einstellungsfenster, das sich öffnet, wählst du die Liste oder den Filter mit nur deinen wichtigen Aufgaben (z. B. „Wichtig“, „Priorität“ oder „Markiert“). Später öffnet „Filter“ auf der Karte das Fenster erneut.</string>
     <string name="choose_today_widget">Widget für die Heute-Karte</string>
+    <string name="today_widget_filter">Filter</string>
+    <string name="widget_has_setup">Mit Einstellungen: dort Liste oder „nur wichtige“ wählen</string>
+    <string name="widget_reconfigure_failed">Dieses Widget lässt sich nur beim Hinzufügen einstellen. Tippe auf „Ändern“ und wähle es neu.</string>
 </resources>

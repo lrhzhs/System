@@ -108,6 +108,8 @@ class WidgetProviderEntry(
     val widthDp: Int,
     val heightDp: Int,
     val info: AppWidgetProviderInfo?,
+    /** Has its own setup screen (e.g. choose a list or "only important"). */
+    val configurable: Boolean = false,
 )
 
 /** Hosting of other apps' widgets (implemented by MainActivity's AppWidgetHost). */
@@ -119,6 +121,10 @@ interface WidgetController {
     fun label(id: Int): String?
     fun defaultHeightDp(id: Int): Int
     fun resize(id: Int, widthDp: Int, heightDp: Int)
+    /** Whether the widget has a setup screen that can be opened again. */
+    fun canConfigure(id: Int): Boolean
+    /** Opens the widget's own setup screen again (e.g. to filter to important tasks). */
+    fun configure(id: Int)
 }
 
 /** Full-screen layers on top of the pages. */

@@ -186,6 +186,10 @@ internal fun TodayWidgetCard(
                 maxLines = 1,
                 style = TextStyle(color = Dim, fontSize = 12.sp),
             )
+            if (widgets.canConfigure(id)) {
+                Pill(stringResource(R.string.today_widget_filter), onClick = { widgets.configure(id) })
+                Spacer(Modifier.width(6.dp))
+            }
             Pill(stringResource(R.string.change), onClick = onChange)
         }
         WidgetCard(id, widgets.defaultHeightDp(id).coerceIn(140, 320), widgets)

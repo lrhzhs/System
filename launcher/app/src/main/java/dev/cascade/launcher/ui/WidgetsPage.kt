@@ -200,8 +200,9 @@ private fun WidgetProviderEntry.looksLikeTasks(): Boolean {
 internal fun WidgetPickerScreen(widgets: WidgetController, slot: WidgetSlot, onClose: () -> Unit) {
     val providers = remember(slot) {
         val all = widgets.providers()
-        // For the Today card, task apps (ForestTask & co.) come first.
-        if (slot == WidgetSlot.TODAY) all.sortedByDescending { it.looksLikeTasks() } else all
+        // For the Today card, task apps come first, and among them widgets with a setup
+        // screen (where "important only" can usually be chosen).
+        if (slot == WidgetSlot.TODAY) all.sortedWith(compareByDescending<WidgetProviderEntry> { it.looksLikeTasks() }.thenByDescending { it.configurable }) else all
     }
     FullScreenOverlay(
         title = stringResource(
@@ -231,6 +232,9 @@ internal fun WidgetPickerScreen(widgets: WidgetController, slot: WidgetSlot, onC
                     ) {
                         Text(entry.label, style = TextStyle(color = Ink, fontSize = 18.sp))
                         Text("${entry.widthDp} × ${entry.heightDp} dp", style = TextStyle(color = Dim, fontSize = 13.sp))
+                        if (slot == WidgetSlot.TODAY && entry.configurable) {
+                            Text(stringResource(R.string.widget_has_setup), style = TextStyle(color = Accent, fontSize = 13.sp))
+                        }
                     }
                 }
             }

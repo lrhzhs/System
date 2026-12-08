@@ -201,6 +201,8 @@ class LauncherScreenshotTest {
         override fun label(id: Int) = fakeWidgetText[id]?.first
         override fun defaultHeightDp(id: Int) = if (id == 2) 110 else 190
         override fun resize(id: Int, widthDp: Int, heightDp: Int) {}
+        override fun canConfigure(id: Int) = id == 4
+        override fun configure(id: Int) {}
         override fun createView(context: Context, id: Int): View {
             val (title, body) = fakeWidgetText.getValue(id)
             return LinearLayout(context).apply {

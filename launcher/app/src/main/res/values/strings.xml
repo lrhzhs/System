@@ -66,7 +66,7 @@
     <string name="mode_summary">Summary</string>
     <string name="mode_block">Block</string>
     <string name="app_notification_settings">Android notification settings for this app</string>
-    <string name="about_text">Cascade 1.5.0. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
+    <string name="about_text">Cascade 1.5.1. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
     <string name="notification_filter_name">Cascade notification filter</string>
     <string name="focus">Focus</string>
     <string name="focus_until">Focus until %1$s</string>
@@ -128,6 +128,9 @@
     <string name="today_source">Today card shows</string>
     <string name="today_source_own">Frog + 2 important</string>
     <string name="today_source_widget">Widget (e.g. ForestTask)</string>
-    <string name="today_source_help">\"Widget\" puts another app\'s widget (e.g. ForestTask\'s task list) on the home screen as the Today card, so your frog and important tasks stay in that app and are always up to date.</string>
+    <string name="today_source_help">\"Widget\": your task app\'s widget becomes the Today card. In the setup screen that opens, choose the list or filter with only your important tasks (e.g. \"Important\", \"Priority\" or \"Starred\"). Later, \"Filter\" on the card opens that screen again.</string>
     <string name="choose_today_widget">Widget for the Today card</string>
+    <string name="today_widget_filter">Filter</string>
+    <string name="widget_has_setup">Has a setup screen: pick your list or \"important only\" there</string>
+    <string name="widget_reconfigure_failed">This widget can only be set up when it is added. Tap \"Change\" and pick it again.</string>
 </resources>

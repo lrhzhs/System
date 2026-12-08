@@ -313,6 +313,7 @@ class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
                     widthDp = pxToDp(info.minWidth),
                     heightDp = pxToDp(info.minHeight),
                     info = info,
+                    configurable = info.configure != null,
                 )
             }
             .sortedWith(compareBy({ it.appLabel.lowercase() }, { it.label.lowercase() }))
@@ -344,7 +345,9 @@ class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
         val info = widgetManager.getAppWidgetInfo(p.id) ?: return cancelPendingWidget()
         val optional = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
             info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL != 0
-        if (info.configure != null && !optional) {
+        // For the Today card, always show the setup screen: that's where a task app lets you
+        // pick a list or filter such as "important only".
+        if (info.configure != null && (!optional || p.slot == WidgetSlot.TODAY)) {
             try {
                 widgetHost.startAppWidgetConfigureActivityForResult(this, p.id, 0, REQUEST_CONFIGURE_WIDGET, null)
             } catch (_: ActivityNotFoundException) {
@@ -375,6 +378,20 @@ class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
     private fun cancelPendingWidget() {
         pendingWidget?.let { widgetHost.deleteAppWidgetId(it.id) }
         pendingWidget = null
+    }
+
+    override fun canConfigure(id: Int): Boolean = widgetManager.getAppWidgetInfo(id)?.configure != null
+
+    override fun configure(id: Int) {
+        try {
+            // The widget updates itself afterwards; nothing to do with the result.
+            widgetHost.startAppWidgetConfigureActivityForResult(this, id, 0, REQUEST_RECONFIGURE_WIDGET, null)
+        } catch (_: ActivityNotFoundException) {
+            toast(R.string.cannot_open)
+        } catch (_: SecurityException) {
+            // Some apps only allow their setup screen right after the widget is added.
+            toast(R.string.widget_reconfigure_failed)
+        }
     }
 
     override fun remove(id: Int) {
@@ -441,5 +458,6 @@ class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
     private companion object {
         const val WIDGET_HOST_ID = 0x0CA5
         const val REQUEST_CONFIGURE_WIDGET = 0x0CA6
+        const val REQUEST_RECONFIGURE_WIDGET = 0x0CA7
     }
 }

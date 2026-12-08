@@ -41,7 +41,9 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
   up to 2 **important** tasks, with a progress line; tap = done, long-press = remove,
   *▶ Focus 30 min* on the frog starts focus mode; resets at midnight.
   Or let the card show another app's widget instead (e.g. ForestTask's task list):
-  Settings → Productivity → *Today card shows*
+  Settings → Productivity → *Today card shows* — in the widget's own setup screen (always shown for the
+  Today card) pick the list or filter with only your important tasks; *Filter* on the card
+  reopens it
 - **Mindful opening**: long-press an app → *Pause before opening*. It then shows a breathing
   circle for 5 seconds before it opens; *Not now* is counted ("resisted 3× today")
 - Greeting by time of day, page dots, soft transitions and a press effect on app rows
