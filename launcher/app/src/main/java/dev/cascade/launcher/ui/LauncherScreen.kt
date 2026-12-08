@@ -33,6 +33,7 @@ import dev.cascade.launcher.data.AppTheme
 import dev.cascade.launcher.data.IconStyle
 import dev.cascade.launcher.data.TextSize
 import dev.cascade.launcher.data.Scene
+import dev.cascade.launcher.data.WidgetSlot
 import dev.cascade.launcher.scene.SceneBackground
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
@@ -91,7 +92,7 @@ interface LauncherEdits {
     fun setTextSize(size: TextSize)
     fun setScene(scene: Scene)
     fun setAnimateScene(animate: Boolean)
-    fun addGoal(text: String)
+    fun addGoal(text: String, frog: Boolean)
     fun toggleGoal(index: Int)
     fun removeGoal(index: Int)
     fun setShowGoals(show: Boolean)
@@ -112,7 +113,7 @@ class WidgetProviderEntry(
 /** Hosting of other apps' widgets (implemented by MainActivity's AppWidgetHost). */
 interface WidgetController {
     fun providers(): List<WidgetProviderEntry>
-    fun add(entry: WidgetProviderEntry, quick: Boolean)
+    fun add(entry: WidgetProviderEntry, slot: WidgetSlot)
     fun remove(id: Int)
     fun createView(context: Context, id: Int): View?
     fun label(id: Int): String?
@@ -123,7 +124,7 @@ interface WidgetController {
 /** Full-screen layers on top of the pages. */
 sealed interface Overlay {
     data object Settings : Overlay
-    data class WidgetPicker(val quick: Boolean) : Overlay
+    data class WidgetPicker(val slot: WidgetSlot) : Overlay
     data object QuickWidget : Overlay
     data object Digest : Overlay
     /** Breathing pause before a "mindful" app opens. */
@@ -176,7 +177,7 @@ fun LauncherScreen(
             override fun setTextSize(size: TextSize) = vm.setTextSize(size)
             override fun setScene(scene: Scene) = vm.setScene(scene)
             override fun setAnimateScene(animate: Boolean) = vm.setAnimateScene(animate)
-            override fun addGoal(text: String) = vm.addGoal(text)
+            override fun addGoal(text: String, frog: Boolean) = vm.addGoal(text, frog)
             override fun toggleGoal(index: Int) = vm.toggleGoal(index)
             override fun removeGoal(index: Int) = vm.removeGoal(index)
             override fun setShowGoals(show: Boolean) = vm.setShowGoals(show)
@@ -296,7 +297,7 @@ private fun LauncherLayers(
         )
     }
     val openQuick = {
-        onOverlayChange(if (state.settings.quickWidget != 0) Overlay.QuickWidget else Overlay.WidgetPicker(quick = true))
+        onOverlayChange(if (state.settings.quickWidget != 0) Overlay.QuickWidget else Overlay.WidgetPicker(WidgetSlot.QUICK))
     }
 
     val scene = state.settings.scene
@@ -336,7 +337,7 @@ private fun LauncherLayers(
                     settings = state.settings,
                     widgets = widgets,
                     edits = edits,
-                    onAdd = { onOverlayChange(Overlay.WidgetPicker(quick = false)) },
+                    onAdd = { onOverlayChange(Overlay.WidgetPicker(WidgetSlot.PAGE)) },
                 )
                 Pages.HOME -> HomePage(
                     state = state,
@@ -344,10 +345,12 @@ private fun LauncherLayers(
                     loadIcon = loadIcon,
                     actions = gated,
                     edits = edits,
+                    widgets = widgets,
+                    onPickTodayWidget = { onOverlayChange(Overlay.WidgetPicker(WidgetSlot.TODAY)) },
                     menuFor = menuFor,
                     onOpenSettings = { onOverlayChange(Overlay.Settings) },
                     onOpenQuick = openQuick,
-                    onChangeQuick = { onOverlayChange(Overlay.WidgetPicker(quick = true)) },
+                    onChangeQuick = { onOverlayChange(Overlay.WidgetPicker(WidgetSlot.QUICK)) },
                     onOpenDigest = { onOverlayChange(Overlay.Digest) },
                     onStartFocus = edits::startFocus,
                     onStopFocus = edits::stopFocus,
@@ -387,18 +390,19 @@ private fun LauncherLayers(
                     actions = actions,
                     edits = edits,
                     widgets = widgets,
-                    onChangeQuick = { onOverlayChange(Overlay.WidgetPicker(quick = true)) },
+                    onChangeQuick = { onOverlayChange(Overlay.WidgetPicker(WidgetSlot.QUICK)) },
+                    onPickTodayWidget = { onOverlayChange(Overlay.WidgetPicker(WidgetSlot.TODAY)) },
                     onClose = { onOverlayChange(null) },
                 )
                 is Overlay.WidgetPicker -> WidgetPickerScreen(
                     widgets = widgets,
-                    quick = o.quick,
+                    slot = o.slot,
                     onClose = { onOverlayChange(null) },
                 )
                 Overlay.QuickWidget -> QuickWidgetPopup(
                     id = state.settings.quickWidget,
                     widgets = widgets,
-                    onChange = { onOverlayChange(Overlay.WidgetPicker(quick = true)) },
+                    onChange = { onOverlayChange(Overlay.WidgetPicker(WidgetSlot.QUICK)) },
                     onClose = { onOverlayChange(null) },
                 )
                 Overlay.Digest -> DigestSheet(

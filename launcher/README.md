@@ -37,8 +37,11 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
   turned off (still picture).
 - **Live wallpaper**: the same scenes as the phone's real wallpaper (home + lock screen);
   Settings → *Use as phone wallpaper*
-- **Today** card on home: up to 3 goals for the day with a progress line; tap = done,
-  long-press = remove; resets at midnight
+- **Today** card on home: your **frog** (the hardest, most important task, done first) plus
+  up to 2 **important** tasks, with a progress line; tap = done, long-press = remove,
+  *▶ Focus 30 min* on the frog starts focus mode; resets at midnight.
+  Or let the card show another app's widget instead (e.g. ForestTask's task list):
+  Settings → Productivity → *Today card shows*
 - **Mindful opening**: long-press an app → *Pause before opening*. It then shows a breathing
   circle for 5 seconds before it opens; *Not now* is counted ("resisted 3× today")
 - Greeting by time of day, page dots, soft transitions and a press effect on app rows
@@ -146,7 +149,8 @@ keyPassword=...
       and appear in the summary at the next summary time; Block → they vanish for good
 - [ ] Settings → Background → Forest: the scene moves; swipe pages → parallax; Animation off → still
 - [ ] "Use as phone wallpaper" opens the system preview; lock screen shows the scene
-- [ ] Add 3 goals on home; tick them → "All done"; next day they are gone
+- [ ] Add a frog + 2 important tasks; tick them → "All done"; next day they are gone
+- [ ] Settings → Today card shows → Widget → pick ForestTask → its widget appears on home
 - [ ] Long-press an app → Pause before opening → tapping it shows the 5 s breathing pause
 - [ ] Device with no screen lock: hidden apps can't be revealed (toast explains why)
 

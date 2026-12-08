@@ -52,6 +52,7 @@ internal fun SettingsScreen(
     edits: LauncherEdits,
     widgets: WidgetController,
     onChangeQuick: () -> Unit,
+    onPickTodayWidget: () -> Unit,
     onClose: () -> Unit,
 ) {
     // One row per app package in the personal profile (hidden apps only while unlocked).
@@ -108,6 +109,24 @@ internal fun SettingsScreen(
                         Text(stringResource(R.string.show_goals), modifier = Modifier.weight(1f), style = TextStyle(color = Ink, fontSize = 17.sp))
                         Switch(checked = state.settings.showGoals, onCheckedChange = edits::setShowGoals)
                     }
+                }
+            }
+            item {
+                OptionRow(stringResource(R.string.today_source)) {
+                    val todayWidget = state.settings.todayWidget
+                    Pill(stringResource(R.string.today_source_own), selected = todayWidget == 0) {
+                        if (todayWidget != 0) widgets.remove(todayWidget)
+                    }
+                    Pill(
+                        todayWidget.takeIf { it != 0 }?.let(widgets::label) ?: stringResource(R.string.today_source_widget),
+                        selected = todayWidget != 0,
+                        onClick = onPickTodayWidget,
+                    )
+                }
+            }
+            item {
+                Column(Modifier.padding(horizontal = 24.dp)) {
+                    BodyText(stringResource(R.string.today_source_help), Modifier.padding(top = 6.dp))
                     Text(
                         stringResource(R.string.mindful_apps, state.settings.mindfulApps.size),
                         modifier = Modifier.padding(top = 14.dp),

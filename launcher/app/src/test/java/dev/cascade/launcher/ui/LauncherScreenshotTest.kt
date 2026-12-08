@@ -11,6 +11,7 @@ import dev.cascade.launcher.data.IconStyle
 import dev.cascade.launcher.data.TextSize
 import dev.cascade.launcher.data.Scene
 import dev.cascade.launcher.data.Goal
+import dev.cascade.launcher.data.WidgetSlot
 import dev.cascade.launcher.scene.STILL_TIME
 import org.junit.Assume
 import androidx.compose.foundation.background
@@ -178,7 +179,7 @@ class LauncherScreenshotTest {
         override fun setTextSize(size: TextSize) {}
         override fun setScene(scene: Scene) {}
         override fun setAnimateScene(animate: Boolean) {}
-        override fun addGoal(text: String) {}
+        override fun addGoal(text: String, frog: Boolean) {}
         override fun toggleGoal(index: Int) {}
         override fun removeGoal(index: Int) {}
         override fun setShowGoals(show: Boolean) {}
@@ -190,11 +191,12 @@ class LauncherScreenshotTest {
     private val fakeWidgetText = mapOf(
         1 to ("Tasks — today" to "☐  Finish launcher settings\n☐  Read 20 pages\n☑  Morning run\n☐  Call the bank"),
         2 to ("Notes" to "12 notes left to review\nLast edited: Shopping list"),
+        4 to ("ForestTask — Frog & important" to "🐸  Write thesis chapter 2\n★  Prepare exam notes\n★  Pay rent\n\n3 tasks · 1 frog"),
         3 to ("Calendar — November" to (1..30).joinToString("\n") { d -> "Dec ${d.toString().padStart(2)}   ${8 + d % 9}:00  " + listOf("Team call", "Dentist", "Focus block", "Gym", "Lunch with Anna", "Study session")[d % 6] }),
     )
     private val fakeWidgets = object : WidgetController {
         override fun providers() = emptyList<WidgetProviderEntry>()
-        override fun add(entry: WidgetProviderEntry, quick: Boolean) {}
+        override fun add(entry: WidgetProviderEntry, slot: WidgetSlot) {}
         override fun remove(id: Int) {}
         override fun label(id: Int) = fakeWidgetText[id]?.first
         override fun defaultHeightDp(id: Int) = if (id == 2) 110 else 190
@@ -340,7 +342,7 @@ class LauncherScreenshotTest {
     // ---- 1.4: scenes, Today goals, mindful pause -------------------------------------
 
     private val today = java.time.Instant.ofEpochMilli(FIXED_NOW).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
-    private val goals = listOf(Goal("Finish the report", done = true), Goal("30 min reading"), Goal("Call Mum"))
+    private val goals = listOf(Goal("Finish the tax report", frog = true), Goal("30 min reading", done = true), Goal("Call Mum"))
 
     private fun sceneState(scene: Scene, withGoals: Boolean = true) = fullState.copy(
         settings = fullState.settings.copy(
@@ -370,6 +372,17 @@ class LauncherScreenshotTest {
     fun todayAllDone() = shot(
         fullState.copy(settings = fullState.settings.copy(goals = goals.map { it.copy(done = true) }, goalsDate = today)),
     )
+
+    @Test
+    fun todayFrogDone() = shot(
+        fullState.copy(settings = fullState.settings.copy(goals = listOf(Goal("Finish the tax report", done = true, frog = true), Goal("Call Mum")), goalsDate = today)),
+    )
+
+    @Test
+    fun todayEmpty() = shot(fullState.copy(settings = fullState.settings.copy(scene = Scene.FOREST)))
+
+    @Test
+    fun todayWidget() = shot(sceneState(Scene.FOREST).let { it.copy(settings = it.settings.copy(todayWidget = 4)) })
 
     @Test
     fun mindfulPause() = shot(

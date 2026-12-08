@@ -43,6 +43,7 @@ import dev.cascade.launcher.data.AppEntry
 import dev.cascade.launcher.notifications.DigestScheduler
 import dev.cascade.launcher.ui.paletteFor
 import dev.cascade.launcher.data.AppTheme
+import dev.cascade.launcher.data.WidgetSlot
 import dev.cascade.launcher.data.Scene
 import android.app.WallpaperManager
 import dev.cascade.launcher.scene.SceneWallpaperService
@@ -72,7 +73,7 @@ class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
     private val widgetManager by lazy { AppWidgetManager.getInstance(this) }
 
     /** Widget id that is being bound / configured right now. */
-    private data class PendingWidget(val id: Int, val quick: Boolean)
+    private data class PendingWidget(val id: Int, val slot: WidgetSlot)
     private var pendingWidget: PendingWidget? = null
 
     private val bindWidget = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -114,7 +115,7 @@ class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
         // in the middle of adding a widget).
         lifecycleScope.launch {
             val s = vm.currentSettings()
-            val known = s.widgets.toSet() + s.quickWidget
+            val known = s.widgets.toSet() + s.quickWidget + s.todayWidget
             runCatching { widgetHost.appWidgetIds }.getOrNull()
                 ?.filter { it !in known && it != pendingWidget?.id }
                 ?.forEach { widgetHost.deleteAppWidgetId(it) }
@@ -317,10 +318,10 @@ class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
             .sortedWith(compareBy({ it.appLabel.lowercase() }, { it.label.lowercase() }))
     }
 
-    override fun add(entry: WidgetProviderEntry, quick: Boolean) {
+    override fun add(entry: WidgetProviderEntry, slot: WidgetSlot) {
         val info = entry.info ?: return
         val id = widgetHost.allocateAppWidgetId()
-        pendingWidget = PendingWidget(id, quick)
+        pendingWidget = PendingWidget(id, slot)
         if (widgetManager.bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null)) {
             configurePendingWidget()
         } else {
@@ -368,7 +369,7 @@ class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
     private fun finishPendingWidget() {
         val p = pendingWidget ?: return
         pendingWidget = null
-        vm.addWidget(p.id, p.quick) { old -> widgetHost.deleteAppWidgetId(old) }
+        vm.addWidget(p.id, p.slot) { old -> widgetHost.deleteAppWidgetId(old) }
     }
 
     private fun cancelPendingWidget() {

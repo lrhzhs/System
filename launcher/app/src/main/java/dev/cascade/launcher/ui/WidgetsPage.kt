@@ -1,5 +1,6 @@
 package dev.cascade.launcher.ui
 
+import dev.cascade.launcher.data.WidgetSlot
 import android.view.Gravity
 import android.content.Context
 import android.view.View
@@ -189,12 +190,27 @@ internal fun QuickWidgetPopup(id: Int, widgets: WidgetController, onChange: () -
     }
 }
 
+private fun WidgetProviderEntry.looksLikeTasks(): Boolean {
+    val text = "$appLabel $label".lowercase()
+    return listOf("forest", "task", "aufgabe", "frog", "frosch", "todo", "to-do").any { it in text }
+}
+
 /** List of every widget offered by installed apps. */
 @Composable
-internal fun WidgetPickerScreen(widgets: WidgetController, quick: Boolean, onClose: () -> Unit) {
-    val providers = remember { widgets.providers() }
+internal fun WidgetPickerScreen(widgets: WidgetController, slot: WidgetSlot, onClose: () -> Unit) {
+    val providers = remember(slot) {
+        val all = widgets.providers()
+        // For the Today card, task apps (ForestTask & co.) come first.
+        if (slot == WidgetSlot.TODAY) all.sortedByDescending { it.looksLikeTasks() } else all
+    }
     FullScreenOverlay(
-        title = stringResource(if (quick) R.string.choose_quick_widget else R.string.choose_widget),
+        title = stringResource(
+            when (slot) {
+                WidgetSlot.QUICK -> R.string.choose_quick_widget
+                WidgetSlot.TODAY -> R.string.choose_today_widget
+                WidgetSlot.PAGE -> R.string.choose_widget
+            },
+        ),
         onClose = onClose,
     ) {
         if (providers.isEmpty()) {
@@ -208,7 +224,7 @@ internal fun WidgetPickerScreen(widgets: WidgetController, quick: Boolean, onClo
                         Modifier
                             .fillMaxWidth()
                             .clickable {
-                                widgets.add(entry, quick)
+                                widgets.add(entry, slot)
                                 onClose()
                             }
                             .padding(horizontal = 24.dp, vertical = 12.dp),

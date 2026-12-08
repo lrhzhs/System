@@ -52,6 +52,8 @@ internal fun HomePage(
     loadIcon: IconLoader,
     actions: LauncherActions,
     edits: LauncherEdits,
+    widgets: WidgetController,
+    onPickTodayWidget: () -> Unit,
     menuFor: (AppEntry, Int) -> AppMenu,
     onOpenSettings: () -> Unit,
     onOpenQuick: () -> Unit,
@@ -77,11 +79,17 @@ internal fun HomePage(
             }
             if (state.settings.showGoals) {
                 item(key = "today") {
-                    TodayCard(
-                        goals = state.settings.goalsFor(todayIso()),
-                        edits = edits,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                    )
+                    val cardModifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                    if (state.settings.todayWidget != 0) {
+                        TodayWidgetCard(state.settings.todayWidget, widgets, onPickTodayWidget, cardModifier)
+                    } else {
+                        TodayCard(
+                            goals = state.settings.goalsFor(todayIso()),
+                            edits = edits,
+                            focusActive = state.settings.focusUntil > LocalClock.current(),
+                            modifier = cardModifier,
+                        )
+                    }
                 }
             }
             if (state.loaded && state.favorites.isEmpty()) {

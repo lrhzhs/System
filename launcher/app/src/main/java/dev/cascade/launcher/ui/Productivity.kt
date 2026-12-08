@@ -61,20 +61,25 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.cascade.launcher.MAX_GOALS
+import dev.cascade.launcher.MAX_IMPORTANT
 import dev.cascade.launcher.R
 import dev.cascade.launcher.data.AppEntry
 import dev.cascade.launcher.data.Goal
 import kotlinx.coroutines.delay
 
 /**
- * "Heute": at most three goals for today, right on the home screen. Few on purpose: three
- * things you actually finish beat a long list. They reset at midnight.
- * Tap = done / not done, long-press = remove.
+ * "Heute": the frog (the hardest, most important task, done first, as in "Eat That Frog")
+ * plus at most two other important tasks. Few on purpose: three things you actually finish
+ * beat a long list. They reset at midnight. Tap = done / not done, long-press = remove.
+ * The frog row can start focus mode directly.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun TodayCard(goals: List<Goal>, edits: LauncherEdits, modifier: Modifier = Modifier) {
+internal fun TodayCard(
+    goals: List<Goal>,
+    edits: LauncherEdits,
+    focusActive: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val haptics = LocalHapticFeedback.current
     val done = goals.count { it.done }
     val progress by animateFloatAsState(
@@ -82,15 +87,13 @@ internal fun TodayCard(goals: List<Goal>, edits: LauncherEdits, modifier: Modifi
         tween(500, easing = FastOutSlowInEasing),
         label = "progress",
     )
+    // Tasks from before frogs existed: with three of them, the first one counts as the frog.
+    val frogIndex = goals.indexOfFirst { it.frog }.takeIf { it >= 0 } ?: if (goals.size > MAX_IMPORTANT) 0 else -1
+    val importantIndices = goals.indices.filter { it != frogIndex }.take(MAX_IMPORTANT)
+    val frog = goals.getOrNull(frogIndex)
     val accent = Accent
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(Ink.copy(alpha = if (LocalPalette.current.shadowed) 0.12f else 0.07f))
-            .border(1.dp, Ink.copy(alpha = 0.08f), RoundedCornerShape(22.dp))
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-    ) {
+
+    TodayFrame(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(R.string.today_title).uppercase(),
@@ -98,13 +101,10 @@ internal fun TodayCard(goals: List<Goal>, edits: LauncherEdits, modifier: Modifi
                 style = TextStyle(color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.6.sp),
             )
             if (goals.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.today_progress, done, goals.size),
-                    style = TextStyle(color = Dim, fontSize = 12.sp),
-                )
+                Text(stringResource(R.string.today_progress, done, goals.size), style = TextStyle(color = Dim, fontSize = 12.sp))
             }
         }
-        // Progress line that fills as goals get done.
+        // Progress line that fills as tasks get done.
         Box(
             Modifier
                 .padding(top = 10.dp, bottom = 6.dp)
@@ -120,18 +120,37 @@ internal fun TodayCard(goals: List<Goal>, edits: LauncherEdits, modifier: Modifi
                 },
         )
 
-        goals.forEachIndexed { index, goal ->
+        val toggle = { i: Int -> haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); edits.toggleGoal(i) }
+        val remove = { i: Int -> haptics.performHapticFeedback(HapticFeedbackType.LongPress); edits.removeGoal(i) }
+
+        // 1) The frog.
+        if (frog != null) {
             GoalRow(
-                goal = goal,
-                onToggle = {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    edits.toggleGoal(index)
-                },
-                onRemove = {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    edits.removeGoal(index)
-                },
+                goal = frog,
+                marker = GoalMarker.FROG,
+                onToggle = { toggle(frogIndex) },
+                onRemove = { remove(frogIndex) },
+                trailing = if (!frog.done && !focusActive) {
+                    { Pill(stringResource(R.string.today_focus)) { edits.startFocus(FROG_FOCUS_MINUTES) } }
+                } else null,
             )
+        } else {
+            AddGoalField(GoalMarker.FROG, stringResource(R.string.today_frog_hint)) { edits.addGoal(it, frog = true) }
+        }
+        AnimatedVisibility(frog?.done == true && done < goals.size, enter = fadeIn(), exit = fadeOut()) {
+            Text(
+                stringResource(R.string.today_frog_done),
+                modifier = Modifier.padding(start = 36.dp, bottom = 2.dp),
+                style = TextStyle(color = Accent, fontSize = 13.sp),
+            )
+        }
+
+        // 2) Up to two important tasks.
+        importantIndices.forEach { i ->
+            GoalRow(goal = goals[i], marker = GoalMarker.IMPORTANT, onToggle = { toggle(i) }, onRemove = { remove(i) })
+        }
+        if (importantIndices.size < MAX_IMPORTANT) {
+            AddGoalField(GoalMarker.IMPORTANT, stringResource(R.string.today_important_hint)) { edits.addGoal(it, frog = false) }
         }
 
         AnimatedVisibility(goals.isNotEmpty() && done == goals.size, enter = fadeIn(), exit = fadeOut()) {
@@ -141,20 +160,100 @@ internal fun TodayCard(goals: List<Goal>, edits: LauncherEdits, modifier: Modifi
                 style = TextStyle(color = Accent, fontSize = 15.sp),
             )
         }
-        if (goals.size < MAX_GOALS) {
-            AddGoalField(
-                hint = stringResource(if (goals.isEmpty()) R.string.today_hint else R.string.today_add),
-                onAdd = edits::addGoal,
+    }
+}
+
+/**
+ * The Today card showing another app's widget instead (e.g. ForestTask's frog / important
+ * list), so the tasks stay in that app and are always current.
+ */
+@Composable
+internal fun TodayWidgetCard(
+    id: Int,
+    widgets: WidgetController,
+    onChange: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    TodayFrame(modifier) {
+        Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.today_title).uppercase(),
+                style = TextStyle(color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.6.sp),
             )
+            Text(
+                widgets.label(id)?.let { "  ·  $it" }.orEmpty(),
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                style = TextStyle(color = Dim, fontSize = 12.sp),
+            )
+            Pill(stringResource(R.string.change), onClick = onChange)
         }
+        WidgetCard(id, widgets.defaultHeightDp(id).coerceIn(140, 320), widgets)
+    }
+}
+
+@Composable
+private fun TodayFrame(modifier: Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Ink.copy(alpha = if (LocalPalette.current.shadowed) 0.12f else 0.07f))
+            .border(1.dp, Ink.copy(alpha = 0.08f), RoundedCornerShape(22.dp))
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        content = content,
+    )
+}
+
+private enum class GoalMarker { FROG, IMPORTANT }
+
+private const val FROG_FOCUS_MINUTES = 30
+
+/** Round check box; the frog's is green with a frog, important ones carry a star. */
+@Composable
+private fun GoalCheck(marker: GoalMarker, done: Boolean) {
+    val ring = if (marker == GoalMarker.FROG) FrogGreen else Ink.copy(alpha = 0.5f)
+    val fill by animateColorAsState(
+        when {
+            done && marker == GoalMarker.FROG -> FrogGreen
+            done -> Accent
+            marker == GoalMarker.FROG -> FrogGreen.copy(alpha = 0.18f)
+            else -> Color.Transparent
+        },
+        label = "check",
+    )
+    Box(
+        Modifier
+            .size(24.dp)
+            .clip(CircleShape)
+            .background(fill)
+            .border(1.5.dp, if (done && marker != GoalMarker.FROG) Accent else ring, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            when {
+                done -> "✓"
+                marker == GoalMarker.FROG -> "🐸"
+                else -> "★"
+            },
+            style = TextStyle(
+                color = if (done) (if (marker == GoalMarker.FROG) Color(0xFF06210F) else OnAccent) else Dim,
+                fontSize = if (!done && marker == GoalMarker.FROG) 13.sp else 12.sp,
+                fontWeight = FontWeight.Bold,
+            ),
+        )
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun GoalRow(goal: Goal, onToggle: () -> Unit, onRemove: () -> Unit) {
-    val fill by animateColorAsState(if (goal.done) Accent else Color.Transparent, label = "check")
-    val checkScale by animateFloatAsState(if (goal.done) 1f else 0f, tween(250), label = "tick")
+private fun GoalRow(
+    goal: Goal,
+    marker: GoalMarker,
+    onToggle: () -> Unit,
+    onRemove: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -163,49 +262,50 @@ private fun GoalRow(goal: Goal, onToggle: () -> Unit, onRemove: () -> Unit) {
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier
-                .size(22.dp)
-                .clip(CircleShape)
-                .background(fill)
-                .border(1.5.dp, if (goal.done) Accent else Ink.copy(alpha = 0.5f), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
+        GoalCheck(marker, goal.done)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            if (marker == GoalMarker.FROG) {
+                Text(
+                    stringResource(R.string.today_frog_label).uppercase(),
+                    style = TextStyle(color = FrogGreen, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp),
+                )
+            }
             Text(
-                "✓",
-                modifier = Modifier.graphicsLayer { scaleX = checkScale; scaleY = checkScale },
-                style = TextStyle(color = OnAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                goal.text,
+                style = TextStyle(
+                    color = if (goal.done) Dim else Ink,
+                    fontSize = if (marker == GoalMarker.FROG) 19.sp else 17.sp,
+                    fontWeight = if (marker == GoalMarker.FROG && !goal.done) FontWeight.Medium else FontWeight.Normal,
+                    textDecoration = if (goal.done) TextDecoration.LineThrough else null,
+                ),
             )
         }
-        Spacer(Modifier.width(14.dp))
-        Text(
-            goal.text,
-            style = TextStyle(
-                color = if (goal.done) Dim else Ink,
-                fontSize = 18.sp,
-                textDecoration = if (goal.done) TextDecoration.LineThrough else null,
-            ),
-        )
+        trailing?.invoke()
     }
 }
 
+private val FrogGreen = Color(0xFF7BD88F)
+
 @Composable
-private fun AddGoalField(hint: String, onAdd: (String) -> Unit) {
+private fun AddGoalField(marker: GoalMarker, hint: String, onAdd: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
     val submit = {
         if (text.isNotBlank()) onAdd(text)
         text = ""
     }
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(22.dp).border(1.5.dp, Ink.copy(alpha = 0.25f), CircleShape),
+            Modifier
+                .size(24.dp)
+                .border(1.5.dp, if (marker == GoalMarker.FROG) FrogGreen.copy(alpha = 0.6f) else Ink.copy(alpha = 0.25f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Text("+", style = TextStyle(color = Dim, fontSize = 15.sp))
+            Text(if (marker == GoalMarker.FROG) "🐸" else "+", style = TextStyle(color = Dim, fontSize = 12.sp))
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f).padding(vertical = 8.dp)) {
-            if (text.isEmpty()) Text(hint, style = TextStyle(color = Dim, fontSize = 17.sp))
+            if (text.isEmpty()) Text(hint, style = TextStyle(color = Dim, fontSize = 16.sp))
             BasicTextField(
                 value = text,
                 onValueChange = { text = it.take(80) },

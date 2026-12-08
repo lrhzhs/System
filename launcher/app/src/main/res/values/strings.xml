@@ -66,7 +66,7 @@
     <string name="mode_summary">Summary</string>
     <string name="mode_block">Block</string>
     <string name="app_notification_settings">Android notification settings for this app</string>
-    <string name="about_text">Cascade 1.4.0. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
+    <string name="about_text">Cascade 1.5.0. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
     <string name="notification_filter_name">Cascade notification filter</string>
     <string name="focus">Focus</string>
     <string name="focus_until">Focus until %1$s</string>
@@ -107,11 +107,9 @@
     <string name="live_wallpaper_description">Animated forest, night sky, sea and aurora from the Cascade launcher.</string>
     <string name="settings_productivity">Productivity</string>
     <string name="today_title">Today</string>
-    <string name="today_hint">What matters today? (up to 3)</string>
-    <string name="today_add">Add a goal…</string>
     <string name="today_done">All done. Well done! 🌿</string>
     <string name="today_progress">%1$d of %2$d done</string>
-    <string name="show_goals">Show \"Today\" goals on home</string>
+    <string name="show_goals">Show the \"Today\" card on home</string>
     <string name="mindful_title">Take a breath</string>
     <string name="mindful_text">Do you really want to open %1$s now?</string>
     <string name="mindful_wait">Breathe in… breathe out… %1$d</string>
@@ -122,4 +120,14 @@
     <string name="menu_mindful_off">Remove pause</string>
     <string name="mindful_help">Long-press an app → \"Pause before opening\": it then waits 5 seconds with a breathing circle, so you open it on purpose and not out of habit.</string>
     <string name="mindful_apps">Apps with a pause: %1$d</string>
+    <string name="today_frog_hint">Your frog: the hardest task, do it first</string>
+    <string name="today_frog_label">Frog · do it first</string>
+    <string name="today_frog_done">Frog eaten! 🐸 The rest is easy now.</string>
+    <string name="today_important_hint">Add an important task…</string>
+    <string name="today_focus">▶ Focus 30 min</string>
+    <string name="today_source">Today card shows</string>
+    <string name="today_source_own">Frog + 2 important</string>
+    <string name="today_source_widget">Widget (e.g. ForestTask)</string>
+    <string name="today_source_help">\"Widget\" puts another app\'s widget (e.g. ForestTask\'s task list) on the home screen as the Today card, so your frog and important tasks stay in that app and are always up to date.</string>
+    <string name="choose_today_widget">Widget for the Today card</string>
 </resources>

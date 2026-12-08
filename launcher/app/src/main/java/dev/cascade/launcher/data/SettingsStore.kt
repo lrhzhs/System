@@ -29,8 +29,14 @@ enum class TextSize(val scale: Float) { SMALL(0.9f), NORMAL(1f), LARGE(1.15f) }
 /** Animated background scenes (in the launcher and as live wallpaper); see scene/. */
 enum class Scene { NONE, FOREST, NIGHT, OCEAN, AURORA }
 
-/** One of up to three goals for today. */
-data class Goal(val text: String, val done: Boolean = false)
+/**
+ * One of today's tasks: one "frog" (the hardest, most important task, done first; from
+ * "Eat That Frog") and up to two other important tasks.
+ */
+data class Goal(val text: String, val done: Boolean = false, val frog: Boolean = false)
+
+/** Where a newly added widget goes. */
+enum class WidgetSlot { PAGE, QUICK, TODAY }
 
 /** Default summary times: 12:00 and 18:00. */
 val DEFAULT_DIGEST_TIMES = listOf(12 * 60, 18 * 60)
@@ -60,6 +66,8 @@ data class LauncherSettings(
     /** Packages that get a breathing pause before they open. */
     val mindfulApps: Set<String> = emptySet(),
     val showGoals: Boolean = true,
+    /** Widget shown as the home "Today" card instead of own tasks (e.g. ForestTask); 0 = own tasks. */
+    val todayWidget: Int = 0,
     /** Today's goals; only valid on [goalsDate] (ISO date), so they reset each day. */
     val goals: List<Goal> = emptyList(),
     val goalsDate: String = "",
@@ -111,7 +119,8 @@ private fun encode(s: LauncherSettings): JSONObject = JSONObject()
     .put("animateScene", s.animateScene)
     .put("mindfulApps", JSONArray(s.mindfulApps.toList()))
     .put("showGoals", s.showGoals)
-    .put("goals", JSONArray(s.goals.map { JSONObject().put("t", it.text).put("d", it.done) }))
+    .put("todayWidget", s.todayWidget)
+    .put("goals", JSONArray(s.goals.map { JSONObject().put("t", it.text).put("d", it.done).put("f", it.frog) }))
     .put("goalsDate", s.goalsDate)
     .put("resistedCount", s.resistedCount)
     .put("resistedDate", s.resistedDate)
@@ -140,8 +149,9 @@ private fun decode(o: JSONObject): LauncherSettings {
         animateScene = o.optBoolean("animateScene", true),
         mindfulApps = o.optJSONArray("mindfulApps").strings().toSet(),
         showGoals = o.optBoolean("showGoals", true),
+        todayWidget = o.optInt("todayWidget", 0),
         goals = o.optJSONArray("goals")?.let { a ->
-            List(a.length()) { i -> a.getJSONObject(i).let { Goal(it.optString("t"), it.optBoolean("d")) } }
+            List(a.length()) { i -> a.getJSONObject(i).let { Goal(it.optString("t"), it.optBoolean("d"), it.optBoolean("f")) } }
         }.orEmpty(),
         goalsDate = o.optString("goalsDate"),
         resistedCount = o.optInt("resistedCount"),

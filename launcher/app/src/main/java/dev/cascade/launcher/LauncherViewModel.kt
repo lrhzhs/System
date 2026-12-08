@@ -14,6 +14,7 @@ import dev.cascade.launcher.data.IconStyle
 import dev.cascade.launcher.data.TextSize
 import dev.cascade.launcher.data.Scene
 import dev.cascade.launcher.data.Goal
+import dev.cascade.launcher.data.WidgetSlot
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -48,7 +49,8 @@ data class UiState(
     val canPostNotifications: Boolean = true,
 )
 
-const val MAX_GOALS = 3
+/** Besides the one frog. */
+const val MAX_IMPORTANT = 2
 
 private data class Access(val listener: Boolean = false, val post: Boolean = true)
 
@@ -130,15 +132,20 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     suspend fun currentSettings(): LauncherSettings = settings.data.first()
 
     /** Adds a bound widget; for the quick slot, [onReplaced] receives the old id to delete. */
-    fun addWidget(id: Int, quick: Boolean, onReplaced: (Int) -> Unit) {
+    fun addWidget(id: Int, slot: WidgetSlot, onReplaced: (Int) -> Unit) {
         viewModelScope.launch {
             var old = 0
             settings.update { s ->
-                if (quick) {
-                    old = s.quickWidget
-                    s.copy(quickWidget = id)
-                } else {
-                    s.copy(widgets = s.widgets + id)
+                when (slot) {
+                    WidgetSlot.QUICK -> {
+                        old = s.quickWidget
+                        s.copy(quickWidget = id)
+                    }
+                    WidgetSlot.TODAY -> {
+                        old = s.todayWidget
+                        s.copy(todayWidget = id)
+                    }
+                    WidgetSlot.PAGE -> s.copy(widgets = s.widgets + id)
                 }
             }
             if (old != 0 && old != id) onReplaced(old)
@@ -150,6 +157,7 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             widgets = s.widgets - id,
             widgetHeights = s.widgetHeights - id,
             quickWidget = if (s.quickWidget == id) 0 else s.quickWidget,
+            todayWidget = if (s.todayWidget == id) 0 else s.todayWidget,
         )
     }
 
@@ -222,11 +230,13 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private fun today() = java.time.LocalDate.now().toString()
 
-    fun addGoal(text: String) = edit { s ->
+    /** Adds the frog (only one) or an important task (at most [MAX_IMPORTANT]). */
+    fun addGoal(text: String, frog: Boolean) = edit { s ->
         val t = today()
         val current = s.goalsFor(t)
-        if (text.isBlank() || current.size >= MAX_GOALS) s
-        else s.copy(goals = current + Goal(text.trim().take(80)), goalsDate = t)
+        val full = if (frog) current.any { it.frog } else current.count { !it.frog } >= MAX_IMPORTANT
+        if (text.isBlank() || full) s
+        else s.copy(goals = current + Goal(text.trim().take(80), frog = frog), goalsDate = t)
     }
 
     fun toggleGoal(index: Int) = edit { s ->

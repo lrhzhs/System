@@ -65,7 +65,7 @@
     <string name="mode_summary">Zusammenfassung</string>
     <string name="mode_block">Blockieren</string>
     <string name="app_notification_settings">Android-Benachrichtigungseinstellungen dieser App</string>
-    <string name="about_text">Cascade 1.4.0. Funktioniert komplett offline: keine Internet-Berechtigung, Einstellungen und Zusammenfassungen sind auf diesem Gerät verschlüsselt.</string>
+    <string name="about_text">Cascade 1.5.0. Funktioniert komplett offline: keine Internet-Berechtigung, Einstellungen und Zusammenfassungen sind auf diesem Gerät verschlüsselt.</string>
     <string name="notification_filter_name">Cascade-Benachrichtigungsfilter</string>
     <string name="focus">Fokus</string>
     <string name="focus_until">Fokus bis %1$s</string>
@@ -106,11 +106,9 @@
     <string name="live_wallpaper_description">Animierter Wald, Nachthimmel, Meer und Polarlicht aus dem Cascade-Launcher.</string>
     <string name="settings_productivity">Produktivität</string>
     <string name="today_title">Heute</string>
-    <string name="today_hint">Was ist heute wichtig? (bis zu 3)</string>
-    <string name="today_add">Ziel hinzufügen…</string>
     <string name="today_done">Alles erledigt. Gut gemacht! 🌿</string>
     <string name="today_progress">%1$d von %2$d erledigt</string>
-    <string name="show_goals">„Heute“-Ziele auf dem Startbildschirm</string>
+    <string name="show_goals">„Heute“-Karte auf dem Startbildschirm</string>
     <string name="mindful_title">Kurz durchatmen</string>
     <string name="mindful_text">Willst du %1$s wirklich jetzt öffnen?</string>
     <string name="mindful_wait">Einatmen… ausatmen… %1$d</string>
@@ -121,4 +119,14 @@
     <string name="menu_mindful_off">Pause entfernen</string>
     <string name="mindful_help">App lange drücken → „Pause vor dem Öffnen“: Sie wartet dann 5 Sekunden mit einem Atemkreis, damit du sie bewusst öffnest und nicht aus Gewohnheit.</string>
     <string name="mindful_apps">Apps mit Pause: %1$d</string>
+    <string name="today_frog_hint">Dein Frosch: die schwerste Aufgabe – zuerst erledigen</string>
+    <string name="today_frog_label">Frosch · zuerst</string>
+    <string name="today_frog_done">Frosch gegessen! 🐸 Der Rest ist jetzt leicht.</string>
+    <string name="today_important_hint">Wichtige Aufgabe hinzufügen…</string>
+    <string name="today_focus">▶ Fokus 30 min</string>
+    <string name="today_source">Heute-Karte zeigt</string>
+    <string name="today_source_own">Frosch + 2 wichtige</string>
+    <string name="today_source_widget">Widget (z. B. ForestTask)</string>
+    <string name="today_source_help">„Widget“ zeigt das Widget einer anderen App (z. B. die Aufgabenliste von ForestTask) als Heute-Karte auf dem Startbildschirm – Frosch und wichtige Aufgaben bleiben in der App und sind immer aktuell.</string>
+    <string name="choose_today_widget">Widget für die Heute-Karte</string>
 </resources>
