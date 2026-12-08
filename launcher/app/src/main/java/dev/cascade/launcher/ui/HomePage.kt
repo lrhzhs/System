@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,6 +51,7 @@ internal fun HomePage(
     battery: BatteryInfo?,
     loadIcon: IconLoader,
     actions: LauncherActions,
+    edits: LauncherEdits,
     menuFor: (AppEntry, Int) -> AppMenu,
     onOpenSettings: () -> Unit,
     onOpenQuick: () -> Unit,
@@ -59,7 +61,7 @@ internal fun HomePage(
     onStopFocus: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 112.dp)) {
+        LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(bottom = 112.dp)) {
             item(key = "clock") {
                 ClockHeader(battery = battery, onClick = actions::openClock, onLongClick = onOpenSettings)
             }
@@ -71,6 +73,15 @@ internal fun HomePage(
                 ) {
                     if (state.digest.delivered.isNotEmpty()) DigestChip(state.digest.delivered.size, onOpenDigest)
                     FocusControl(state.settings.focusUntil, onStartFocus, onStopFocus)
+                }
+            }
+            if (state.settings.showGoals) {
+                item(key = "today") {
+                    TodayCard(
+                        goals = state.settings.goalsFor(todayIso()),
+                        edits = edits,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                    )
                 }
             }
             if (state.loaded && state.favorites.isEmpty()) {
@@ -121,10 +132,11 @@ private fun DigestChip(count: Int, onClick: () -> Unit) {
  */
 @Composable
 private fun FocusControl(focusUntil: Long, onStart: (Int) -> Unit, onStop: () -> Unit) {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val clock = LocalClock.current
+    var now by remember { mutableLongStateOf(clock()) }
     LaunchedEffect(focusUntil) {
         while (true) {
-            now = System.currentTimeMillis()
+            now = clock()
             if (focusUntil <= now) break
             delay((focusUntil - now).coerceAtMost(30_000))
         }
@@ -157,7 +169,7 @@ private fun QuickButton(onClick: () -> Unit, onLongClick: () -> Unit, modifier: 
         modifier
             .size(60.dp)
             .clip(CircleShape)
-            .background(Ink.copy(alpha = 0.12f))
+            .background(Ink.copy(alpha = if (LocalPalette.current.shadowed) 0.18f else 0.12f))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center,
     ) {

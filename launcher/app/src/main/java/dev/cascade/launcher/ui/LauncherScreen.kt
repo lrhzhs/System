@@ -32,6 +32,26 @@ import dev.cascade.launcher.data.NotificationMode
 import dev.cascade.launcher.data.AppTheme
 import dev.cascade.launcher.data.IconStyle
 import dev.cascade.launcher.data.TextSize
+import dev.cascade.launcher.data.Scene
+import dev.cascade.launcher.scene.SceneBackground
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
@@ -47,6 +67,7 @@ interface LauncherActions {
     fun requestPostNotifications()
     fun openAppNotificationSettings(packageName: String)
     fun pickDigestTime()
+    fun setLiveWallpaper()
 }
 
 /** Edits the user can make from menus and settings. */
@@ -68,6 +89,14 @@ interface LauncherEdits {
     fun setTheme(theme: AppTheme)
     fun setIconStyle(style: IconStyle)
     fun setTextSize(size: TextSize)
+    fun setScene(scene: Scene)
+    fun setAnimateScene(animate: Boolean)
+    fun addGoal(text: String)
+    fun toggleGoal(index: Int)
+    fun removeGoal(index: Int)
+    fun setShowGoals(show: Boolean)
+    fun toggleMindful(packageName: String)
+    fun recordResisted()
 }
 
 /** One widget another app offers. [info] is null only in tests. */
@@ -97,6 +126,8 @@ sealed interface Overlay {
     data class WidgetPicker(val quick: Boolean) : Overlay
     data object QuickWidget : Overlay
     data object Digest : Overlay
+    /** Breathing pause before a "mindful" app opens. */
+    data class Mindful(val app: AppEntry) : Overlay
 }
 
 /** Swipe right from Home = Widgets (left page); swipe left from Home = All apps. */
@@ -143,6 +174,14 @@ fun LauncherScreen(
             override fun setTheme(theme: AppTheme) = vm.setTheme(theme)
             override fun setIconStyle(style: IconStyle) = vm.setIconStyle(style)
             override fun setTextSize(size: TextSize) = vm.setTextSize(size)
+            override fun setScene(scene: Scene) = vm.setScene(scene)
+            override fun setAnimateScene(animate: Boolean) = vm.setAnimateScene(animate)
+            override fun addGoal(text: String) = vm.addGoal(text)
+            override fun toggleGoal(index: Int) = vm.toggleGoal(index)
+            override fun removeGoal(index: Int) = vm.removeGoal(index)
+            override fun setShowGoals(show: Boolean) = vm.setShowGoals(show)
+            override fun toggleMindful(packageName: String) = vm.toggleMindful(packageName)
+            override fun recordResisted() = vm.recordResisted()
         }
     }
 
@@ -203,11 +242,12 @@ fun LauncherContent(
     battery: BatteryInfo? = rememberBattery(),
     allAppsListState: LazyListState = rememberLazyListState(),
     initialActiveLetter: String? = null,
+    sceneTime: Float? = null,
 ) {
-    CascadeTheme(state.settings.theme, state.settings.iconStyle, state.settings.textSize) {
+    CascadeTheme(state.settings.theme, state.settings.scene, state.settings.iconStyle, state.settings.textSize) {
         LauncherLayers(
             state, query, onQueryChange, loadIcon, actions, edits, widgets, pagerState,
-            overlay, onOverlayChange, battery, allAppsListState, initialActiveLetter,
+            overlay, onOverlayChange, battery, allAppsListState, initialActiveLetter, sceneTime,
         )
     }
 }
@@ -227,7 +267,17 @@ private fun LauncherLayers(
     battery: BatteryInfo?,
     allAppsListState: LazyListState,
     initialActiveLetter: String?,
+    sceneTime: Float?,
 ) {
+    val mindfulApps = state.settings.mindfulApps
+    // Apps marked "pause before opening" go through the breathing overlay first.
+    val gated = remember(actions, mindfulApps) {
+        object : LauncherActions by actions {
+            override fun launch(app: AppEntry) {
+                if (app.component.packageName in mindfulApps) onOverlayChange(Overlay.Mindful(app)) else actions.launch(app)
+            }
+        }
+    }
     val menuFor: (AppEntry, Int) -> AppMenu = { app, favIndex ->
         val isHidden = state.hiddenApps.any { it.key == app.key }
         AppMenu(
@@ -241,11 +291,18 @@ private fun LauncherLayers(
             // Uninstall via ACTION_DELETE only works for the current user's apps;
             // work-profile apps go through App info instead.
             onUninstall = if (!app.isWorkProfile) ({ actions.uninstall(app) }) else null,
+            isMindful = app.component.packageName in mindfulApps,
+            onToggleMindful = { edits.toggleMindful(app.component.packageName) },
         )
     }
     val openQuick = {
         onOverlayChange(if (state.settings.quickWidget != 0) Overlay.QuickWidget else Overlay.WidgetPicker(quick = true))
     }
+
+    val scene = state.settings.scene
+    // -1 (widgets) .. 0 (home) .. +1 (all apps), follows the finger while swiping.
+    val pageOffset = { (pagerState.currentPage - Pages.HOME) + pagerState.currentPageOffsetFraction }
+    val sceneCovered = overlay != null && overlay !is Overlay.QuickWidget && overlay !is Overlay.Mindful
 
     Box(
         Modifier
@@ -253,6 +310,21 @@ private fun LauncherLayers(
             // Pure black: OLED pixels switch off completely, which saves battery.
             .background(Paper),
     ) {
+        if (scene != Scene.NONE) {
+            SceneBackground(
+                scene = scene,
+                animate = state.settings.animateScene && !sceneCovered,
+                parallax = pageOffset,
+                fixedTime = sceneTime,
+            )
+            // The side pages are busier (lists, widgets): dim the scene there.
+            Box(
+                Modifier.fillMaxSize().drawBehind {
+                    val a = (abs(pageOffset()) * 0.5f).coerceIn(0f, 0.5f)
+                    drawRect(Color.Black.copy(alpha = a))
+                },
+            )
+        }
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize().systemBarsPadding(),
@@ -270,7 +342,8 @@ private fun LauncherLayers(
                     state = state,
                     battery = battery,
                     loadIcon = loadIcon,
-                    actions = actions,
+                    actions = gated,
+                    edits = edits,
                     menuFor = menuFor,
                     onOpenSettings = { onOverlayChange(Overlay.Settings) },
                     onOpenQuick = openQuick,
@@ -285,7 +358,7 @@ private fun LauncherLayers(
                     onQueryChange = onQueryChange,
                     listState = allAppsListState,
                     loadIcon = loadIcon,
-                    actions = actions,
+                    actions = gated,
                     menuFor = menuFor,
                     onLockHidden = edits::lockHidden,
                     onOpenSettings = { onOverlayChange(Overlay.Settings) },
@@ -294,33 +367,69 @@ private fun LauncherLayers(
             }
         }
 
-        when (val o = overlay) {
-            null -> Unit
-            Overlay.Settings -> SettingsScreen(
-                state = state,
-                actions = actions,
-                edits = edits,
-                widgets = widgets,
-                onChangeQuick = { onOverlayChange(Overlay.WidgetPicker(quick = true)) },
-                onClose = { onOverlayChange(null) },
-            )
-            is Overlay.WidgetPicker -> WidgetPickerScreen(
-                widgets = widgets,
-                quick = o.quick,
-                onClose = { onOverlayChange(null) },
-            )
-            Overlay.QuickWidget -> QuickWidgetPopup(
-                id = state.settings.quickWidget,
-                widgets = widgets,
-                onChange = { onOverlayChange(Overlay.WidgetPicker(quick = true)) },
-                onClose = { onOverlayChange(null) },
-            )
-            Overlay.Digest -> DigestSheet(
-                digest = state.digest,
-                actions = actions,
-                edits = edits,
-                onClear = { edits.clearDigest(); onOverlayChange(null) },
-                onClose = { onOverlayChange(null) },
+        PageDots(
+            current = pagerState.currentPage,
+            modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 6.dp),
+        )
+
+        AnimatedContent(
+            targetState = overlay,
+            contentKey = { it?.let { o -> o::class } },
+            transitionSpec = {
+                (fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 16 }) togetherWith fadeOut(tween(150))
+            },
+            label = "overlay",
+        ) { o ->
+            when (o) {
+                null -> Box(Modifier.fillMaxSize())
+                Overlay.Settings -> SettingsScreen(
+                    state = state,
+                    actions = actions,
+                    edits = edits,
+                    widgets = widgets,
+                    onChangeQuick = { onOverlayChange(Overlay.WidgetPicker(quick = true)) },
+                    onClose = { onOverlayChange(null) },
+                )
+                is Overlay.WidgetPicker -> WidgetPickerScreen(
+                    widgets = widgets,
+                    quick = o.quick,
+                    onClose = { onOverlayChange(null) },
+                )
+                Overlay.QuickWidget -> QuickWidgetPopup(
+                    id = state.settings.quickWidget,
+                    widgets = widgets,
+                    onChange = { onOverlayChange(Overlay.WidgetPicker(quick = true)) },
+                    onClose = { onOverlayChange(null) },
+                )
+                Overlay.Digest -> DigestSheet(
+                    digest = state.digest,
+                    actions = actions,
+                    edits = edits,
+                    onClear = { edits.clearDigest(); onOverlayChange(null) },
+                    onClose = { onOverlayChange(null) },
+                )
+                is Overlay.Mindful -> MindfulPause(
+                    app = o.app,
+                    resistedToday = state.settings.resistedFor(todayIso()),
+                    onOpen = { onOverlayChange(null); actions.launch(o.app) },
+                    onCancel = { edits.recordResisted(); onOverlayChange(null) },
+                )
+            }
+        }
+    }
+}
+
+/** Three small dots: where am I (widgets · home · all apps). */
+@Composable
+private fun PageDots(current: Int, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        repeat(Pages.COUNT) { i ->
+            val width by animateDpAsState(if (i == current) 18.dp else 6.dp, label = "dot")
+            Box(
+                Modifier
+                    .size(width = width, height = 6.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Ink.copy(alpha = if (i == current) 0.85f else 0.35f)),
             )
         }
     }

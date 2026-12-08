@@ -30,6 +30,18 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
   Calls, alarms, media, navigation and ongoing notifications are never touched.
 - **Themes**: Black (AMOLED), Graphite, Midnight, Forest, Sand (light) and Wallpaper; icons in
   one color, full color or none; small / normal / large text
+- **Animated backgrounds**: *Forest* (pines swaying, fog, fireflies at dusk), *Starry night*
+  (twinkling stars, moon, shooting stars, a cabin light), *Sea* (sunset, waves, birds) and
+  *Aurora* (northern lights reflected in a lake). Hand-drawn in code, ~30 fps, with parallax
+  when you swipe between pages; they stop while the launcher isn't visible. Animation can be
+  turned off (still picture).
+- **Live wallpaper**: the same scenes as the phone's real wallpaper (home + lock screen);
+  Settings → *Use as phone wallpaper*
+- **Today** card on home: up to 3 goals for the day with a progress line; tap = done,
+  long-press = remove; resets at midnight
+- **Mindful opening**: long-press an app → *Pause before opening*. It then shows a breathing
+  circle for 5 seconds before it opens; *Not now* is counted ("resisted 3× today")
+- Greeting by time of day, page dots, soft transitions and a press effect on app rows
 - **Focus mode** (home page): for 30 min, 1 h or 2 h every app on *Allow* also goes to the
   summary (favorites, calls and alarms still come through); when it ends, the summary is released
 - **Summary screen**: grouped by app, *Show more* for busy apps, swipe an app or a single message
@@ -60,6 +72,7 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
 | `FLAG_SECURE` while hidden apps are visible (no screenshots / recording / recents thumbnail) | `MainActivity` |
 | `filterTouchesWhenObscured` against tapjacking overlays | `MainActivity` |
 | Release: R8 minify + resource shrinking, not debuggable, **all `Log` calls stripped** | `app/build.gradle.kts`, `proguard-rules.pro` |
+| Live wallpaper service is exported only behind `BIND_WALLPAPER` (system only); it just draws | `AndroidManifest.xml` |
 | Notification filter service and summary receiver are **not exported**; only the system can bind the listener | `AndroidManifest.xml` |
 | Held-back notification texts are **truncated, encrypted** (same Keystore key) and deleted when you clear the summary | `data/DigestStore.kt` |
 | Summary notification is `VISIBILITY_PRIVATE`: the lock screen only shows "Your summary is ready" | `DigestScheduler.post` |
@@ -131,6 +144,10 @@ keyPassword=...
 - [ ] Round button → choose a calendar widget → it opens in the small window
 - [ ] Settings → turn on notification filter; set an app to Summary → its notifications vanish
       and appear in the summary at the next summary time; Block → they vanish for good
+- [ ] Settings → Background → Forest: the scene moves; swipe pages → parallax; Animation off → still
+- [ ] "Use as phone wallpaper" opens the system preview; lock screen shows the scene
+- [ ] Add 3 goals on home; tick them → "All done"; next day they are gone
+- [ ] Long-press an app → Pause before opening → tapping it shows the 5 s breathing pause
 - [ ] Device with no screen lock: hidden apps can't be revealed (toast explains why)
 
 ## Project layout
@@ -154,4 +171,8 @@ app/src/main/java/dev/cascade/launcher/
   ui/DigestSheet.kt        the summary
   ui/AlphabetRail.kt       A–Z scrubber
   ui/AppRow.kt             row + long-press menu
+  ui/Productivity.kt       Today goals card, mindful breathing pause
+  scene/Scenes.kt          the animated landscapes (plain android.graphics)
+  scene/SceneBackground.kt scene behind the launcher, settings thumbnails
+  scene/SceneWallpaperService.kt  live wallpaper using the same scenes
 ```

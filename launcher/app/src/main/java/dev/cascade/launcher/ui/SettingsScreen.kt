@@ -30,6 +30,10 @@ import dev.cascade.launcher.R
 import dev.cascade.launcher.UiState
 import dev.cascade.launcher.data.NotificationMode
 import dev.cascade.launcher.data.AppTheme
+import dev.cascade.launcher.data.Scene
+import androidx.compose.foundation.shape.RoundedCornerShape
+import dev.cascade.launcher.scene.SceneThumbnail
+import androidx.compose.material3.Switch
 import dev.cascade.launcher.data.IconStyle
 import dev.cascade.launcher.data.TextSize
 import androidx.compose.foundation.background
@@ -73,6 +77,43 @@ internal fun SettingsScreen(
                     TextSize.entries.forEach { size ->
                         Pill(stringResource(size.labelRes()), selected = state.settings.textSize == size) { edits.setTextSize(size) }
                     }
+                }
+            }
+
+            item { SectionHeader(stringResource(R.string.settings_background)) }
+            item { ScenePicker(state.settings.scene, edits::setScene) }
+            item {
+                Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.scene_animate), modifier = Modifier.weight(1f), style = TextStyle(color = Ink, fontSize = 17.sp))
+                        Switch(
+                            checked = state.settings.animateScene,
+                            onCheckedChange = edits::setAnimateScene,
+                            enabled = state.settings.scene != Scene.NONE,
+                        )
+                    }
+                    BodyText(stringResource(R.string.scene_help), Modifier.padding(top = 4.dp))
+                    Pill(
+                        stringResource(R.string.set_live_wallpaper),
+                        modifier = Modifier.padding(top = 12.dp),
+                        onClick = actions::setLiveWallpaper,
+                    )
+                }
+            }
+
+            item { SectionHeader(stringResource(R.string.settings_productivity)) }
+            item {
+                Column(Modifier.padding(horizontal = 24.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.show_goals), modifier = Modifier.weight(1f), style = TextStyle(color = Ink, fontSize = 17.sp))
+                        Switch(checked = state.settings.showGoals, onCheckedChange = edits::setShowGoals)
+                    }
+                    Text(
+                        stringResource(R.string.mindful_apps, state.settings.mindfulApps.size),
+                        modifier = Modifier.padding(top = 14.dp),
+                        style = TextStyle(color = Ink, fontSize = 17.sp),
+                    )
+                    BodyText(stringResource(R.string.mindful_help), Modifier.padding(top = 4.dp))
                 }
             }
 
@@ -213,6 +254,52 @@ private fun ThemePicker(current: AppTheme, onPick: (AppTheme) -> Unit) {
             }
         }
     }
+}
+
+/** Each scene drawn small by its own renderer, so the preview is exactly what you get. */
+@Composable
+private fun ScenePicker(current: Scene, onPick: (Scene) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Scene.entries.forEach { scene ->
+            val selected = scene == current
+            val shape = RoundedCornerShape(16.dp)
+            Column(
+                Modifier.clip(shape).clickable { onPick(scene) }.padding(4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier
+                        .size(width = 72.dp, height = 120.dp)
+                        .clip(shape)
+                        .background(Ink.copy(alpha = 0.08f))
+                        .border(if (selected) 3.dp else 1.dp, if (selected) Accent else Ink.copy(alpha = 0.2f), shape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (scene == Scene.NONE) {
+                        Text("—", style = TextStyle(color = Dim, fontSize = 20.sp))
+                    } else {
+                        SceneThumbnail(scene, Modifier.matchParentSize())
+                    }
+                }
+                Text(
+                    stringResource(scene.labelRes()),
+                    modifier = Modifier.padding(top = 6.dp),
+                    style = TextStyle(color = if (selected) Ink else Dim, fontSize = 12.sp),
+                )
+            }
+        }
+    }
+}
+
+private fun Scene.labelRes(): Int = when (this) {
+    Scene.NONE -> R.string.scene_none
+    Scene.FOREST -> R.string.scene_forest
+    Scene.NIGHT -> R.string.scene_night
+    Scene.OCEAN -> R.string.scene_ocean
+    Scene.AURORA -> R.string.scene_aurora
 }
 
 @Composable

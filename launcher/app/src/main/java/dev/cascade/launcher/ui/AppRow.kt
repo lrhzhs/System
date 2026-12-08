@@ -36,6 +36,13 @@ import dev.cascade.launcher.R
 import dev.cascade.launcher.data.AppEntry
 import dev.cascade.launcher.data.IconStyle
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 
 /** Loads an app icon: (app, size in px, style, ARGB tint for monochrome). */
 typealias IconLoader = suspend (AppEntry, Int, IconStyle, Int) -> ImageBitmap?
@@ -50,6 +57,8 @@ class AppMenu(
     val onToggleHidden: () -> Unit,
     val onAppInfo: () -> Unit,
     val onUninstall: (() -> Unit)?,
+    val isMindful: Boolean = false,
+    val onToggleMindful: (() -> Unit)? = null,
 )
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -72,11 +81,23 @@ fun AppRow(
         value = loadIcon(app, iconPx, style, tint)
     }
 
+    // Rows sink in a little under the finger; feels more alive than a flat ripple.
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, spring(stiffness = Spring.StiffnessMediumLow), label = "press")
+
     Box(modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = TransformOrigin(0.1f, 0.5f)
+                }
                 .combinedClickable(
+                    interactionSource = interaction,
+                    indication = null,
                     onClick = onClick,
                     onLongClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -123,6 +144,9 @@ fun AppRow(
             menu.onMoveDown?.let { MenuItem(R.string.menu_move_down) { menuOpen = false; it() } }
             MenuItem(if (menu.isHidden) R.string.menu_unhide else R.string.menu_hide) {
                 menuOpen = false; menu.onToggleHidden()
+            }
+            menu.onToggleMindful?.let {
+                MenuItem(if (menu.isMindful) R.string.menu_mindful_off else R.string.menu_mindful_on) { menuOpen = false; it() }
             }
             MenuItem(R.string.menu_app_info) { menuOpen = false; menu.onAppInfo() }
             menu.onUninstall?.let { MenuItem(R.string.menu_uninstall) { menuOpen = false; it() } }

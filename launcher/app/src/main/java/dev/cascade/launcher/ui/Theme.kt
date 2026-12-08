@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import dev.cascade.launcher.data.AppTheme
 import dev.cascade.launcher.data.IconStyle
+import dev.cascade.launcher.data.Scene
 import dev.cascade.launcher.data.TextSize
 
 /** All colors a screen needs; one per [AppTheme]. */
@@ -31,11 +32,28 @@ data class Palette(
     val onAccent: Color,
     val isLight: Boolean = false,
     val showWallpaper: Boolean = false,
+    /** Labels sit on a picture (wallpaper or animated scene) and need a shadow. */
+    val shadowed: Boolean = showWallpaper,
 ) {
     val dim: Color get() = text.copy(alpha = 0.6f)
 
     /** Soft shadow so labels stay readable on top of a wallpaper. */
-    val shadow: Shadow? get() = if (showWallpaper) Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 1.5f), 8f) else null
+    val shadow: Shadow? get() = if (shadowed) Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 1.5f), 8f) else null
+}
+
+/**
+ * With an animated [scene] the pages are transparent and the scene shows through. Scenes are
+ * dark, so light themes (Sand, Wallpaper) use Graphite's colors on top of them.
+ */
+fun paletteFor(theme: AppTheme, scene: Scene): Palette {
+    if (scene == Scene.NONE) return paletteFor(theme)
+    val base = paletteFor(if (theme == AppTheme.SAND || theme == AppTheme.WALLPAPER) AppTheme.GRAPHITE else theme)
+    return base.copy(
+        background = Color.Transparent,
+        overlay = base.overlay,
+        text = Color.White,
+        shadowed = true,
+    )
 }
 
 fun paletteFor(theme: AppTheme): Palette = when (theme) {
@@ -80,11 +98,12 @@ val LabelShadow: Shadow? @Composable @ReadOnlyComposable get() = LocalPalette.cu
 @Composable
 fun CascadeTheme(
     theme: AppTheme = AppTheme.AMOLED,
+    scene: Scene = Scene.NONE,
     iconStyle: IconStyle = IconStyle.MONOCHROME,
     textSize: TextSize = TextSize.NORMAL,
     content: @Composable () -> Unit,
 ) {
-    val p = paletteFor(theme)
+    val p = paletteFor(theme, scene)
     val scheme = if (p.isLight) {
         lightColorScheme(primary = p.accent, onPrimary = p.onAccent, surface = p.card, surfaceContainer = p.card, onSurface = p.text)
     } else {

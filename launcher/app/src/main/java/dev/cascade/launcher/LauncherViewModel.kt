@@ -12,6 +12,8 @@ import dev.cascade.launcher.data.LauncherSettings
 import dev.cascade.launcher.data.AppTheme
 import dev.cascade.launcher.data.IconStyle
 import dev.cascade.launcher.data.TextSize
+import dev.cascade.launcher.data.Scene
+import dev.cascade.launcher.data.Goal
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -45,6 +47,8 @@ data class UiState(
     /** Android 13+: we may post the summary notification. */
     val canPostNotifications: Boolean = true,
 )
+
+const val MAX_GOALS = 3
 
 private data class Access(val listener: Boolean = false, val post: Boolean = true)
 
@@ -214,9 +218,51 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- today's goals / mindful pause ----------------------------------------------
+
+    private fun today() = java.time.LocalDate.now().toString()
+
+    fun addGoal(text: String) = edit { s ->
+        val t = today()
+        val current = s.goalsFor(t)
+        if (text.isBlank() || current.size >= MAX_GOALS) s
+        else s.copy(goals = current + Goal(text.trim().take(80)), goalsDate = t)
+    }
+
+    fun toggleGoal(index: Int) = edit { s ->
+        val t = today()
+        val current = s.goalsFor(t).toMutableList()
+        if (index !in current.indices) return@edit s
+        current[index] = current[index].copy(done = !current[index].done)
+        s.copy(goals = current, goalsDate = t)
+    }
+
+    fun removeGoal(index: Int) = edit { s ->
+        val t = today()
+        val current = s.goalsFor(t)
+        if (index !in current.indices) s else s.copy(goals = current.filterIndexed { i, _ -> i != index }, goalsDate = t)
+    }
+
+    fun setShowGoals(show: Boolean) = edit { it.copy(showGoals = show) }
+
+    fun toggleMindful(packageName: String) = edit { s ->
+        s.copy(mindfulApps = if (packageName in s.mindfulApps) s.mindfulApps - packageName else s.mindfulApps + packageName)
+    }
+
+    fun recordResisted() = edit { s ->
+        val t = today()
+        s.copy(resistedCount = s.resistedFor(t) + 1, resistedDate = t)
+    }
+
     // ---- appearance -----------------------------------------------------------------
 
-    val theme: Flow<AppTheme> = settings.data.map { it.theme }.distinctUntilChanged()
+    /** Theme + scene: decides system bar colors and whether the wallpaper shows. */
+    val windowStyle: Flow<Pair<AppTheme, Scene>> =
+        settings.data.map { it.theme to it.scene }.distinctUntilChanged()
+
+    fun setScene(scene: Scene) = edit { it.copy(scene = scene) }
+
+    fun setAnimateScene(animate: Boolean) = edit { it.copy(animateScene = animate) }
 
     fun setTheme(theme: AppTheme) = edit { it.copy(theme = theme) }
 

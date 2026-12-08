@@ -25,6 +25,8 @@
         </intent>
     </queries>
 
+    <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
+
     <application
         android:name=".CascadeApp"
         android:allowBackup="false"
@@ -73,6 +75,21 @@
         <receiver
             android:name=".notifications.DigestReceiver"
             android:exported="false" />
+
+        <!-- Live wallpaper with the launcher's scenes. Exported so the system can bind it,
+             but only callers holding BIND_WALLPAPER (i.e. the system) may. -->
+        <service
+            android:name=".scene.SceneWallpaperService"
+            android:exported="true"
+            android:label="@string/live_wallpaper_name"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/scene_wallpaper" />
+        </service>
 
         <!-- Only the home activity is exported. This library receiver (adb/benchmark use
              only, guarded by DUMP) isn't needed at runtime, so drop it. -->

@@ -9,6 +9,10 @@ import androidx.compose.foundation.pager.rememberPagerState
 import dev.cascade.launcher.data.AppTheme
 import dev.cascade.launcher.data.IconStyle
 import dev.cascade.launcher.data.TextSize
+import dev.cascade.launcher.data.Scene
+import dev.cascade.launcher.data.Goal
+import dev.cascade.launcher.scene.STILL_TIME
+import org.junit.Assume
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.Brush
@@ -152,6 +156,7 @@ class LauncherScreenshotTest {
         override fun requestPostNotifications() {}
         override fun openAppNotificationSettings(packageName: String) {}
         override fun pickDigestTime() {}
+        override fun setLiveWallpaper() {}
     }
     private val noEdits = object : LauncherEdits {
         override fun toggleFavorite(app: AppEntry) {}
@@ -171,6 +176,14 @@ class LauncherScreenshotTest {
         override fun setTheme(theme: AppTheme) {}
         override fun setIconStyle(style: IconStyle) {}
         override fun setTextSize(size: TextSize) {}
+        override fun setScene(scene: Scene) {}
+        override fun setAnimateScene(animate: Boolean) {}
+        override fun addGoal(text: String) {}
+        override fun toggleGoal(index: Int) {}
+        override fun removeGoal(index: Int) {}
+        override fun setShowGoals(show: Boolean) {}
+        override fun toggleMindful(packageName: String) {}
+        override fun recordResisted() {}
     }
 
     /** Stand-ins for other apps' widgets (layoutlib can't host real ones). */
@@ -205,8 +218,10 @@ class LauncherScreenshotTest {
         listState: () -> LazyListState = { LazyListState() },
         activeLetter: String? = null,
         wallpaper: Boolean = false,
+        sceneTime: Float? = STILL_TIME,
+        name: String? = null,
     ) {
-        paparazzi.snapshot {
+        paparazzi.snapshot(name) {
             // Stand-in for the phone's wallpaper (only visible with the Wallpaper theme).
             androidx.compose.foundation.layout.Box(
                 androidx.compose.ui.Modifier.fillMaxSize().background(
@@ -214,6 +229,7 @@ class LauncherScreenshotTest {
                     else Brush.linearGradient(listOf(Color.Black, Color.Black)),
                 ),
             ) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalClock provides { FIXED_NOW }) {
                 LauncherContent(
                     state = state,
                     query = query,
@@ -228,12 +244,14 @@ class LauncherScreenshotTest {
                     battery = BatteryInfo(84, charging = true),
                     allAppsListState = listState(),
                     initialActiveLetter = activeLetter,
+                    sceneTime = sceneTime,
                 )
+                }
             }
         }
     }
 
-    private val now = System.currentTimeMillis()
+    private val now = FIXED_NOW
     private var nextId = 0L
     private fun n(pkg: String, app: String, title: String, text: String, minutesAgo: Int) =
         DigestItem(nextId++, pkg, app, title, text, now - minutesAgo * 60_000L)
@@ -318,4 +336,69 @@ class LauncherScreenshotTest {
 
     @Test
     fun themeWallpaper() = shot(fullState.copy(settings = fullState.settings.copy(theme = AppTheme.WALLPAPER, iconStyle = IconStyle.COLOR)), wallpaper = true)
+
+    // ---- 1.4: scenes, Today goals, mindful pause -------------------------------------
+
+    private val today = java.time.Instant.ofEpochMilli(FIXED_NOW).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
+    private val goals = listOf(Goal("Finish the report", done = true), Goal("30 min reading"), Goal("Call Mum"))
+
+    private fun sceneState(scene: Scene, withGoals: Boolean = true) = fullState.copy(
+        settings = fullState.settings.copy(
+            scene = scene,
+            theme = AppTheme.AMOLED,
+            goals = if (withGoals) goals else emptyList(),
+            goalsDate = today,
+        ),
+    )
+
+    @Test
+    fun sceneForest() = shot(sceneState(Scene.FOREST))
+
+    @Test
+    fun sceneNight() = shot(sceneState(Scene.NIGHT, withGoals = false))
+
+    @Test
+    fun sceneOcean() = shot(sceneState(Scene.OCEAN))
+
+    @Test
+    fun sceneAurora() = shot(sceneState(Scene.AURORA, withGoals = false))
+
+    @Test
+    fun sceneForestAllApps() = shot(sceneState(Scene.FOREST), page = Pages.ALL_APPS)
+
+    @Test
+    fun todayAllDone() = shot(
+        fullState.copy(settings = fullState.settings.copy(goals = goals.map { it.copy(done = true) }, goalsDate = today)),
+    )
+
+    @Test
+    fun mindfulPause() = shot(
+        sceneState(Scene.FOREST).let { it.copy(settings = it.settings.copy(resistedCount = 3, resistedDate = today)) },
+        overlay = Overlay.Mindful(app("Instagram")),
+    )
+
+    @Test
+    fun backgroundSettings() = shot(sceneState(Scene.FOREST), overlay = Overlay.Settings)
+
+    /**
+     * Preview frames of each scene for an animated GIF (not part of the normal run):
+     * CASCADE_FRAMES=1 ./gradlew recordPaparazziDebug --tests '*sceneFrames'
+     */
+    @Test
+    fun sceneFrames() {
+        Assume.assumeTrue(System.getenv("CASCADE_FRAMES") != null)
+        for (scene in listOf(Scene.FOREST, Scene.NIGHT, Scene.OCEAN, Scene.AURORA)) {
+            for (i in 0 until FRAMES) {
+                shot(sceneState(scene), sceneTime = STILL_TIME + i / 12f, name = "frame_${scene.name.lowercase()}_${i.toString().padStart(3, '0')}")
+            }
+        }
+    }
+
+    private companion object {
+        const val FRAMES = 48
+
+        /** Tue 8 Dec 2026, 15:55 local time: same clock in every screenshot. */
+        val FIXED_NOW: Long = java.time.LocalDateTime.of(2026, 12, 8, 15, 55)
+            .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
 }

@@ -26,6 +26,12 @@ enum class IconStyle { MONOCHROME, COLOR, NONE }
 
 enum class TextSize(val scale: Float) { SMALL(0.9f), NORMAL(1f), LARGE(1.15f) }
 
+/** Animated background scenes (in the launcher and as live wallpaper); see scene/. */
+enum class Scene { NONE, FOREST, NIGHT, OCEAN, AURORA }
+
+/** One of up to three goals for today. */
+data class Goal(val text: String, val done: Boolean = false)
+
 /** Default summary times: 12:00 and 18:00. */
 val DEFAULT_DIGEST_TIMES = listOf(12 * 60, 18 * 60)
 
@@ -49,7 +55,22 @@ data class LauncherSettings(
     val textSize: TextSize = TextSize.NORMAL,
     /** Focus mode is on until this time (epoch millis); 0 = off. */
     val focusUntil: Long = 0,
+    val scene: Scene = Scene.NONE,
+    val animateScene: Boolean = true,
+    /** Packages that get a breathing pause before they open. */
+    val mindfulApps: Set<String> = emptySet(),
+    val showGoals: Boolean = true,
+    /** Today's goals; only valid on [goalsDate] (ISO date), so they reset each day. */
+    val goals: List<Goal> = emptyList(),
+    val goalsDate: String = "",
+    /** How often the user chose "Not now" in the pause, on [resistedDate]. */
+    val resistedCount: Int = 0,
+    val resistedDate: String = "",
 ) {
+    fun goalsFor(today: String): List<Goal> = if (goalsDate == today) goals else emptyList()
+
+    fun resistedFor(today: String): Int = if (resistedDate == today) resistedCount else 0
+
     fun modeFor(packageName: String) = notificationModes[packageName] ?: NotificationMode.ALLOW
 
     fun focusActive(now: Long = System.currentTimeMillis()) = focusUntil > now
@@ -86,6 +107,14 @@ private fun encode(s: LauncherSettings): JSONObject = JSONObject()
     .put("iconStyle", s.iconStyle.name)
     .put("textSize", s.textSize.name)
     .put("focusUntil", s.focusUntil)
+    .put("scene", s.scene.name)
+    .put("animateScene", s.animateScene)
+    .put("mindfulApps", JSONArray(s.mindfulApps.toList()))
+    .put("showGoals", s.showGoals)
+    .put("goals", JSONArray(s.goals.map { JSONObject().put("t", it.text).put("d", it.done) }))
+    .put("goalsDate", s.goalsDate)
+    .put("resistedCount", s.resistedCount)
+    .put("resistedDate", s.resistedDate)
 
 private fun decode(o: JSONObject): LauncherSettings {
     val heights = o.optJSONObject("widgetHeights")
@@ -107,6 +136,16 @@ private fun decode(o: JSONObject): LauncherSettings {
         iconStyle = o.enumOr("iconStyle", IconStyle.MONOCHROME),
         textSize = o.enumOr("textSize", TextSize.NORMAL),
         focusUntil = o.optLong("focusUntil", 0),
+        scene = o.enumOr("scene", Scene.NONE),
+        animateScene = o.optBoolean("animateScene", true),
+        mindfulApps = o.optJSONArray("mindfulApps").strings().toSet(),
+        showGoals = o.optBoolean("showGoals", true),
+        goals = o.optJSONArray("goals")?.let { a ->
+            List(a.length()) { i -> a.getJSONObject(i).let { Goal(it.optString("t"), it.optBoolean("d")) } }
+        }.orEmpty(),
+        goalsDate = o.optString("goalsDate"),
+        resistedCount = o.optInt("resistedCount"),
+        resistedDate = o.optString("resistedDate"),
     )
 }
 

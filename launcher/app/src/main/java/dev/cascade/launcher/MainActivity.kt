@@ -43,6 +43,9 @@ import dev.cascade.launcher.data.AppEntry
 import dev.cascade.launcher.notifications.DigestScheduler
 import dev.cascade.launcher.ui.paletteFor
 import dev.cascade.launcher.data.AppTheme
+import dev.cascade.launcher.data.Scene
+import android.app.WallpaperManager
+import dev.cascade.launcher.scene.SceneWallpaperService
 import android.graphics.drawable.ColorDrawable
 import androidx.compose.ui.graphics.toArgb
 import dev.cascade.launcher.ui.LauncherActions
@@ -122,7 +125,7 @@ class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
         // Status/navigation bar icons and wallpaper follow the chosen theme.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.CREATED) {
-                vm.theme.collect(::applyWindowTheme)
+                vm.windowStyle.collect { (theme, scene) -> applyWindowTheme(theme, scene) }
             }
         }
 
@@ -131,8 +134,8 @@ class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
         }
     }
 
-    private fun applyWindowTheme(theme: AppTheme) {
-        val palette = paletteFor(theme)
+    private fun applyWindowTheme(theme: AppTheme, scene: Scene) {
+        val palette = paletteFor(theme, scene)
         val bars = if (palette.isLight) {
             SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         } else {
@@ -144,7 +147,9 @@ class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
             window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-            window.setBackgroundDrawable(ColorDrawable(palette.background.toArgb()))
+            // A scene paints every pixel itself; black behind it avoids a flash on start.
+            val bg = if (scene != Scene.NONE) Color.BLACK else palette.background.toArgb()
+            window.setBackgroundDrawable(ColorDrawable(bg))
         }
     }
 
@@ -204,6 +209,18 @@ class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
 
     override fun webSearch(query: String) = guarded {
         startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query))
+    }
+
+    override fun setLiveWallpaper() {
+        val component = ComponentName(this, SceneWallpaperService::class.java)
+        try {
+            startActivity(
+                Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+                    .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, component),
+            )
+        } catch (e: ActivityNotFoundException) {
+            guarded { startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)) }
+        }
     }
 
     override fun openClock() = guarded {

@@ -32,9 +32,11 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -93,10 +95,11 @@ fun rememberBattery(): BatteryInfo? {
 @Composable
 fun ClockHeader(battery: BatteryInfo?, onClick: () -> Unit, onLongClick: () -> Unit) {
     val context = LocalContext.current
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
+    val clock = LocalClock.current
+    var now by remember { mutableLongStateOf(clock()) }
+    LaunchedEffect(clock) {
         while (true) {
-            now = System.currentTimeMillis()
+            now = clock()
             delay(60_000 - now % 60_000)
         }
     }
@@ -111,8 +114,13 @@ fun ClockHeader(battery: BatteryInfo?, onClick: () -> Unit, onLongClick: () -> U
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(start = 24.dp, end = 24.dp, top = 56.dp, bottom = 28.dp),
     ) {
-        Text(time, style = TextStyle(color = Ink, fontSize = 64.sp, fontWeight = FontWeight.Light))
-        Text(date, style = TextStyle(color = Ink.copy(alpha = 0.85f), fontSize = 18.sp))
+        val hour = remember(now) { java.util.Calendar.getInstance().apply { timeInMillis = now }.get(java.util.Calendar.HOUR_OF_DAY) }
+        Text(
+            stringResource(greetingFor(hour)),
+            style = TextStyle(color = Ink.copy(alpha = 0.8f), fontSize = 17.sp, letterSpacing = 0.5.sp, shadow = LabelShadow),
+        )
+        Text(time, style = TextStyle(color = Ink, fontSize = 68.sp, fontWeight = FontWeight.ExtraLight, shadow = LabelShadow))
+        Text(date, style = TextStyle(color = Ink.copy(alpha = 0.85f), fontSize = 18.sp, shadow = LabelShadow))
         if (battery != null) {
             Text(
                 text = stringResource(
@@ -120,10 +128,25 @@ fun ClockHeader(battery: BatteryInfo?, onClick: () -> Unit, onLongClick: () -> U
                     battery.percent,
                 ),
                 modifier = Modifier.padding(top = 4.dp),
-                style = TextStyle(color = Dim, fontSize = 16.sp),
+                style = TextStyle(color = Dim, fontSize = 16.sp, shadow = LabelShadow),
             )
         }
     }
+}
+
+/** Current time; replaced by a fixed clock in screenshot tests. */
+val LocalClock = staticCompositionLocalOf<() -> Long> { System::currentTimeMillis }
+
+/** Today's date (ISO) according to [LocalClock]; goals and counters are kept per day. */
+@Composable
+internal fun todayIso(): String =
+    java.time.Instant.ofEpochMilli(LocalClock.current()).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
+
+internal fun greetingFor(hour: Int): Int = when (hour) {
+    in 5..10 -> R.string.greeting_morning
+    in 11..16 -> R.string.greeting_day
+    in 17..21 -> R.string.greeting_evening
+    else -> R.string.greeting_night
 }
 
 @Composable
@@ -137,13 +160,20 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier) {
 
 /** Small rounded button; filled white when [selected]. */
 @Composable
-fun Pill(text: String, selected: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun Pill(
+    text: String,
+    selected: Boolean = false,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
     Text(
         text = text,
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) Accent else Ink.copy(alpha = 0.10f))
-            .clickable(onClick = onClick)
+            .background(if (selected) Accent else Ink.copy(alpha = if (LocalPalette.current.shadowed) 0.16f else 0.10f))
+            .clickable(enabled = enabled, onClick = onClick)
+            .then(if (enabled) Modifier else Modifier.alpha(0.4f))
             .padding(horizontal = 14.dp, vertical = 8.dp),
         style = TextStyle(
             color = if (selected) OnAccent else Ink,
