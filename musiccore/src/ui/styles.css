@@ -1560,3 +1560,9 @@
 .mc-device-seek progress::-moz-progress-bar {
   background: var(--mc-accent);
 }
+
+/* About: the animated logo */
+.mc-about { display: flex; align-items: center; gap: 14px; margin: 4px 0 10px; }
+.mc-logo { display: block; flex: none; border-radius: 22%; object-fit: cover; background: #062016; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+.mc-about-name { margin: 0 0 2px; font-size: 1.35em; font-weight: 700; letter-spacing: 0.01em; }
+.mc-about-name b { color: #6ff0b4; font-weight: 800; }

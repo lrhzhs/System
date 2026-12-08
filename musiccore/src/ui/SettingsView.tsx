@@ -8,6 +8,7 @@ import { Icon } from "./icons";
 import { ExtLink } from "./YouTubeView";
 import { FocusSection } from "./FocusSection";
 import { SyncSection } from "./SyncSection";
+import { Logo } from "./Logo";
 import { GOOGLE_PERMISSIONS, GOOGLE_PRIVACY, YT_TERMS } from "./yt";
 
 const BANDS = ["31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
@@ -307,7 +308,15 @@ function AboutSection() {
   return (
     <section>
       <h3>{t("about")}</h3>
-      <p className="mc-muted">MusicCore · {info ? t("apiVersion", { v: info.apiVersion, platform: info.platform }) : ""}</p>
+      <div className="mc-about">
+        <Logo size={88} />
+        <div>
+          <p className="mc-about-name">
+            Music<b>Core</b>
+          </p>
+          <p className="mc-muted">{info ? t("apiVersion", { v: info.apiVersion, platform: info.platform }) : ""}</p>
+        </div>
+      </div>
       <p className="mc-muted">{t("privacy")}</p>
     </section>
   );
