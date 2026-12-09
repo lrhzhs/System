@@ -49,7 +49,9 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
 - **Screen time & limits**: today's minutes per app (home chip *⏱ 2 h 10 min*, Settings →
   Productivity → Screen time). Tap an app to set a daily limit (15 min … 3 h); app rows show
   "12 min left". When the limit is used up, opening the app from Cascade shows a stop screen;
-  *5 more minutes* unlocks after a 10-second wait. Needs Android's *Usage access*
+  *5 more minutes* unlocks after a 10-second wait. Needs Android's *Usage access*. The screen-time page
+  also shows the last 7 days as a bar chart with your daily average, and how often you
+  opened each app today
 - Greeting by time of day, page dots, soft transitions and a press effect on app rows
 - **Focus mode** (home page): for 30 min, 1 h or 2 h every app on *Allow* also goes to the
   summary (favorites, calls and alarms still come through); when it ends, the summary is released

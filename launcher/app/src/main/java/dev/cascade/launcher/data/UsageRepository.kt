@@ -29,11 +29,22 @@ class UsageRepository(context: Context) {
         return mode == AppOpsManager.MODE_ALLOWED
     }
 
-    /** Milliseconds each package was in the foreground since local midnight. */
-    fun today(now: Long = System.currentTimeMillis()): Map<String, Long> {
-        if (usm == null || !hasAccess()) return emptyMap()
-        val start = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val events = runCatching { usm.queryEvents(start, now) }.getOrNull() ?: return emptyMap()
+    /** Foreground time and opens per package since local midnight. */
+    fun today(now: Long = System.currentTimeMillis()): UsageStats = day(LocalDate.now(), now)
+
+    /** Total foreground ms per package for each of the last [days] days, oldest first (today last). */
+    fun history(days: Int = 7, now: Long = System.currentTimeMillis()): List<Map<String, Long>> {
+        val today = LocalDate.now()
+        return (days - 1 downTo 0).map { back -> day(today.minusDays(back.toLong()), now).time }
+    }
+
+    private fun day(date: LocalDate, now: Long): UsageStats {
+        if (usm == null || !hasAccess()) return UsageStats()
+        val zone = ZoneId.systemDefault()
+        val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = minOf(now, date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli())
+        if (end <= start) return UsageStats()
+        val events = runCatching { usm.queryEvents(start, end) }.getOrNull() ?: return UsageStats()
         val list = ArrayList<UsageEvent>()
         val e = UsageEvents.Event()
         while (events.hasNextEvent()) {
@@ -45,9 +56,12 @@ class UsageRepository(context: Context) {
             }
             list += UsageEvent(e.packageName, type, e.timeStamp)
         }
-        return foregroundTime(list, start, now)
+        return foregroundStats(list, start, end)
     }
 }
+
+/** [time]: foreground ms per package; [opens]: how often each package was opened. */
+data class UsageStats(val time: Map<String, Long> = emptyMap(), val opens: Map<String, Int> = emptyMap())
 
 data class UsageEvent(val packageName: String, val type: Type, val time: Long) {
     enum class Type { START, STOP }
@@ -59,20 +73,33 @@ data class UsageEvent(val packageName: String, val type: Type, val time: Long) {
  * an app still open at [end] counts until [end]. Overlapping activities of one app
  * (one resumes before the other pauses) are counted once.
  */
-fun foregroundTime(events: List<UsageEvent>, start: Long, end: Long): Map<String, Long> {
+fun foregroundTime(events: List<UsageEvent>, start: Long, end: Long): Map<String, Long> =
+    foregroundStats(events, start, end).time
+
+/** Like [foregroundTime], and also counts opens (a start while the app wasn't open). */
+fun foregroundStats(events: List<UsageEvent>, start: Long, end: Long): UsageStats {
     val total = HashMap<String, Long>()
+    val opens = HashMap<String, Int>()
     val openSince = HashMap<String, Long>()
     val depth = HashMap<String, Int>()
     val seen = HashSet<String>()
+    val lastStop = HashMap<String, Long>()
     for (ev in events) {
         val pkg = ev.packageName
         val t = ev.time.coerceIn(start, end)
         when (ev.type) {
             UsageEvent.Type.START -> {
-                if ((depth[pkg] ?: 0) == 0) openSince[pkg] = t
+                if ((depth[pkg] ?: 0) == 0) {
+                    openSince[pkg] = t
+                    // Moving between screens of one app pauses one right before the next
+                    // resumes: that's still the same visit, not a new open.
+                    val previous = lastStop[pkg]
+                    if (previous == null || t - previous > SAME_VISIT_MS) opens[pkg] = (opens[pkg] ?: 0) + 1
+                }
                 depth[pkg] = (depth[pkg] ?: 0) + 1
             }
             UsageEvent.Type.STOP -> {
+                lastStop[pkg] = t
                 val d = depth[pkg] ?: 0
                 when {
                     d > 1 -> depth[pkg] = d - 1
@@ -90,5 +117,7 @@ fun foregroundTime(events: List<UsageEvent>, start: Long, end: Long): Map<String
     for ((pkg, since) in openSince) {
         if ((depth[pkg] ?: 0) > 0) total[pkg] = (total[pkg] ?: 0) + (end - since)
     }
-    return total.filterValues { it > 0 }
+    return UsageStats(total.filterValues { it > 0 }, opens)
 }
+
+private const val SAME_VISIT_MS = 2_000L

@@ -65,7 +65,7 @@
     <string name="mode_summary">Zusammenfassung</string>
     <string name="mode_block">Blockieren</string>
     <string name="app_notification_settings">Android-Benachrichtigungseinstellungen dieser App</string>
-    <string name="about_text">Cascade 1.6.0. Funktioniert komplett offline: keine Internet-Berechtigung, Einstellungen und Zusammenfassungen sind auf diesem Gerät verschlüsselt.</string>
+    <string name="about_text">Cascade 1.6.1. Funktioniert komplett offline: keine Internet-Berechtigung, Einstellungen und Zusammenfassungen sind auf diesem Gerät verschlüsselt.</string>
     <string name="notification_filter_name">Cascade-Benachrichtigungsfilter</string>
     <string name="focus">Fokus</string>
     <string name="focus_until">Fokus bis %1$s</string>
@@ -155,4 +155,7 @@
     <string name="limit_close">OK, schließen</string>
     <string name="limit_more">Noch 5 Minuten</string>
     <string name="limit_more_wait">Noch 5 Minuten (%1$d)</string>
+    <string name="usage_opens">%1$d× geöffnet</string>
+    <string name="usage_opens_total">Heute %1$d× Apps geöffnet</string>
+    <string name="usage_average">Durchschnitt der letzten Tage: %1$s pro Tag</string>
 </resources>

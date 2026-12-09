@@ -66,7 +66,7 @@
     <string name="mode_summary">Summary</string>
     <string name="mode_block">Block</string>
     <string name="app_notification_settings">Android notification settings for this app</string>
-    <string name="about_text">Cascade 1.6.0. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
+    <string name="about_text">Cascade 1.6.1. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
     <string name="notification_filter_name">Cascade notification filter</string>
     <string name="focus">Focus</string>
     <string name="focus_until">Focus until %1$s</string>
@@ -156,4 +156,7 @@
     <string name="limit_close">OK, close</string>
     <string name="limit_more">5 more minutes</string>
     <string name="limit_more_wait">5 more minutes (%1$d)</string>
+    <string name="usage_opens">%1$d× opened</string>
+    <string name="usage_opens_total">Apps opened %1$d× today</string>
+    <string name="usage_average">Average of the past days: %1$s per day</string>
 </resources>

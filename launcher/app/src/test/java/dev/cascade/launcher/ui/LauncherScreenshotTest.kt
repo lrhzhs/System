@@ -399,6 +399,8 @@ class LauncherScreenshotTest {
             it.copy(
                 usageAccess = true,
                 usage = usage,
+                usageOpens = pkgs.zip(listOf(23, 4, 9, 2, 6, 5, 1)).toMap(),
+                usageWeek = listOf(250, 212, 305, 0, 188, 164, 196).map { it * 60_000L },
                 settings = it.settings.copy(usageLimits = mapOf(pkgs[0] to 60, pkgs[1] to 50, pkgs[2] to 30)),
             )
         }

@@ -205,7 +205,7 @@ fun LauncherScreen(
 
     // Fresh numbers whenever the screen-time page opens.
     LaunchedEffect(overlay) {
-        if (overlay is Overlay.Usage) vm.refreshUsage()
+        if (overlay is Overlay.Usage) vm.refreshUsage(withHistory = true)
     }
 
     LaunchedEffect(digestRequested) {

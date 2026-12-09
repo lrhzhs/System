@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -133,6 +135,15 @@ private fun UsageList(
                 )
             }
         }
+        if (state.usageWeek.size >= 2) {
+            item(key = "week") { WeekChart(state.usageWeek) }
+        }
+        val opens = state.usageOpens.values.sum()
+        if (opens > 0) {
+            item(key = "opens") {
+                BodyText(stringResource(R.string.usage_opens_total, opens), Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp))
+            }
+        }
         item(key = "help") {
             BodyText(stringResource(R.string.usage_help), Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp))
         }
@@ -144,6 +155,7 @@ private fun UsageList(
             UsageRow(
                 app = app,
                 usedMs = state.usage[pkg] ?: 0,
+                opens = state.usageOpens[pkg] ?: 0,
                 maxMs = maxMs,
                 limit = state.settings.usageLimits[pkg],
                 extra = state.settings.extraFor(today, pkg),
@@ -159,6 +171,7 @@ private fun UsageList(
 private fun UsageRow(
     app: AppEntry,
     usedMs: Long,
+    opens: Int,
     maxMs: Long,
     limit: Int?,
     extra: Int,
@@ -182,10 +195,16 @@ private fun UsageRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 app.label,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.widthIn(max = 170.dp),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(color = Ink, fontSize = 17.sp),
+            )
+            Text(
+                if (opens > 0) "  ·  " + stringResource(R.string.usage_opens, opens) else "",
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                style = TextStyle(color = Dim, fontSize = 12.sp),
             )
             Text(
                 if (limit != null) "${formatDuration(used)} / ${formatDuration(limit + extra)}" else formatDuration(used),
@@ -222,6 +241,56 @@ private fun UsageRow(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Last 7 days as bars (today highlighted) with the daily average, so a trend is visible
+ * at a glance. Days without data (before usage access was granted) stay empty.
+ */
+@Composable
+private fun WeekChart(days: List<Long>) {
+    val maxMs = days.maxOrNull()?.coerceAtLeast(60_000) ?: 60_000
+    val counted = days.dropLast(1).filter { it > 0 }
+    val average = if (counted.isEmpty()) null else (counted.sum() / counted.size / 60_000L).toInt()
+    val accent = Accent
+    val other = Ink.copy(alpha = 0.28f)
+    val locale = java.util.Locale.getDefault()
+    val todayDate = java.time.LocalDate.parse(todayIso())
+    Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp)) {
+        Row(
+            Modifier.fillMaxWidth().height(96.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            days.forEachIndexed { i, ms ->
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight((ms.toFloat() / maxMs).coerceIn(0.03f, 1f))
+                        .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                        .background(if (i == days.lastIndex) accent else other),
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            days.indices.forEach { i ->
+                val date = todayDate.minusDays((days.lastIndex - i).toLong())
+                Text(
+                    date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, locale).take(2),
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                    style = TextStyle(color = if (i == days.lastIndex) Ink else Dim, fontSize = 12.sp),
+                )
+            }
+        }
+        if (average != null) {
+            Text(
+                stringResource(R.string.usage_average, formatDuration(average)),
+                modifier = Modifier.padding(top = 8.dp),
+                style = TextStyle(color = Dim, fontSize = 13.sp),
+            )
         }
     }
 }

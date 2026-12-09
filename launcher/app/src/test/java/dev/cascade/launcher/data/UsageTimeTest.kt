@@ -40,4 +40,20 @@ class UsageTimeTest {
         )
         assertEquals(mapOf("a" to 10 * min), t)
     }
+
+    @Test
+    fun countsOpensButNotScreenChangesInsideAnApp() {
+        val sec = 1_000L
+        val events = listOf(
+            UsageEvent("a", START, 0), UsageEvent("a", STOP, 60 * sec),
+            // Next screen of the same app, half a second later: same visit.
+            UsageEvent("a", START, 60 * sec + 500), UsageEvent("a", STOP, 120 * sec),
+            UsageEvent("b", START, 121 * sec), UsageEvent("b", STOP, 180 * sec),
+            // Back to "a" a minute later: a new open.
+            UsageEvent("a", START, 240 * sec), UsageEvent("a", STOP, 250 * sec),
+        )
+        val stats = foregroundStats(events, start = 0, end = 3_600 * sec)
+        assertEquals(mapOf("a" to 2, "b" to 1), stats.opens)
+        assertEquals(129_500L, stats.time["a"])
+    }
 }

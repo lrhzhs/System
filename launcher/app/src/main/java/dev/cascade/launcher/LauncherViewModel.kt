@@ -15,6 +15,7 @@ import dev.cascade.launcher.data.TextSize
 import dev.cascade.launcher.data.Scene
 import dev.cascade.launcher.data.Goal
 import dev.cascade.launcher.data.UsageRepository
+import dev.cascade.launcher.data.UsageStats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.update
 import dev.cascade.launcher.data.WidgetSlot
@@ -54,6 +55,10 @@ data class UiState(
     val usageAccess: Boolean = false,
     /** Foreground time today per package, in ms (only launchable apps, not Cascade). */
     val usage: Map<String, Long> = emptyMap(),
+    /** How often each app was opened today. */
+    val usageOpens: Map<String, Int> = emptyMap(),
+    /** Total screen time per day for the last 7 days, oldest first; empty until loaded. */
+    val usageWeek: List<Long> = emptyList(),
 ) {
     fun usedMinutes(pkg: String): Int = ((usage[pkg] ?: 0L) / 60_000L).toInt()
 
@@ -71,7 +76,8 @@ private data class Access(
     val listener: Boolean = false,
     val post: Boolean = true,
     val usage: Boolean = false,
-    val usageToday: Map<String, Long> = emptyMap(),
+    val usageToday: UsageStats = UsageStats(),
+    val usageHistory: List<Map<String, Long>> = emptyList(),
 )
 
 class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
@@ -116,7 +122,9 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             notificationAccess = a.listener,
             canPostNotifications = a.post,
             usageAccess = a.usage,
-            usage = a.usageToday.filterKeys { it in launchable },
+            usage = a.usageToday.time.filterKeys { it in launchable },
+            usageOpens = a.usageToday.opens.filterKeys { it in launchable },
+            usageWeek = a.usageHistory.map { day -> day.filterKeys { it in launchable }.values.sum() },
         )
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
@@ -316,12 +324,18 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
 
     // ---- screen time / limits --------------------------------------------------------
 
-    /** Re-reads today's screen time (on resume and when the screen-time page opens). */
-    fun refreshUsage() {
+    /**
+     * Re-reads today's screen time (on every return to the home screen). With [withHistory]
+     * (the screen-time page) also the last 7 days, for the week chart.
+     */
+    fun refreshUsage(withHistory: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
             val granted = usageRepo.hasAccess()
-            val today = if (granted) usageRepo.today() else emptyMap()
-            access.update { it.copy(usage = granted, usageToday = today) }
+            val today = if (granted) usageRepo.today() else UsageStats()
+            val history = if (granted && withHistory) usageRepo.history() else null
+            access.update {
+                it.copy(usage = granted, usageToday = today, usageHistory = history ?: it.usageHistory.takeIf { granted }.orEmpty())
+            }
         }
     }
 
