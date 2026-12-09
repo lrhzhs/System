@@ -21,11 +21,16 @@ German version: [BENUTZERHANDBUCH.md](BENUTZERHANDBUCH.md).
   volume.
 - **Now playing screen**: tap or click the song in the bar. It shows the cover large (if the file has one, or there is a
   `cover.jpg` / `folder.jpg` in its folder), with previous, play/pause and next underneath, plus:
-  - **Shuffle: on / off**
   - **Repeat: Off / All songs / This song**. "All songs" starts the list or playlist again after the last song;
     "This song" plays the current one again and again.
-  - the heart for favorites, lyrics and the queue at the top, and on the PC the volume.
-  The arrow at the top left or Esc goes back.
+  - buttons with a symbol and a word underneath: **Shuffle** (on/off), **Favorite**, **Playlist** (add the song to a
+    playlist or make a new one), **Sleep timer** (shows the time left), **Equalizer**, **Lyrics**, **Queue** and
+    **More** (play next, identify song …). Green means it is on.
+  - **Devices** at the top right, and on the PC the volume.
+  The arrow at the top left, Esc or swiping down goes back. On the PC, the space bar plays or pauses.
+- **Swipe control**: on the big cover, swipe left = next song, right = previous, down = close the screen. In the bar at
+  the bottom, swiping left/right changes the song and swiping up opens the now playing screen. On a PC, drag with the
+  mouse. To turn it off: Settings → Swipe gestures.
 - The **⋯** menu on a song: play next, add to the queue, add to a playlist, favorite, lyrics, identify song.
 - **Queue**: what plays next. Move songs up or down, remove them, jump to one.
 - Media keys and the Windows media overlay work; on Android, the notification and the lock screen show the controls,

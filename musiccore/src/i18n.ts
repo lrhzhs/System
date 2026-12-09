@@ -313,6 +313,16 @@ const de = {
   off: "aus",
   unfavorite: "Aus Favoriten entfernen",
   openNowPlaying: "Wiedergabe öffnen",
+  actShuffleOn: "Zufällig: an",
+  actShuffleOff: "Zufällig: aus",
+  actPlaylist: "Playlist",
+  actQueue: "Warte\u00adschlange",
+  actSleepEot: "Nach Titel",
+  moreActions: "Weitere Aktionen",
+  swipeHint: "Cover wischen: ← nächster, → vorheriger Titel, ↓ schließen",
+  gestures: "Wischgesten",
+  gesturesOn: "Wischen zum Steuern",
+  gesturesHelp: "Großes Cover: nach links wischen = nächster Titel, nach rechts = vorheriger, nach unten = Bildschirm schließen. Player-Leiste unten: links/rechts wechselt den Titel, nach oben öffnet „Wird gespielt“. Am PC geht das auch mit gedrückter Maustaste.",
 };
 
 export type TextKey = keyof typeof de;
@@ -628,6 +638,16 @@ const en: Record<TextKey, string> = {
   off: "off",
   unfavorite: "Remove from favorites",
   openNowPlaying: "Open now playing",
+  actShuffleOn: "Shuffle: on",
+  actShuffleOff: "Shuffle: off",
+  actPlaylist: "Playlist",
+  actQueue: "Queue",
+  actSleepEot: "After song",
+  moreActions: "More actions",
+  swipeHint: "Swipe the cover: ← next, → previous song, ↓ close",
+  gestures: "Swipe gestures",
+  gesturesOn: "Swipe to control",
+  gesturesHelp: "Big cover: swipe left = next song, right = previous, down = close the screen. Player bar at the bottom: left/right changes the song, up opens “Now playing”. On a PC you can drag with the mouse too.",
 };
 
 /** Both languages (exported for the tests that check they match). */

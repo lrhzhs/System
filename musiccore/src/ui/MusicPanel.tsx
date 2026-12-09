@@ -141,6 +141,7 @@ export function MusicPanel({ client, lang: hostLang, className = "", youtubeDock
               onClose={() => setNowOpen(false)}
               onOpenQueue={() => (setNowOpen(false), go("queue"))}
               onOpenLyrics={() => setLyricsOpen(true)}
+              onOpenDevices={() => (setNowOpen(false), go("devices"))}
             />
           ) : (
             <>

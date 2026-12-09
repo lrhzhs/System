@@ -8,6 +8,7 @@ import { Icon } from "./icons";
 import { ExtLink } from "./YouTubeView";
 import { FocusSection } from "./FocusSection";
 import { SyncSection } from "./SyncSection";
+import { setSwipeEnabled, useSwipeEnabled } from "./swipe";
 import { Logo } from "./Logo";
 import { GOOGLE_PERMISSIONS, GOOGLE_PRIVACY, YT_TERMS } from "./yt";
 
@@ -45,6 +46,7 @@ export function SettingsView({
       <FoldersSection />
       <EqSection snap={snap} />
       <SleepSection snap={snap} />
+      <GesturesSection />
       <FocusSection />
       <LyricsSection />
       <SyncSection />
@@ -199,7 +201,7 @@ function FoldersSection() {
   );
 }
 
-function EqSection({ snap }: { snap: PlayerSnapshot | null }) {
+export function EqSection({ snap }: { snap: PlayerSnapshot | null }) {
   const t = useT();
   const { mc, toast } = useMc();
   const [eq, setEq] = useState<EqSettings | null>(null);
@@ -260,6 +262,22 @@ function EqSection({ snap }: { snap: PlayerSnapshot | null }) {
         <input type="range" min={-12} max={6} step={1} value={eq.preamp} onChange={(e) => update({ ...eq, preamp: Number(e.target.value) })} />
         <span className="mc-muted">{eq.preamp} dB</span>
       </label>
+    </section>
+  );
+}
+
+function GesturesSection() {
+  const t = useT();
+  const on = useSwipeEnabled();
+  return (
+    <section>
+      <h3>
+        <Icon name="swipe" size={16} /> {t("gestures")}
+        <label className="mc-switch">
+          <input type="checkbox" checked={on} onChange={(e) => setSwipeEnabled(e.target.checked)} /> {t("gesturesOn")}
+        </label>
+      </h3>
+      <p className="mc-muted">{t("gesturesHelp")}</p>
     </section>
   );
 }

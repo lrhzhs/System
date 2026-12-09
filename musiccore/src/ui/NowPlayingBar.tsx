@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PlayerSnapshot, Repeat } from "../api/types";
 import { Cover } from "./Cover";
 import { useAction, useMc, useT } from "./context";
 import { fmtTime } from "./format";
 import { useDebounced, usePosition } from "./hooks";
 import { Icon } from "./icons";
+import { swipeStyle, useSwipe, useSwipeEnabled } from "./swipe";
 import { SourceChips } from "./TrackRow";
 
 const NEXT_REPEAT: Record<Repeat, Repeat> = { off: "all", all: "one", one: "off" };
@@ -64,18 +65,33 @@ export function NowPlayingBar({
 
   const playing = snap?.status === "playing";
   const repeat = snap?.repeat ?? "off";
+  const can = !!snap?.queueLength;
+
+  // Swipe the song: left = next, right = previous, up = open the now-playing screen.
+  const trackRef = useRef<HTMLButtonElement>(null);
+  const swipe = useSwipe(
+    trackRef,
+    {
+      left: can ? () => run(mc.next()) : undefined,
+      right: can ? () => run(mc.previous()) : undefined,
+      up: onOpenNowPlaying,
+    },
+    useSwipeEnabled(),
+  );
 
   return (
     <div className="mc-bar">
-      <button className="mc-bar-track" onClick={onOpenNowPlaying} title={t("openNowPlaying")}>
-        <Cover track={track} size={44} />
-        <div className="mc-bar-text">
+      <button ref={trackRef} className="mc-bar-track" onClick={onOpenNowPlaying} title={t("openNowPlaying")}>
+        <span className="mc-bar-slide" style={swipeStyle({ ...swipe, x: swipe.x / 2, y: Math.min(0, swipe.y) / 2 }, true)}>
+          <Cover track={track} size={44} />
+          <div className="mc-bar-text">
           <div className="mc-bar-title">{track ? track.title : t("nothingPlaying")}</div>
           <div className="mc-bar-sub">
             {track && <SourceChips track={track} />}
             <span className="mc-ellipsis">{track ? track.artist || t("unknownArtist") : ""}</span>
           </div>
-        </div>
+          </div>
+        </span>
       </button>
       <div className="mc-bar-center">
         <div className="mc-bar-controls">

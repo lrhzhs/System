@@ -22,11 +22,16 @@ English version: [USER_GUIDE.md](USER_GUIDE.md).
   Zufallswiedergabe, Wiederholen und die Lautstärke.
 - **Wiedergabe-Bildschirm**: Tippe oder klicke unten auf den Titel. Er zeigt das Cover groß (wenn die Datei eins hat
   oder im Ordner eine `cover.jpg` / `folder.jpg` liegt), darunter Zurück, Abspielen/Pause und Weiter. Dazu:
-  - **Zufällige Reihenfolge: an / aus**
   - **Wiederholen: Aus / Alle Titel / Diesen Titel**. „Alle Titel“ fängt nach dem letzten Titel der Liste oder
     Playlist wieder von vorn an, „Diesen Titel“ spielt den aktuellen immer wieder.
-  - das Herz für Favoriten, Songtext und Warteschlange oben, am PC auch die Lautstärke.
-  Mit dem Pfeil oben links oder Esc geht es zurück.
+  - Knöpfe mit Symbol und Wort darunter: **Zufällig** (an/aus), **Favorit**, **Playlist** (Titel zu einer Playlist
+    hinzufügen oder eine neue anlegen), **Schlaf-Timer** (zeigt die Restzeit), **Equalizer**, **Songtext**,
+    **Warteschlange** und **Mehr** (als Nächstes abspielen, Titel erkennen …). Grün heißt: ist eingeschaltet.
+  - oben rechts **Geräte**, am PC auch die Lautstärke.
+  Mit dem Pfeil oben links, Esc oder nach unten wischen geht es zurück. Am PC schaltet die Leertaste Abspielen/Pause.
+- **Wischsteuerung**: Auf dem großen Cover nach links wischen = nächster Titel, nach rechts = vorheriger, nach unten =
+  Bildschirm schließen. In der Leiste unten wechselt Wischen nach links/rechts den Titel, nach oben öffnet es den
+  Wiedergabe-Bildschirm. Am PC geht das mit gedrückter Maustaste. Abschalten: Einstellungen → Wischgesten.
 - Das **⋯**-Menü eines Titels: als Nächstes abspielen, zur Warteschlange, zur Playlist hinzufügen, Favorit,
   Songtext, Titel erkennen.
 - **Warteschlange**: was als Nächstes kommt. Titel nach oben oder unten schieben, entfernen, direkt hinspringen.
