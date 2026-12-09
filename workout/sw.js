@@ -1,5 +1,5 @@
 /* THE SYSTEM — Training: offline shell + cache of exercise photos you have viewed */
-const CACHE = 'training-v1';
+const CACHE = 'training-v2';
 const IMGS = 'training-img-v1';
 const ASSETS = ['./', './index.html', './anatomy.js', './exercises.json', './manifest.webmanifest',
                 './icon-192.png', './icon-512.png', './icon-maskable.png', './apple-touch-icon.png'];

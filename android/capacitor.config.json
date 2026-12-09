@@ -1,0 +1,9 @@
+{
+  "appId": "app.thesystem.training",
+  "appName": "Training",
+  "webDir": "www",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "force",
+    "backgroundColor": "#04060e"
+  }
+}

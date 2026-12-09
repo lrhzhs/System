@@ -29,7 +29,7 @@ body{
 }
 body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.3;
   background:repeating-linear-gradient(0deg,rgba(90,160,255,.05) 0 1px,transparent 1px 3px)}
-.wrap{max-width:1180px;margin:0 auto;padding:12px 14px 110px;position:relative;z-index:2}
+.wrap{max-width:1180px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 14px 110px;position:relative;z-index:2}
 button,input,select,textarea{font:inherit;color:inherit}
 a{color:var(--cy2)}
 
@@ -280,7 +280,13 @@ table.sets tr.done input{border-color:rgba(46,204,113,.5);color:#bff5d3}
 <script>
 'use strict';
 /* ================= data ================= */
-const IMG = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
+const IMG = 'img/';   // bundled copies (480 px); falls back to the original on GitHub
+const IMG_REMOTE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
+const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+document.addEventListener('error', e => {
+  const t = e.target;
+  if (t.tagName === 'IMG' && t.getAttribute('src')?.startsWith(IMG) && !t.dataset.fb) { t.dataset.fb = 1; t.src = IMG_REMOTE + t.getAttribute('src').slice(IMG.length); }
+}, true);
 const KEY = 'system_training_v1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -856,9 +862,18 @@ function renderHistory() {
 }
 $$('#unitSeg button').forEach(b => b.onclick = () => { S.settings.unit = b.dataset.u; save(); renderHistory(); });
 $('#recSpeed').onchange = e => { S.settings.rec = +e.target.value; save(); toast('RECOVERY SPEED SET'); };
-$('#exportBtn').onclick = () => {
+$('#exportBtn').onclick = async () => {
+  const name = 'training-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+  if (NATIVE) {
+    try {
+      const {Filesystem, Share} = Capacitor.Plugins;
+      const r = await Filesystem.writeFile({path: name, data: JSON.stringify(S, null, 1), directory: 'CACHE', encoding: 'utf8'});
+      await Share.share({title: 'Training backup', files: [r.uri]});
+    } catch (e) { if (!/cancel/i.test(e && e.message)) toast('EXPORT FAILED'); }
+    return;
+  }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], {type: 'application/json'}));
-  a.download = 'training-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
+  a.download = name; a.click();
 };
 $('#importFile').onchange = ev => {
   const f = ev.target.files[0]; if (!f) return;
@@ -885,7 +900,14 @@ fetch('exercises.json').then(r => r.json()).then(d => {
   seed(); initFilters(); render();
 }).catch(() => { $('#musclePanel').innerHTML = '<div class="empty">Could not load the exercise library. Check your connection and reload.</div>'; });
 
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!NATIVE && 'serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+/* Android back button: close a dialog, then go back to the Body tab, then leave the app */
+if (NATIVE && Capacitor.Plugins.App) Capacitor.Plugins.App.addListener('backButton', () => {
+  if ($('#modal').classList.contains('on')) closeModal();
+  else if (PICK) { PICK = null; go('workouts'); }
+  else if (VIEW !== 'body') go('body');
+  else Capacitor.Plugins.App.minimizeApp();
+});
 </script>
 </body>
 </html>

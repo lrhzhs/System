@@ -28,9 +28,12 @@ hamstrings, lower back). You can make recovery slower or faster in Settings.
 Same as THE SYSTEM: upload this `workout` folder to the GitHub Pages repo, then open
 `https://<your-username>.github.io/<repo>/workout/` and choose *Add to Home Screen*.
 
-Data is stored in the browser (`localStorage`). Use **Log → Export backup** to keep a copy.
+Or install the Android app: `apk/Training-v1.0.apk` (see `android/README.md`).
+
+Data is stored on the device (`localStorage`). Use **Log → Export backup** to keep a copy.
 
 ## Credits
 
 Exercise photos and instructions: [free-exercise-db](https://github.com/yuhonas/free-exercise-db),
-released into the public domain. Photos load from GitHub and are cached after the first view.
+released into the public domain. A 480 px copy of every photo is bundled in `img/`, so the
+app works offline; a missing photo falls back to the original on GitHub.
