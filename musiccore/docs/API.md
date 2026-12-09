@@ -78,7 +78,7 @@ separately); `dispose()` stops listening.
 | `queryTrackIds(TrackQuery)` `getTracks(ids)` | |
 | `listAlbums(search?)` `listArtists(search?)` | |
 | `setFavorite(trackId, on)` | |
-| `coverUrl(trackId)` | URL of a cached album-art thumbnail |
+| `coverUrl(trackId, large?)` | URL of the cached album art: a 256 px thumbnail, or up to 1000 px with `large` |
 
 ### Playlists
 

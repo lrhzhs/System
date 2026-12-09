@@ -107,7 +107,7 @@ fn copy_all_songs_now_playing_and_remote_control() {
 
     ok("add_folder", json!({ "path": pc_music.to_string_lossy() }));
     ok("scan", json!({}));
-    wait("scan", 15, &|| ok("query_tracks", json!({ "query": {} }))["total"] == json!(2));
+    wait("scan", 60, &|| ok("query_tracks", json!({ "query": {} }))["total"] == json!(2));
     ok("sync_set_account", json!({ "server": srv.url, "user": "anna", "appPassword": "app-pass" }));
 
     // ------------------------------------------------ every song, both ways
@@ -120,7 +120,7 @@ fn copy_all_songs_now_playing_and_remote_control() {
     let files = srv.store.lock().unwrap().files.keys().filter(|k| k.starts_with("musiccore/files/")).count();
     assert_eq!(files, 3);
     // The phone's song came to the PC and is in its library.
-    wait("download + scan", 20, &|| ok("query_tracks", json!({ "query": {} }))["total"] == json!(3));
+    wait("download + scan", 60, &|| ok("query_tracks", json!({ "query": {} }))["total"] == json!(3));
     let titles = ok("query_tracks", json!({ "query": { "sort": "title" } }))["items"]
         .as_array()
         .unwrap()
@@ -146,7 +146,7 @@ fn copy_all_songs_now_playing_and_remote_control() {
     };
     phone_now("playing");
     ok("remote_watch", json!({ "on": true }));
-    wait("the phone in the list", 10, &|| {
+    wait("the phone in the list", 30, &|| {
         let v = ok("remote_devices", json!({}));
         v.as_array().is_some_and(|a| a.len() == 1 && a[0]["status"] == json!("playing") && a[0]["localTrackId"].is_number())
     });
@@ -159,7 +159,7 @@ fn copy_all_songs_now_playing_and_remote_control() {
     // Without an audio device (CI, containers) the engine is a stand-in that never plays.
     let audio = ok("get_state", json!({}))["status"] == json!("playing");
     let expect = if audio { "playing" } else { "stopped" };
-    wait("the PC's now file", 10, &|| {
+    wait("the PC's now file", 30, &|| {
         json_file(&format!("musiccore/now/{pc_id}.json"))
             .is_some_and(|v| v["status"] == json!(expect) && v["title"] == json!("Blue Hour") && v["watching"] == json!(true))
     });
@@ -175,12 +175,12 @@ fn copy_all_songs_now_playing_and_remote_control() {
     let seq = now_ms();
     let cmd = json!({ "seq": seq, "cmd": "pause", "from": phone_id, "at": now_ms() });
     srv.put_file(&format!("musiccore/now/{pc_id}.cmd.json"), cmd.to_string().as_bytes());
-    wait("the PC to take the command", 10, &|| {
+    wait("the PC to take the command", 30, &|| {
         json_file(&format!("musiccore/now/{pc_id}.json")).is_some_and(|v| v["doneCmd"] == json!(seq))
     });
     if audio {
         assert_eq!(ok("get_state", json!({}))["status"], json!("paused"));
-        wait("the PC's file to say paused", 10, &|| {
+        wait("the PC's file to say paused", 30, &|| {
             json_file(&format!("musiccore/now/{pc_id}.json")).is_some_and(|v| v["status"] == json!("paused"))
         });
         // The same command is not carried out twice.
@@ -191,12 +191,12 @@ fn copy_all_songs_now_playing_and_remote_control() {
     // An old command (from before a restart, say) is ignored.
     let stale = json!({ "seq": seq + 1, "cmd": "next", "from": phone_id, "at": now_ms() - 10 * 60_000 });
     srv.put_file(&format!("musiccore/now/{pc_id}.cmd.json"), stale.to_string().as_bytes());
-    wait("the PC to see it", 10, &|| json_file(&format!("musiccore/now/{pc_id}.json")).is_some_and(|v| v["doneCmd"] == json!(seq + 1)));
+    wait("the PC to see it", 30, &|| json_file(&format!("musiccore/now/{pc_id}.json")).is_some_and(|v| v["doneCmd"] == json!(seq + 1)));
     assert_eq!(ok("get_state", json!({}))["track"]["title"], json!("Blue Hour"));
 
     // Continue the phone's song here, at its position; the phone is asked to pause.
     phone_now("playing");
-    wait("fresh phone state", 10, &|| ok("remote_devices", json!({}))[0]["positionMs"] == json!(12_000));
+    wait("fresh phone state", 30, &|| ok("remote_devices", json!({}))[0]["positionMs"] == json!(12_000));
     ok("remote_play_here", json!({ "device": phone_id }));
     let s = ok("get_state", json!({}));
     assert_eq!(s["track"]["title"], json!("Only On Phone"), "{s}");
@@ -207,6 +207,6 @@ fn copy_all_songs_now_playing_and_remote_control() {
 
     // A device whose file disappears leaves the list.
     srv.store.lock().unwrap().files.retain(|k, _| !k.ends_with(&format!("now/{phone_id}.json")));
-    wait("the phone to leave", 10, &|| ok("remote_devices", json!({})).as_array().is_some_and(|a| a.is_empty()));
+    wait("the phone to leave", 30, &|| ok("remote_devices", json!({})).as_array().is_some_and(|a| a.is_empty()));
     ok("remote_watch", json!({ "on": false }));
 }

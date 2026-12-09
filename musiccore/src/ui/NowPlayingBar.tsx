@@ -9,15 +9,8 @@ import { SourceChips } from "./TrackRow";
 
 const NEXT_REPEAT: Record<Repeat, Repeat> = { off: "all", all: "one", one: "off" };
 
-export function NowPlayingBar({
-  snap,
-  onOpenQueue,
-  onOpenLyrics,
-}: {
-  snap: PlayerSnapshot | null;
-  onOpenQueue: () => void;
-  onOpenLyrics: () => void;
-}) {
+/** Position slider with elapsed and total time; seeks when the user lets go. */
+export function SeekBar({ snap, className = "mc-bar-seek" }: { snap: PlayerSnapshot | null; className?: string }) {
   const t = useT();
   const { mc } = useMc();
   const run = useAction();
@@ -25,6 +18,44 @@ export function NowPlayingBar({
   const track = snap?.track ?? null;
   const dur = track?.durationMs ?? 0;
   const [dragging, setDragging] = useState<number | null>(null);
+  const shown = dragging ?? pos;
+  const commit = () => {
+    if (dragging != null) run(mc.seek(dragging));
+    setDragging(null);
+  };
+  return (
+    <div className={className}>
+      <span>{fmtTime(shown)}</span>
+      <input
+        type="range"
+        min={0}
+        max={Math.max(1, dur)}
+        step={1000}
+        value={Math.min(shown, dur)}
+        disabled={!track}
+        aria-label={t("seek")}
+        onChange={(e) => setDragging(Number(e.target.value))}
+        onPointerUp={commit}
+        onKeyUp={commit}
+      />
+      <span>{fmtTime(dur)}</span>
+    </div>
+  );
+}
+
+export function NowPlayingBar({
+  snap,
+  onOpenNowPlaying,
+  onOpenLyrics,
+}: {
+  snap: PlayerSnapshot | null;
+  onOpenNowPlaying: () => void;
+  onOpenLyrics: () => void;
+}) {
+  const t = useT();
+  const { mc } = useMc();
+  const run = useAction();
+  const track = snap?.track ?? null;
   const [vol, setVol] = useState(snap?.volume ?? 0.8);
   const pushVol = useDebounced((v: number) => run(mc.setVolume(v)), 80);
   useEffect(() => {
@@ -33,11 +64,10 @@ export function NowPlayingBar({
 
   const playing = snap?.status === "playing";
   const repeat = snap?.repeat ?? "off";
-  const shown = dragging ?? pos;
 
   return (
     <div className="mc-bar">
-      <button className="mc-bar-track" onClick={onOpenQueue} title={t("queue")}>
+      <button className="mc-bar-track" onClick={onOpenNowPlaying} title={t("openNowPlaying")}>
         <Cover track={track} size={44} />
         <div className="mc-bar-text">
           <div className="mc-bar-title">{track ? track.title : t("nothingPlaying")}</div>
@@ -70,28 +100,7 @@ export function NowPlayingBar({
             <Icon name={repeat === "one" ? "repeatOne" : "repeat"} size={18} />
           </button>
         </div>
-        <div className="mc-bar-seek">
-          <span>{fmtTime(shown)}</span>
-          <input
-            type="range"
-            min={0}
-            max={Math.max(1, dur)}
-            step={1000}
-            value={Math.min(shown, dur)}
-            disabled={!track}
-            aria-label={t("seek")}
-            onChange={(e) => setDragging(Number(e.target.value))}
-            onPointerUp={() => {
-              if (dragging != null) run(mc.seek(dragging));
-              setDragging(null);
-            }}
-            onKeyUp={() => {
-              if (dragging != null) run(mc.seek(dragging));
-              setDragging(null);
-            }}
-          />
-          <span>{fmtTime(dur)}</span>
-        </div>
+        <SeekBar snap={snap} />
       </div>
       <div className="mc-bar-right">
         <button className="mc-icon-btn mc-lyrics-btn" aria-label={t("lyrics")} title={t("lyrics")} disabled={!track} onClick={onOpenLyrics}>

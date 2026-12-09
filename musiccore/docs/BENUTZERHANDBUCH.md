@@ -20,6 +20,13 @@ English version: [USER_GUIDE.md](USER_GUIDE.md).
 
 - Ein Klick auf einen Titel spielt ihn und die Liste drumherum. Die Leiste unten zeigt den Titel, die Position,
   Zufallswiedergabe, Wiederholen und die Lautstärke.
+- **Wiedergabe-Bildschirm**: Tippe oder klicke unten auf den Titel. Er zeigt das Cover groß (wenn die Datei eins hat
+  oder im Ordner eine `cover.jpg` / `folder.jpg` liegt), darunter Zurück, Abspielen/Pause und Weiter. Dazu:
+  - **Zufällige Reihenfolge: an / aus**
+  - **Wiederholen: Aus / Alle Titel / Diesen Titel**. „Alle Titel“ fängt nach dem letzten Titel der Liste oder
+    Playlist wieder von vorn an, „Diesen Titel“ spielt den aktuellen immer wieder.
+  - das Herz für Favoriten, Songtext und Warteschlange oben, am PC auch die Lautstärke.
+  Mit dem Pfeil oben links oder Esc geht es zurück.
 - Das **⋯**-Menü eines Titels: als Nächstes abspielen, zur Warteschlange, zur Playlist hinzufügen, Favorit,
   Songtext, Titel erkennen.
 - **Warteschlange**: was als Nächstes kommt. Titel nach oben oder unten schieben, entfernen, direkt hinspringen.

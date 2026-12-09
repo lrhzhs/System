@@ -19,6 +19,13 @@ German version: [BENUTZERHANDBUCH.md](BENUTZERHANDBUCH.md).
 
 - Click a song to play it and the list around it. The bar at the bottom shows the song, playback position, shuffle, repeat and
   volume.
+- **Now playing screen**: tap or click the song in the bar. It shows the cover large (if the file has one, or there is a
+  `cover.jpg` / `folder.jpg` in its folder), with previous, play/pause and next underneath, plus:
+  - **Shuffle: on / off**
+  - **Repeat: Off / All songs / This song**. "All songs" starts the list or playlist again after the last song;
+    "This song" plays the current one again and again.
+  - the heart for favorites, lyrics and the queue at the top, and on the PC the volume.
+  The arrow at the top left or Esc goes back.
 - The **⋯** menu on a song: play next, add to the queue, add to a playlist, favorite, lyrics, identify song.
 - **Queue**: what plays next. Move songs up or down, remove them, jump to one.
 - Media keys and the Windows media overlay work; on Android, the notification and the lock screen show the controls,

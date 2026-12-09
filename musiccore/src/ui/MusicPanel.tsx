@@ -13,6 +13,7 @@ import { LyricsView } from "./LyricsView";
 import { MatchDialog } from "./MatchDialog";
 import { MenuCtx, MenuLayer } from "./Menu";
 import { NowPlayingBar } from "./NowPlayingBar";
+import { NowPlayingView } from "./NowPlayingView";
 import { PlaylistsView } from "./PlaylistsView";
 import { QueueView } from "./QueueView";
 import { SettingsView } from "./SettingsView";
@@ -95,6 +96,7 @@ export function MusicPanel({ client, lang: hostLang, className = "", youtubeDock
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const [menu, setMenu] = useState<{ track: Track; rect: DOMRect } | null>(null);
   const [lyricsOpen, setLyricsOpen] = useState(false);
+  const [nowOpen, setNowOpen] = useState(false);
   const [identifyFor, setIdentifyFor] = useState<Track | null>(null);
   const [matchFor, setMatchFor] = useState<Track | null>(null);
   const toastId = useRef(0);
@@ -133,6 +135,13 @@ export function MusicPanel({ client, lang: hostLang, className = "", youtubeDock
         <div ref={rootRef} className={"mc " + (narrow ? "mc-phone " : "") + className} translate="no" lang={lang}>
           {lyricsOpen ? (
             <LyricsView snap={snap} onClose={() => setLyricsOpen(false)} />
+          ) : nowOpen ? (
+            <NowPlayingView
+              snap={snap}
+              onClose={() => setNowOpen(false)}
+              onOpenQueue={() => (setNowOpen(false), go("queue"))}
+              onOpenLyrics={() => setLyricsOpen(true)}
+            />
           ) : (
             <>
               {narrow ? (
@@ -195,8 +204,12 @@ export function MusicPanel({ client, lang: hostLang, className = "", youtubeDock
             </>
           )}
           {youtubeDock && <YouTubeDock client={mc} lang={lang} />}
-          <NowPlayingBar snap={snap} onOpenQueue={() => (setLyricsOpen(false), go("queue"))} onOpenLyrics={() => setLyricsOpen((o) => !o)} />
-          {narrow && (
+          {/* The now-playing screen has all the controls itself. */}
+          {!(nowOpen && !lyricsOpen) && (
+            <NowPlayingBar snap={snap} onOpenNowPlaying={() => (setLyricsOpen(false), setNowOpen(true))} onOpenLyrics={() => setLyricsOpen((o) => !o)} />
+          )}
+          {/* On phones the now-playing screen takes the whole screen. */}
+          {narrow && !(nowOpen && !lyricsOpen) && (
             <nav className="mc-bnav" aria-label={translate(lang, "library")}>
               {PHONE_NAV.map((x) => {
                 const on = x.id === "library" ? isLibTab(tab) : tab === x.id;
@@ -207,6 +220,7 @@ export function MusicPanel({ client, lang: hostLang, className = "", youtubeDock
                     aria-current={on ? "page" : undefined}
                     onClick={() => {
                       setLyricsOpen(false);
+                      setNowOpen(false);
                       go(x.id === "library" ? libTab : x.id);
                     }}
                   >

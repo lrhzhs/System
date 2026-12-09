@@ -19,6 +19,7 @@ const P: Record<string, ReactElement> = {
   moon: <path d="M12.3 3a7 7 0 108.7 8.7A8.5 8.5 0 0112.3 3z" />,
   volume: <path d="M4 9v6h4l5 4V5L8 9zm12.5 3a4.5 4.5 0 00-2.5-4v8a4.5 4.5 0 002.5-4zM14 3.2v2.1a7 7 0 010 13.4v2.1a9 9 0 000-17.6z" />,
   back: <path d="M15.4 7.4L14 6l-6 6 6 6 1.4-1.4L10.8 12z" />,
+  chevronDown: <path d="M7.4 8.6L12 13.2l4.6-4.6L18 10l-6 6-6-6z" />,
   note: <path d="M12 3v10.6A4 4 0 1014 17V7h4V3z" />,
   folder: <path d="M10 4l2 2h8a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2z" />,
   lyrics: <path d="M4 5h16v2H4zm0 4h10v2H4zm0 4h16v2H4zm0 4h10v2H4zm13-1.5a2.5 2.5 0 112.5 2.5V22h-1.5v-4.4A2.5 2.5 0 0117 15.5z" />,

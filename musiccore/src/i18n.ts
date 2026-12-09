@@ -20,7 +20,7 @@ const de = {
   pause: "Pause",
   next: "Nächster Titel",
   previous: "Vorheriger Titel",
-  shuffle: "Zufallswiedergabe",
+  shuffle: "Zufällige Reihenfolge",
   repeatOff: "Wiederholen: aus",
   repeatAll: "Alle wiederholen",
   repeatOne: "Titel wiederholen",
@@ -304,6 +304,15 @@ const de = {
   focusLowerTo: "Lautstärke beim Leiserspielen",
   focusFade: "Ein-/Ausblenden",
   focusResume: "Dieselbe Playlist dort fortsetzen, wo sie aufgehört hat",
+  nowPlaying: "Wird gespielt",
+  repeat: "Wiederholen",
+  repeatOffShort: "Aus",
+  repeatAllShort: "Alle Titel",
+  repeatOneShort: "Diesen Titel",
+  on: "an",
+  off: "aus",
+  unfavorite: "Aus Favoriten entfernen",
+  openNowPlaying: "Wiedergabe öffnen",
 };
 
 export type TextKey = keyof typeof de;
@@ -610,6 +619,15 @@ const en: Record<TextKey, string> = {
   focusLowerTo: "Volume when quieter",
   focusFade: "Fade",
   focusResume: "Continue the same playlist where it stopped",
+  nowPlaying: "Now playing",
+  repeat: "Repeat",
+  repeatOffShort: "Off",
+  repeatAllShort: "All songs",
+  repeatOneShort: "This song",
+  on: "on",
+  off: "off",
+  unfavorite: "Remove from favorites",
+  openNowPlaying: "Open now playing",
 };
 
 /** Both languages (exported for the tests that check they match). */
