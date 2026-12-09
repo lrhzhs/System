@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-set-lyrics-source"
+description = "Enables the set_lyrics_source command without any pre-configured scope."
+commands.allow = ["set_lyrics_source"]
+
+[[permission]]
+identifier = "deny-set-lyrics-source"
+description = "Denies the set_lyrics_source command without any pre-configured scope."
+commands.deny = ["set_lyrics_source"]
