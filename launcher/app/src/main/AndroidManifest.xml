@@ -25,6 +25,12 @@
         </intent>
     </queries>
 
+    <!-- Screen time: a special access the user turns on in system settings ("Usage access").
+         Read only to show today's minutes per app and enforce the user's own limits. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
     <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
 
     <application

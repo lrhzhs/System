@@ -14,6 +14,9 @@ import dev.cascade.launcher.data.IconStyle
 import dev.cascade.launcher.data.TextSize
 import dev.cascade.launcher.data.Scene
 import dev.cascade.launcher.data.Goal
+import dev.cascade.launcher.data.UsageRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.update
 import dev.cascade.launcher.data.WidgetSlot
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -47,17 +50,35 @@ data class UiState(
     val notificationAccess: Boolean = false,
     /** Android 13+: we may post the summary notification. */
     val canPostNotifications: Boolean = true,
-)
+    /** The user granted usage access (screen time). */
+    val usageAccess: Boolean = false,
+    /** Foreground time today per package, in ms (only launchable apps, not Cascade). */
+    val usage: Map<String, Long> = emptyMap(),
+) {
+    fun usedMinutes(pkg: String): Int = ((usage[pkg] ?: 0L) / 60_000L).toInt()
+
+    /** Minutes left today for an app with a limit, or null without a limit. */
+    fun minutesLeft(pkg: String, today: String): Int? {
+        val limit = settings.usageLimits[pkg] ?: return null
+        return (limit + settings.extraFor(today, pkg) - usedMinutes(pkg)).coerceAtLeast(0)
+    }
+}
 
 /** Besides the one frog. */
 const val MAX_IMPORTANT = 2
 
-private data class Access(val listener: Boolean = false, val post: Boolean = true)
+private data class Access(
+    val listener: Boolean = false,
+    val post: Boolean = true,
+    val usage: Boolean = false,
+    val usageToday: Map<String, Long> = emptyMap(),
+)
 
 class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     private val repo = AppRepository(app)
     private val settings = SettingsStore(app)
     private val digestStore = DigestStore(app)
+    private val usageRepo = UsageRepository(app)
 
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
@@ -89,7 +110,15 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             )
         },
         access,
-    ) { ui, a -> ui.copy(notificationAccess = a.listener, canPostNotifications = a.post) }
+    ) { ui, a ->
+        val launchable = (ui.apps + ui.hiddenApps).mapTo(HashSet()) { it.component.packageName } - app.packageName
+        ui.copy(
+            notificationAccess = a.listener,
+            canPostNotifications = a.post,
+            usageAccess = a.usage,
+            usage = a.usageToday.filterKeys { it in launchable },
+        )
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
     // ---- search / hidden ------------------------------------------------------------
@@ -281,7 +310,30 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     fun setTextSize(size: TextSize) = edit { it.copy(textSize = size) }
 
     fun setAccess(listener: Boolean, post: Boolean) {
-        access.value = Access(listener, post)
+        access.update { it.copy(listener = listener, post = post) }
+        refreshUsage()
+    }
+
+    // ---- screen time / limits --------------------------------------------------------
+
+    /** Re-reads today's screen time (on resume and when the screen-time page opens). */
+    fun refreshUsage() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val granted = usageRepo.hasAccess()
+            val today = if (granted) usageRepo.today() else emptyMap()
+            access.update { it.copy(usage = granted, usageToday = today) }
+        }
+    }
+
+    /** Daily limit in minutes; 0 removes it. */
+    fun setUsageLimit(packageName: String, minutes: Int) = edit { s ->
+        s.copy(usageLimits = if (minutes <= 0) s.usageLimits - packageName else s.usageLimits + (packageName to minutes))
+    }
+
+    fun addExtraMinutes(packageName: String, minutes: Int) = edit { s ->
+        val t = today()
+        val current = if (s.extraDate == t) s.extraMinutes else emptyMap()
+        s.copy(extraMinutes = current + (packageName to (current[packageName] ?: 0) + minutes), extraDate = t)
     }
 
     fun requestDigest() {

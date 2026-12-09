@@ -59,6 +59,11 @@ class AppMenu(
     val onUninstall: (() -> Unit)?,
     val isMindful: Boolean = false,
     val onToggleMindful: (() -> Unit)? = null,
+    /** Opens screen time for this app to set a daily limit. */
+    val onSetLimit: (() -> Unit)? = null,
+    /** Small text next to the name, e.g. "12 min left". */
+    val note: String? = null,
+    val noteWarning: Boolean = false,
 )
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -127,6 +132,18 @@ fun AppRow(
                     shadow = LabelShadow,
                 ),
             )
+            menu.note?.let { note ->
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = note,
+                    maxLines = 1,
+                    style = TextStyle(
+                        color = if (menu.noteWarning) Color(0xFFFF8A80) else Ink.copy(alpha = 0.55f),
+                        fontSize = 12.sp,
+                        shadow = LabelShadow,
+                    ),
+                )
+            }
             if (app.isWorkProfile) {
                 Spacer(Modifier.width(8.dp))
                 Text(
@@ -148,6 +165,7 @@ fun AppRow(
             menu.onToggleMindful?.let {
                 MenuItem(if (menu.isMindful) R.string.menu_mindful_off else R.string.menu_mindful_on) { menuOpen = false; it() }
             }
+            menu.onSetLimit?.let { MenuItem(R.string.menu_set_limit) { menuOpen = false; it() } }
             MenuItem(R.string.menu_app_info) { menuOpen = false; menu.onAppInfo() }
             menu.onUninstall?.let { MenuItem(R.string.menu_uninstall) { menuOpen = false; it() } }
         }

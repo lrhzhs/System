@@ -65,7 +65,7 @@
     <string name="mode_summary">Zusammenfassung</string>
     <string name="mode_block">Blockieren</string>
     <string name="app_notification_settings">Android-Benachrichtigungseinstellungen dieser App</string>
-    <string name="about_text">Cascade 1.5.1. Funktioniert komplett offline: keine Internet-Berechtigung, Einstellungen und Zusammenfassungen sind auf diesem Gerät verschlüsselt.</string>
+    <string name="about_text">Cascade 1.6.0. Funktioniert komplett offline: keine Internet-Berechtigung, Einstellungen und Zusammenfassungen sind auf diesem Gerät verschlüsselt.</string>
     <string name="notification_filter_name">Cascade-Benachrichtigungsfilter</string>
     <string name="focus">Fokus</string>
     <string name="focus_until">Fokus bis %1$s</string>
@@ -132,4 +132,27 @@
     <string name="today_widget_filter">Filter</string>
     <string name="widget_has_setup">Mit Einstellungen: dort Liste oder „nur wichtige“ wählen</string>
     <string name="widget_reconfigure_failed">Dieses Widget lässt sich nur beim Hinzufügen einstellen. Tippe auf „Ändern“ und wähle es neu.</string>
+    <string name="usage_title">Bildschirmzeit</string>
+    <string name="usage_today">Heute bisher</string>
+    <string name="usage_minutes">%1$d min</string>
+    <string name="usage_hours">%1$d h</string>
+    <string name="usage_hours_minutes">%1$d h %2$d min</string>
+    <string name="usage_less_than_minute">&lt; 1 min</string>
+    <string name="usage_help">Tippe auf eine App, um ein Tageslimit festzulegen. Ist es aufgebraucht, zeigt Cascade beim Öffnen einen Stopp-Bildschirm.</string>
+    <string name="usage_empty">Heute wurde noch keine App länger als eine Minute genutzt.</string>
+    <string name="usage_daily_limit">Tageslimit</string>
+    <string name="usage_no_limit">Keins</string>
+    <string name="usage_access_hint">Damit Cascade zeigen kann, wie lange du jede App nutzt, braucht es den „Nutzungsdatenzugriff“. Es liest nur die heutigen Minuten pro App, behält sie im Speicher und speichert oder sendet sie nie.</string>
+    <string name="usage_access_grant">Nutzungsdatenzugriff erlauben</string>
+    <string name="usage_access_off">Aus: Nutzungsdatenzugriff noch nicht erlaubt</string>
+    <string name="usage_limits_count">Festgelegte Limits: %1$d</string>
+    <string name="usage_left">noch %1$d min</string>
+    <string name="usage_limit_done">Limit erreicht</string>
+    <string name="menu_set_limit">Tageslimit festlegen…</string>
+    <string name="open">Öffnen</string>
+    <string name="limit_title">Zeit um für %1$s</string>
+    <string name="limit_text">Heute %1$s von %2$s genutzt. Morgen wieder – oder mach jetzt etwas anderes.</string>
+    <string name="limit_close">OK, schließen</string>
+    <string name="limit_more">Noch 5 Minuten</string>
+    <string name="limit_more_wait">Noch 5 Minuten (%1$d)</string>
 </resources>

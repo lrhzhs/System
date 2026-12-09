@@ -66,7 +66,7 @@
     <string name="mode_summary">Summary</string>
     <string name="mode_block">Block</string>
     <string name="app_notification_settings">Android notification settings for this app</string>
-    <string name="about_text">Cascade 1.5.1. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
+    <string name="about_text">Cascade 1.6.0. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
     <string name="notification_filter_name">Cascade notification filter</string>
     <string name="focus">Focus</string>
     <string name="focus_until">Focus until %1$s</string>
@@ -133,4 +133,27 @@
     <string name="today_widget_filter">Filter</string>
     <string name="widget_has_setup">Has a setup screen: pick your list or \"important only\" there</string>
     <string name="widget_reconfigure_failed">This widget can only be set up when it is added. Tap \"Change\" and pick it again.</string>
+    <string name="usage_title">Screen time</string>
+    <string name="usage_today">Today so far</string>
+    <string name="usage_minutes">%1$d min</string>
+    <string name="usage_hours">%1$d h</string>
+    <string name="usage_hours_minutes">%1$d h %2$d min</string>
+    <string name="usage_less_than_minute">&lt; 1 min</string>
+    <string name="usage_help">Tap an app to set a daily limit. When it is used up, opening the app from Cascade shows a stop screen instead.</string>
+    <string name="usage_empty">No app used for more than a minute today.</string>
+    <string name="usage_daily_limit">Daily limit</string>
+    <string name="usage_no_limit">None</string>
+    <string name="usage_access_hint">To show how long you use each app, Cascade needs \"Usage access\". It only reads today\'s minutes per app, keeps them in memory and never stores or sends them.</string>
+    <string name="usage_access_grant">Allow usage access</string>
+    <string name="usage_access_off">Off: usage access not allowed yet</string>
+    <string name="usage_limits_count">Limits set: %1$d</string>
+    <string name="usage_left">%1$d min left</string>
+    <string name="usage_limit_done">limit reached</string>
+    <string name="menu_set_limit">Set daily limit…</string>
+    <string name="open">Open</string>
+    <string name="limit_title">Time\'s up for %1$s</string>
+    <string name="limit_text">Today %1$s of %2$s used. Come back tomorrow, or do something else for now.</string>
+    <string name="limit_close">OK, close</string>
+    <string name="limit_more">5 more minutes</string>
+    <string name="limit_more_wait">5 more minutes (%1$d)</string>
 </resources>

@@ -46,6 +46,10 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
   reopens it
 - **Mindful opening**: long-press an app → *Pause before opening*. It then shows a breathing
   circle for 5 seconds before it opens; *Not now* is counted ("resisted 3× today")
+- **Screen time & limits**: today's minutes per app (home chip *⏱ 2 h 10 min*, Settings →
+  Productivity → Screen time). Tap an app to set a daily limit (15 min … 3 h); app rows show
+  "12 min left". When the limit is used up, opening the app from Cascade shows a stop screen;
+  *5 more minutes* unlocks after a 10-second wait. Needs Android's *Usage access*
 - Greeting by time of day, page dots, soft transitions and a press effect on app rows
 - **Focus mode** (home page): for 30 min, 1 h or 2 h every app on *Allow* also goes to the
   summary (favorites, calls and alarms still come through); when it ends, the summary is released
@@ -77,6 +81,7 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
 | `FLAG_SECURE` while hidden apps are visible (no screenshots / recording / recents thumbnail) | `MainActivity` |
 | `filterTouchesWhenObscured` against tapjacking overlays | `MainActivity` |
 | Release: R8 minify + resource shrinking, not debuggable, **all `Log` calls stripped** | `app/build.gradle.kts`, `proguard-rules.pro` |
+| Screen time reads only today's per-app minutes (usage access), kept in memory, never stored or sent | `data/UsageRepository.kt` |
 | Live wallpaper service is exported only behind `BIND_WALLPAPER` (system only); it just draws | `AndroidManifest.xml` |
 | Notification filter service and summary receiver are **not exported**; only the system can bind the listener | `AndroidManifest.xml` |
 | Held-back notification texts are **truncated, encrypted** (same Keystore key) and deleted when you clear the summary | `data/DigestStore.kt` |
@@ -88,6 +93,13 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
 Permissions in the final APK: `REQUEST_DELETE_PACKAGES` (lets the system show its own
 uninstall dialog), `POST_NOTIFICATIONS` (the summary) and `USE_BIOMETRIC` / `USE_FINGERPRINT`
 (added by androidx.biometric). Notification access is granted separately by you in Android settings.
+
+### Screen-time limits: limits
+
+- Limits apply when you open an app **from Cascade**. Android doesn't let a launcher block an
+  app opened from a notification, the recent-apps list or another app; for a hard block use
+  Android's own *Digital Wellbeing → App timers* as well.
+- Minutes update each time you come back to the home screen.
 
 ### Notification filter: limits
 
@@ -154,6 +166,8 @@ keyPassword=...
 - [ ] Add a frog + 2 important tasks; tick them → "All done"; next day they are gone
 - [ ] Settings → Today card shows → Widget → pick ForestTask → its widget appears on home
 - [ ] Long-press an app → Pause before opening → tapping it shows the 5 s breathing pause
+- [ ] Screen time → Allow usage access → minutes appear; set a 15 min limit on an app,
+      use it 15 min → opening it from Cascade shows the stop screen
 - [ ] Device with no screen lock: hidden apps can't be revealed (toast explains why)
 
 ## Project layout

@@ -34,6 +34,8 @@ import dev.cascade.launcher.data.IconStyle
 import dev.cascade.launcher.data.TextSize
 import dev.cascade.launcher.data.Scene
 import dev.cascade.launcher.data.WidgetSlot
+import dev.cascade.launcher.R
+import androidx.compose.ui.res.stringResource
 import dev.cascade.launcher.scene.SceneBackground
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
@@ -69,6 +71,7 @@ interface LauncherActions {
     fun openAppNotificationSettings(packageName: String)
     fun pickDigestTime()
     fun setLiveWallpaper()
+    fun openUsageAccess()
 }
 
 /** Edits the user can make from menus and settings. */
@@ -98,6 +101,8 @@ interface LauncherEdits {
     fun setShowGoals(show: Boolean)
     fun toggleMindful(packageName: String)
     fun recordResisted()
+    fun setUsageLimit(packageName: String, minutes: Int)
+    fun addExtraMinutes(packageName: String, minutes: Int)
 }
 
 /** One widget another app offers. [info] is null only in tests. */
@@ -135,6 +140,10 @@ sealed interface Overlay {
     data object Digest : Overlay
     /** Breathing pause before a "mindful" app opens. */
     data class Mindful(val app: AppEntry) : Overlay
+    /** Screen time today and daily limits; [focus] scrolls to / opens one app's limit. */
+    data class Usage(val focus: String? = null) : Overlay
+    /** The app's daily limit is used up. */
+    data class LimitReached(val app: AppEntry) : Overlay
 }
 
 /** Swipe right from Home = Widgets (left page); swipe left from Home = All apps. */
@@ -189,7 +198,14 @@ fun LauncherScreen(
             override fun setShowGoals(show: Boolean) = vm.setShowGoals(show)
             override fun toggleMindful(packageName: String) = vm.toggleMindful(packageName)
             override fun recordResisted() = vm.recordResisted()
+            override fun setUsageLimit(packageName: String, minutes: Int) = vm.setUsageLimit(packageName, minutes)
+            override fun addExtraMinutes(packageName: String, minutes: Int) = vm.addExtraMinutes(packageName, minutes)
         }
+    }
+
+    // Fresh numbers whenever the screen-time page opens.
+    LaunchedEffect(overlay) {
+        if (overlay is Overlay.Usage) vm.refreshUsage()
     }
 
     LaunchedEffect(digestRequested) {
@@ -277,14 +293,23 @@ private fun LauncherLayers(
     sceneTime: Float?,
 ) {
     val mindfulApps = state.settings.mindfulApps
-    // Apps marked "pause before opening" go through the breathing overlay first.
-    val gated = remember(actions, mindfulApps) {
+    val today = todayIso()
+    // Apps whose daily limit is used up show the limit screen; apps marked "pause before
+    // opening" go through the breathing overlay first.
+    val gated = remember(actions, mindfulApps, state.usage, state.settings.usageLimits, state.settings.extraMinutes, today) {
         object : LauncherActions by actions {
             override fun launch(app: AppEntry) {
-                if (app.component.packageName in mindfulApps) onOverlayChange(Overlay.Mindful(app)) else actions.launch(app)
+                val pkg = app.component.packageName
+                when {
+                    state.minutesLeft(pkg, today) == 0 -> onOverlayChange(Overlay.LimitReached(app))
+                    pkg in mindfulApps -> onOverlayChange(Overlay.Mindful(app))
+                    else -> actions.launch(app)
+                }
             }
         }
     }
+    val minLeftText = stringResource(R.string.usage_left)
+    val limitDoneText = stringResource(R.string.usage_limit_done)
     val menuFor: (AppEntry, Int) -> AppMenu = { app, favIndex ->
         val isHidden = state.hiddenApps.any { it.key == app.key }
         AppMenu(
@@ -300,6 +325,11 @@ private fun LauncherLayers(
             onUninstall = if (!app.isWorkProfile) ({ actions.uninstall(app) }) else null,
             isMindful = app.component.packageName in mindfulApps,
             onToggleMindful = { edits.toggleMindful(app.component.packageName) },
+            onSetLimit = { onOverlayChange(Overlay.Usage(focus = app.component.packageName)) },
+            note = state.minutesLeft(app.component.packageName, today)?.let { left ->
+                if (left == 0) limitDoneText else minLeftText.format(left)
+            },
+            noteWarning = state.minutesLeft(app.component.packageName, today)?.let { it <= 5 } == true,
         )
     }
     val openQuick = {
@@ -353,6 +383,7 @@ private fun LauncherLayers(
                     edits = edits,
                     widgets = widgets,
                     onPickTodayWidget = { onOverlayChange(Overlay.WidgetPicker(WidgetSlot.TODAY)) },
+                    onOpenUsage = { onOverlayChange(Overlay.Usage()) },
                     menuFor = menuFor,
                     onOpenSettings = { onOverlayChange(Overlay.Settings) },
                     onOpenQuick = openQuick,
@@ -398,6 +429,7 @@ private fun LauncherLayers(
                     widgets = widgets,
                     onChangeQuick = { onOverlayChange(Overlay.WidgetPicker(WidgetSlot.QUICK)) },
                     onPickTodayWidget = { onOverlayChange(Overlay.WidgetPicker(WidgetSlot.TODAY)) },
+                    onOpenUsage = { onOverlayChange(Overlay.Usage()) },
                     onClose = { onOverlayChange(null) },
                 )
                 is Overlay.WidgetPicker -> WidgetPickerScreen(
@@ -418,6 +450,27 @@ private fun LauncherLayers(
                     onClear = { edits.clearDigest(); onOverlayChange(null) },
                     onClose = { onOverlayChange(null) },
                 )
+                is Overlay.Usage -> UsageScreen(
+                    state = state,
+                    focus = o.focus,
+                    actions = actions,
+                    edits = edits,
+                    onClose = { onOverlayChange(null) },
+                )
+                is Overlay.LimitReached -> {
+                    val pkg = o.app.component.packageName
+                    LimitReachedScreen(
+                        app = o.app,
+                        usedMinutes = state.usedMinutes(pkg),
+                        limitMinutes = (state.settings.usageLimits[pkg] ?: 0) + state.settings.extraFor(today, pkg),
+                        onMore = {
+                            edits.addExtraMinutes(pkg, EXTRA_MINUTES)
+                            onOverlayChange(null)
+                            actions.launch(o.app)
+                        },
+                        onClose = { edits.recordResisted(); onOverlayChange(null) },
+                    )
+                }
                 is Overlay.Mindful -> MindfulPause(
                     app = o.app,
                     resistedToday = state.settings.resistedFor(todayIso()),

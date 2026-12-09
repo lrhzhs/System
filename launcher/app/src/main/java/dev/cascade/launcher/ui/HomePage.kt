@@ -54,6 +54,7 @@ internal fun HomePage(
     edits: LauncherEdits,
     widgets: WidgetController,
     onPickTodayWidget: () -> Unit,
+    onOpenUsage: () -> Unit,
     menuFor: (AppEntry, Int) -> AppMenu,
     onOpenSettings: () -> Unit,
     onOpenQuick: () -> Unit,
@@ -75,6 +76,9 @@ internal fun HomePage(
                 ) {
                     if (state.digest.delivered.isNotEmpty()) DigestChip(state.digest.delivered.size, onOpenDigest)
                     FocusControl(state.settings.focusUntil, onStartFocus, onStopFocus)
+                    if (state.usageAccess) {
+                        Pill("⏱ " + formatDuration((state.usage.values.sum() / 60_000L).toInt()), onClick = onOpenUsage)
+                    }
                 }
             }
             if (state.settings.showGoals) {

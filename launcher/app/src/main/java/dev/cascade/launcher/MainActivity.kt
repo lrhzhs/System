@@ -212,6 +212,15 @@ class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
         startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query))
     }
 
+    override fun openUsageAccess() {
+        val withPackage = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.fromParts("package", packageName, null))
+        try {
+            startActivity(withPackage)
+        } catch (_: ActivityNotFoundException) {
+            guarded { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
+        }
+    }
+
     override fun setLiveWallpaper() {
         val component = ComponentName(this, SceneWallpaperService::class.java)
         try {

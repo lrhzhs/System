@@ -74,7 +74,14 @@ data class LauncherSettings(
     /** How often the user chose "Not now" in the pause, on [resistedDate]. */
     val resistedCount: Int = 0,
     val resistedDate: String = "",
+    /** Daily limit in minutes per package. */
+    val usageLimits: Map<String, Int> = emptyMap(),
+    /** "5 more minutes" granted today, per package; only valid on [extraDate]. */
+    val extraMinutes: Map<String, Int> = emptyMap(),
+    val extraDate: String = "",
 ) {
+    fun extraFor(today: String, pkg: String): Int = if (extraDate == today) extraMinutes[pkg] ?: 0 else 0
+
     fun goalsFor(today: String): List<Goal> = if (goalsDate == today) goals else emptyList()
 
     fun resistedFor(today: String): Int = if (resistedDate == today) resistedCount else 0
@@ -124,6 +131,9 @@ private fun encode(s: LauncherSettings): JSONObject = JSONObject()
     .put("goalsDate", s.goalsDate)
     .put("resistedCount", s.resistedCount)
     .put("resistedDate", s.resistedDate)
+    .put("usageLimits", JSONObject().apply { s.usageLimits.forEach { (p, m) -> put(p, m) } })
+    .put("extraMinutes", JSONObject().apply { s.extraMinutes.forEach { (p, m) -> put(p, m) } })
+    .put("extraDate", s.extraDate)
 
 private fun decode(o: JSONObject): LauncherSettings {
     val heights = o.optJSONObject("widgetHeights")
@@ -156,6 +166,9 @@ private fun decode(o: JSONObject): LauncherSettings {
         goalsDate = o.optString("goalsDate"),
         resistedCount = o.optInt("resistedCount"),
         resistedDate = o.optString("resistedDate"),
+        usageLimits = o.optJSONObject("usageLimits").intMap(),
+        extraMinutes = o.optJSONObject("extraMinutes").intMap(),
+        extraDate = o.optString("extraDate"),
     )
 }
 
@@ -176,3 +189,6 @@ class SettingsStore(context: Context) {
         store.updateData(transform)
     }
 }
+
+private fun JSONObject?.intMap(): Map<String, Int> =
+    this?.keys()?.asSequence()?.associateWith { optInt(it) }?.filterValues { it > 0 }.orEmpty()

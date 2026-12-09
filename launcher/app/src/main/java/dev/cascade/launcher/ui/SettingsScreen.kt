@@ -53,6 +53,7 @@ internal fun SettingsScreen(
     widgets: WidgetController,
     onChangeQuick: () -> Unit,
     onPickTodayWidget: () -> Unit,
+    onOpenUsage: () -> Unit,
     onClose: () -> Unit,
 ) {
     // One row per app package in the personal profile (hidden apps only while unlocked).
@@ -133,6 +134,16 @@ internal fun SettingsScreen(
                         style = TextStyle(color = Ink, fontSize = 17.sp),
                     )
                     BodyText(stringResource(R.string.mindful_help), Modifier.padding(top = 4.dp))
+                    Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.usage_title), style = TextStyle(color = Ink, fontSize = 17.sp))
+                            BodyText(
+                                if (state.usageAccess) stringResource(R.string.usage_limits_count, state.settings.usageLimits.size)
+                                else stringResource(R.string.usage_access_off),
+                            )
+                        }
+                        Pill(stringResource(R.string.open), selected = !state.usageAccess, onClick = onOpenUsage)
+                    }
                 }
             }
 

@@ -158,6 +158,7 @@ class LauncherScreenshotTest {
         override fun openAppNotificationSettings(packageName: String) {}
         override fun pickDigestTime() {}
         override fun setLiveWallpaper() {}
+        override fun openUsageAccess() {}
     }
     private val noEdits = object : LauncherEdits {
         override fun toggleFavorite(app: AppEntry) {}
@@ -185,6 +186,8 @@ class LauncherScreenshotTest {
         override fun setShowGoals(show: Boolean) {}
         override fun toggleMindful(packageName: String) {}
         override fun recordResisted() {}
+        override fun setUsageLimit(packageName: String, minutes: Int) {}
+        override fun addExtraMinutes(packageName: String, minutes: Int) {}
     }
 
     /** Stand-ins for other apps' widgets (layoutlib can't host real ones). */
@@ -385,6 +388,36 @@ class LauncherScreenshotTest {
 
     @Test
     fun todayWidget() = shot(sceneState(Scene.FOREST).let { it.copy(settings = it.settings.copy(todayWidget = 4)) })
+
+    // ---- 1.6: screen time and limits --------------------------------------------------
+
+    private fun usageState(): UiState {
+        val pkgs = fullState.apps.map { it.component.packageName }
+        val minutes = listOf(74, 46, 31, 22, 12, 8, 3)
+        val usage = pkgs.zip(minutes).associate { (p, m) -> p to m * 60_000L }
+        return sceneState(Scene.FOREST).let {
+            it.copy(
+                usageAccess = true,
+                usage = usage,
+                settings = it.settings.copy(usageLimits = mapOf(pkgs[0] to 60, pkgs[1] to 50, pkgs[2] to 30)),
+            )
+        }
+    }
+
+    @Test
+    fun usageScreen() = shot(usageState(), overlay = Overlay.Usage(focus = usageState().apps[1].component.packageName))
+
+    @Test
+    fun usageHome() = shot(usageState())
+
+    @Test
+    fun usageAllApps() = shot(usageState(), page = Pages.ALL_APPS)
+
+    @Test
+    fun usageNoAccess() = shot(fullState, overlay = Overlay.Usage())
+
+    @Test
+    fun limitReached() = shot(usageState(), overlay = Overlay.LimitReached(usageState().apps[0]))
 
     @Test
     fun mindfulPause() = shot(
