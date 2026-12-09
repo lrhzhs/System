@@ -3,6 +3,10 @@
 // any frame t and t + PERIOD look the same.
 import * as THREE from 'three';
 import { RoomEnvironment } from '../node_modules/three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from '../node_modules/three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from '../node_modules/three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from '../node_modules/three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from '../node_modules/three/examples/jsm/postprocessing/OutputPass.js';
 
 const q = new URLSearchParams(location.search);
 const MODE = q.get('mode') || 'logo'; // logo (with wordmark) | icon | scene
@@ -38,9 +42,9 @@ function gradientTexture() {
   c.width = c.height = 512;
   const g = c.getContext('2d');
   const r = g.createRadialGradient(256, 190, 10, 256, 260, 400);
-  r.addColorStop(0, '#1d5a42');
-  r.addColorStop(0.35, '#0e3a2b');
-  r.addColorStop(0.75, '#062016');
+  r.addColorStop(0, '#2a6e52');
+  r.addColorStop(0.35, '#145040');
+  r.addColorStop(0.75, '#0a2c20');
   r.addColorStop(1, '#03100b');
   g.fillStyle = r;
   g.fillRect(0, 0, 512, 512);
@@ -201,6 +205,60 @@ function mushroom(a, r, s) {
 }
 mushroom(0.95, 1.75, 1.3);
 mushroom(1.12, 1.95, 0.9);
+mushroom(-1.05, 1.9, 1.0);
+
+// round leafy trees between the pines, one in autumn gold
+function leafy(angle, radius, height, color) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, height * 0.5, 6), flat('#6b4429'));
+  trunk.position.y = height * 0.25;
+  const crown = new THREE.Mesh(jitter(new THREE.IcosahedronGeometry(height * 0.32, 1), height * 0.03), flat(color));
+  crown.position.y = height * 0.62;
+  crown.scale.y = 1.12;
+  g.add(trunk, crown);
+  g.traverse((o) => { o.castShadow = true; o.receiveShadow = true; });
+  g.position.set(Math.sin(angle) * radius, 0, Math.cos(angle) * radius);
+  g.userData.phase = between(0, TAU);
+  g.userData.amp = between(0.015, 0.03);
+  island.add(g);
+  trees.push(g);
+}
+leafy(1.55, 1.75, 1.25, '#2e8b47');
+leafy(-1.6, 1.7, 1.15, '#d9a23a');
+leafy(2.35, 1.0, 1.35, '#3a9a50');
+leafy(-2.3, 1.05, 1.3, '#2a7f43');
+
+// rocks on the rim
+for (const [a, r, s] of [[0.28, 2.3, 0.16], [-0.25, 2.32, 0.12], [-1.05, 2.25, 0.2], [1.35, 2.2, 0.14]]) {
+  const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), flat('#8b8f86'));
+  rk.position.set(Math.sin(a) * r, s * 0.45, Math.cos(a) * r);
+  rk.rotation.set(between(0, 3), between(0, 3), 0);
+  rk.castShadow = true;
+  island.add(rk);
+}
+
+// little flowers and grass tufts in the clearing
+const petals = ['#fff4d6', '#ffd65c', '#ff9ec7', '#c9b6ff'];
+const tuftMat = flat('#46a852');
+for (let i = 0; i < 26; i++) {
+  const a = between(-1.1, 1.1), r = between(0.9, 2.3);
+  const x = Math.sin(a) * r, z = Math.cos(a) * r;
+  if (i % 2) {
+    const fl = new THREE.Group();
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.12, 4), tuftMat);
+    st.position.y = 0.06;
+    const bl = new THREE.Mesh(new THREE.IcosahedronGeometry(0.035, 0), flat(petals[i % petals.length], { emissive: petals[i % petals.length], emissiveIntensity: 0.25 }));
+    bl.position.y = 0.13;
+    fl.add(st, bl);
+    fl.position.set(x, 0, z);
+    island.add(fl);
+  } else {
+    const tf = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 4), tuftMat);
+    tf.position.set(x, 0.08, z);
+    tf.rotation.z = between(-0.3, 0.3);
+    island.add(tf);
+  }
+}
 
 // ---------- the note ----------
 const noteMat = new THREE.MeshPhysicalMaterial({
@@ -276,7 +334,7 @@ groundGlow.position.set(0, 0.01, 0.55);
 island.add(groundGlow);
 
 // moon glow in the sky
-const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(220,255,240,0.9)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.35, fog: false }));
+const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(220,255,240,0.9)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.2, fog: false }));
 moon.scale.set(9, 9, 1);
 moon.position.set(-3.5, 6.5, -9);
 scene.add(moon);
@@ -312,6 +370,67 @@ for (let i = 0; i < 7; i++) {
   fallers.push(m);
 }
 
+// ---------- the beat: rings that spread over the grass from the note ----------
+const ripples = [];
+for (let i = 0; i < 3; i++) {
+  const r = new THREE.Mesh(
+    new THREE.RingGeometry(0.92, 1.0, 72),
+    new THREE.MeshBasicMaterial({ color: '#8cffc9', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide }),
+  );
+  r.rotation.x = -Math.PI / 2;
+  r.position.set(0, 0.02, 0.55);
+  r.userData.ph = i / 3;
+  island.add(r);
+  ripples.push(r);
+}
+
+// ---------- small notes rising from the forest ----------
+function miniNoteGeometry(beamed) {
+  const shapes = [];
+  const headAt = (x, y) => { const h = new THREE.Shape(); h.absellipse(x, y, 0.16, 0.115, 0, TAU, false, 0.42); return h; };
+  const stemAt = (x, y, h) => { const s = new THREE.Shape(); s.moveTo(x, y); s.lineTo(x + 0.05, y); s.lineTo(x + 0.05, y + h); s.lineTo(x, y + h); s.closePath(); return s; };
+  shapes.push(headAt(0, 0), stemAt(0.105, 0.02, 0.62));
+  if (beamed) {
+    shapes.push(headAt(0.48, 0.1), stemAt(0.585, 0.12, 0.52));
+    const beam = new THREE.Shape();
+    beam.moveTo(0.105, 0.64); beam.lineTo(0.635, 0.74); beam.lineTo(0.635, 0.64); beam.lineTo(0.105, 0.54); beam.closePath();
+    shapes.push(beam);
+  } else {
+    const flag = new THREE.Shape();
+    flag.moveTo(0.13, 0.64); flag.bezierCurveTo(0.38, 0.55, 0.44, 0.38, 0.36, 0.22); flag.bezierCurveTo(0.34, 0.36, 0.25, 0.44, 0.13, 0.46); flag.closePath();
+    shapes.push(flag);
+  }
+  const g = new THREE.ExtrudeGeometry(shapes, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.015, bevelSegments: 2, curveSegments: 16 });
+  g.center();
+  return g;
+}
+const miniGeos = [miniNoteGeometry(false), miniNoteGeometry(true)];
+const minis = [];
+for (let i = 0; i < 6; i++) {
+  const gold = i % 2 === 0;
+  const m = new THREE.Mesh(miniGeos[i % 3 === 1 ? 1 : 0], new THREE.MeshStandardMaterial({
+    color: gold ? '#ffd76a' : '#9dffd2', emissive: gold ? '#ffb92e' : '#3fe7a0', emissiveIntensity: 1.1, roughness: 0.35, metalness: 0.3, transparent: true,
+  }));
+  const side = i % 2 ? 1 : -1; // left and right of the big note, never in front of it
+  m.userData = { a: side * between(1.0, 2.1), r: between(1.9, 2.6), ph: i / 6, s: between(0.5, 0.75), sway: between(0, TAU) };
+  scene.add(m);
+  minis.push(m);
+}
+
+// ---------- stars ----------
+const starTex = glowTexture('rgba(235,255,245,1)');
+const stars = [];
+for (let i = 0; i < 70; i++) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
+  const size = between(0.06, 0.16);
+  s.scale.set(size, size, 1);
+  const a = between(0, TAU);
+  s.position.set(between(-9, 9), between(-1, 9), between(-12, -8));
+  s.userData = { ph: a, k: 1 + Math.floor(rnd() * 3), base: between(0.25, 0.7) };
+  scene.add(s);
+  stars.push(s);
+}
+
 // ---------- camera ----------
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
 if (MODE === 'adaptive') {
@@ -329,9 +448,17 @@ if (MODE === 'adaptive') {
   camera.lookAt(0, 0.9, 0);
 }
 
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.45, 0.5, 0.84);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
 function resize() {
   const w = stage.clientWidth;
   renderer.setSize(w, w, false);
+  composer.setPixelRatio(renderer.getPixelRatio());
+  composer.setSize(w, w);
   camera.aspect = 1;
   camera.updateProjectionMatrix();
 }
@@ -371,7 +498,29 @@ function renderAt(t) {
     l.material.opacity = Math.min(1, f * 6, (1 - f) * 6);
   }
 
-  renderer.render(scene, camera);
+  // the beat: two pulses per loop, three rings spreading out
+  const beat = Math.max(0, Math.cos(2 * w)) ** 6; // short swell on each beat
+  noteMat.emissiveIntensity = 0.7 + 0.45 * beat;
+  for (const r of ripples) {
+    const f = (p * 2 + r.userData.ph) % 1;
+    r.scale.setScalar(0.7 + f * 1.9);
+    r.material.opacity = 0.55 * (1 - f) * Math.min(1, f * 8);
+  }
+
+  for (const m of minis) {
+    const u = m.userData;
+    const f = (p + u.ph) % 1; // 0 = starting in the trees, 1 = gone in the sky
+    const a = u.a + 0.35 * Math.sin(TAU * f + u.sway);
+    m.position.set(Math.sin(a) * u.r, 0.9 + f * 4.2, Math.cos(a) * u.r * 0.7 - 0.2);
+    m.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), world.rotation.y);
+    m.scale.setScalar(u.s * (0.6 + 0.4 * Math.min(1, f * 4)));
+    m.rotation.set(0, 0.6 * Math.sin(TAU * f + u.sway), 0.25 * Math.sin(TAU * f * 2 + u.sway));
+    m.material.opacity = Math.min(1, f * 5, (1 - f) * 3);
+  }
+
+  for (const s of stars) s.material.opacity = s.userData.base * (0.55 + 0.45 * Math.sin(s.userData.k * w + s.userData.ph));
+
+  composer.render();
 }
 window.renderAt = renderAt;
 window.PERIOD = PERIOD;

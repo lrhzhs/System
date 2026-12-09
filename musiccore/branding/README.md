@@ -1,7 +1,8 @@
 # MusicCore logo
 
 A glossy music note whose flag is a leaf, standing on a small floating forest island,
-with fireflies and falling leaves. It is a real 3D scene (three.js) that loops every 6 seconds.
+with fireflies, falling leaves, small glowing notes rising from the trees and rings that
+spread over the grass on the beat. It is a real 3D scene (three.js, with bloom) that loops every 6 seconds.
 
 | File | What |
 | --- | --- |
