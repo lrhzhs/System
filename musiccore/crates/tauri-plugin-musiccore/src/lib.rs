@@ -10,7 +10,8 @@
 //!   `musiccore://sync` (Nextcloud sync status), `musiccore://sync-transfer` (file progress),
 //!   `musiccore://focus` (focus mode status).
 //! * Covers:   `musiccore://localhost/cover/<trackId>` (Windows/Android:
-//!   `http://musiccore.localhost/cover/<trackId>`), small cached JPEGs.
+//!   `http://musiccore.localhost/cover/<trackId>`), small cached JPEGs;
+//!   add `/large` for a big one (now-playing screen).
 
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
@@ -103,10 +104,24 @@ pub struct MusicCore<R: Runtime> {
 impl<R: Runtime> MusicCore<R> {
     /// Path of the cached cover thumbnail for a track (created on first use).
     pub fn cover_file(&self, track_id: i64) -> Option<PathBuf> {
+        self.cover(track_id, false)
+    }
+
+    /// Path of the big cached cover (up to 1000 px) for a track.
+    pub fn large_cover_file(&self, track_id: i64) -> Option<PathBuf> {
+        self.cover(track_id, true)
+    }
+
+    fn cover(&self, track_id: i64, large: bool) -> Option<PathBuf> {
         let t = self.lib.lock().ok()?.track(track_id).ok().flatten()?;
         let path = PathBuf::from(&t.path);
         let key = cover_key(&path, &t.album_artist, &t.album, &t.uid);
-        self.covers.get_or_create(&key, || tags::read_cover(&path))
+        let load = || tags::read_cover(&path);
+        if large {
+            self.covers.get_or_create_large(&key, load)
+        } else {
+            self.covers.get_or_create(&key, load)
+        }
     }
 
     pub(crate) fn handle_control(&self, c: Control) {
@@ -124,13 +139,22 @@ impl<R: Runtime> MusicCore<R> {
     }
 }
 
+/// `/cover/<id>` → (id, false), `/cover/<id>/large` → (id, true).
+fn parse_cover_path(path: &str) -> Option<(i64, bool)> {
+    let rest = path.strip_prefix("/cover/")?.trim_end_matches('/');
+    let (id, large) = match rest.strip_suffix("/large") {
+        Some(id) => (id, true),
+        None => (rest, false),
+    };
+    Some((id.parse().ok()?, large))
+}
+
 fn cover_response<R: Runtime>(app: &AppHandle<R>, path: &str) -> Response<Vec<u8>> {
     let not_found = || Response::builder().status(StatusCode::NOT_FOUND).body(Vec::new()).unwrap_or_default();
-    let Some(id) = path.strip_prefix("/cover/").and_then(|s| s.trim_end_matches('/').parse::<i64>().ok()) else {
-        return not_found();
-    };
+    let Some((id, large)) = parse_cover_path(path) else { return not_found() };
     let Some(mc) = app.try_state::<MusicCore<R>>() else { return not_found() };
-    match mc.cover_file(id).and_then(|p| std::fs::read(p).ok()) {
+    let file = if large { mc.large_cover_file(id) } else { mc.cover_file(id) };
+    match file.and_then(|p| std::fs::read(p).ok()) {
         Some(bytes) => Response::builder()
             .status(StatusCode::OK)
             .header("Content-Type", "image/jpeg")
@@ -425,5 +449,19 @@ pub trait MusicCoreExt<R: Runtime> {
 impl<R: Runtime, T: Manager<R>> MusicCoreExt<R> for T {
     fn musiccore(&self) -> tauri::State<'_, MusicCore<R>> {
         self.state::<MusicCore<R>>()
+    }
+}
+
+#[cfg(test)]
+mod cover_path_tests {
+    use super::parse_cover_path;
+
+    #[test]
+    fn small_and_large_cover_paths() {
+        assert_eq!(parse_cover_path("/cover/12"), Some((12, false)));
+        assert_eq!(parse_cover_path("/cover/12/"), Some((12, false)));
+        assert_eq!(parse_cover_path("/cover/12/large"), Some((12, true)));
+        assert_eq!(parse_cover_path("/cover/x/large"), None);
+        assert_eq!(parse_cover_path("/other/12"), None);
     }
 }

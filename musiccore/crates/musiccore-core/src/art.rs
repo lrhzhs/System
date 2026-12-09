@@ -12,6 +12,8 @@ use xxhash_rust::xxh3::xxh3_64;
 use crate::{Error, Result};
 
 pub const THUMB_SIZE: u32 = 256;
+/// The big picture on the "now playing" screen and in the system media controls.
+pub const LARGE_SIZE: u32 = 1000;
 
 /// One cache key per album folder, so all tracks of an album share a thumbnail.
 pub fn cover_key(track_path: &Path, album_artist: &str, album: &str, uid: &str) -> String {
@@ -49,7 +51,16 @@ impl CoverCache {
 
     /// Returns the cached thumbnail path, creating it with `load` on a miss. `None` = no art.
     pub fn get_or_create(&self, key: &str, load: impl FnOnce() -> Option<Vec<u8>>) -> Option<PathBuf> {
-        let jpg = self.dir.join(format!("{key}.jpg"));
+        self.sized(key, "", THUMB_SIZE, load)
+    }
+
+    /// Like [`get_or_create`](Self::get_or_create), but up to `LARGE_SIZE` pixels.
+    pub fn get_or_create_large(&self, key: &str, load: impl FnOnce() -> Option<Vec<u8>>) -> Option<PathBuf> {
+        self.sized(key, "-l", LARGE_SIZE, load)
+    }
+
+    fn sized(&self, key: &str, suffix: &str, max: u32, load: impl FnOnce() -> Option<Vec<u8>>) -> Option<PathBuf> {
+        let jpg = self.dir.join(format!("{key}{suffix}.jpg"));
         if jpg.exists() {
             return Some(jpg);
         }
@@ -57,9 +68,9 @@ impl CoverCache {
         if none.exists() {
             return None;
         }
-        match load().and_then(|b| make_thumbnail(&b, THUMB_SIZE).ok()) {
+        match load().and_then(|b| make_thumbnail(&b, max).ok()) {
             Some(thumb) => {
-                let tmp = self.dir.join(format!("{key}.tmp"));
+                let tmp = self.dir.join(format!("{key}{suffix}.tmp"));
                 if std::fs::write(&tmp, &thumb).and_then(|_| std::fs::rename(&tmp, &jpg)).is_ok() {
                     Some(jpg)
                 } else {
@@ -114,6 +125,21 @@ mod tests {
         assert!(c.get_or_create("k2", || panic!("miss must be cached")).is_none());
         c.clear_misses();
         assert!(c.get_or_create("k2", || Some(png(10, 10))).is_some());
+    }
+
+    #[test]
+    fn large_cover_is_cached_separately() {
+        let d = tempfile::tempdir().unwrap();
+        let c = CoverCache::new(d.path()).unwrap();
+        let small = c.get_or_create("k", || Some(png(1600, 1600))).unwrap();
+        let large = c.get_or_create_large("k", || Some(png(1600, 1600))).unwrap();
+        assert_ne!(small, large);
+        assert_eq!(image::open(&small).unwrap().width(), THUMB_SIZE);
+        assert_eq!(image::open(&large).unwrap().width(), LARGE_SIZE);
+        assert!(c.get_or_create_large("k", || panic!("must come from cache")).is_some());
+        // a file without art is remembered for both sizes
+        assert!(c.get_or_create("none", || None).is_none());
+        assert!(c.get_or_create_large("none", || panic!("miss must be shared")).is_none());
     }
 
     #[test]

@@ -113,7 +113,7 @@ mod imp {
         std::thread::spawn(move || {
             let cover = handle
                 .try_state::<MusicCore<R>>()
-                .and_then(|mc| mc.cover_file(track.id))
+                .and_then(|mc| mc.large_cover_file(track.id))
                 .map(|p| format!("file://{}", p.to_string_lossy().replace('\\', "/")));
             let h2 = handle.clone();
             let _ = handle.run_on_main_thread(move || {

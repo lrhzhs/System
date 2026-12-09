@@ -320,9 +320,10 @@ export function currentPosition(s: PlayerSnapshot, now = Date.now()): number {
 const isWinOrAndroid = typeof navigator !== "undefined" && /windows|android/i.test(navigator.userAgent);
 
 /** URL of a track's cover thumbnail (served by the plugin, cached on disk). */
-export function coverUrl(trackId: number): string {
+export function coverUrl(trackId: number, large = false): string {
   // YouTube videos (negative ids) have no cover file; use `track.youtube.thumb`.
-  return isWinOrAndroid ? `http://musiccore.localhost/cover/${trackId}` : `musiccore://localhost/cover/${trackId}`;
+  const path = `/cover/${trackId}` + (large ? "/large" : "");
+  return isWinOrAndroid ? `http://musiccore.localhost${path}` : `musiccore://localhost${path}`;
 }
 
 let shared: MusicCore | null = null;
