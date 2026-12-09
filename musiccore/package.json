@@ -1,7 +1,7 @@
 {
   "name": "musiccore",
   "private": true,
-  "version": "0.11.0",
+  "version": "0.12.0",
   "type": "module",
   "description": "Music player module for FocusForest (local library, queue, tags). Tauri 2 + React.",
   "license": "MIT",
