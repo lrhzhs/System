@@ -37,6 +37,7 @@ import dev.cascade.launcher.R
 import dev.cascade.launcher.UiState
 import dev.cascade.launcher.data.AppEntry
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** Rows of the all-apps list. */
 private sealed interface Row {
@@ -123,7 +124,7 @@ private fun AppList(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 24.dp, bottom = 24.dp, start = if (railLeft) 28.dp else 0.dp),
+            contentPadding = PaddingValues(top = 24.dp, bottom = 24.dp, start = if (railLeft) 36.dp else 0.dp),
         ) {
             items(model.rows, key = { it.key }, contentType = { it::class }) { row ->
                 when (row) {
@@ -150,8 +151,13 @@ private fun AppList(
                 active = activeLetter,
                 onActiveChange = { letter ->
                     activeLetter = letter
-                    val index = letter?.let { model.letterIndex[it] } ?: return@AlphabetRail
-                    scope.launch { listState.scrollToItem(index) }
+                },
+                // Glide through the apps of a letter as the finger moves, instead of jumping per letter.
+                onScrub = { letter, fraction ->
+                    val start = model.letterIndex[letter] ?: return@AlphabetRail
+                    val end = model.letterIndex.values.filter { it > start }.minOrNull() ?: (model.rows.indexOf(Row.HiddenToggle))
+                    val target = start + ((end - start - 1).coerceAtLeast(0) * fraction).roundToInt()
+                    if (target != listState.firstVisibleItemIndex) scope.launch { listState.scrollToItem(target) }
                 },
                 modifier = Modifier.align(if (railLeft) Alignment.CenterStart else Alignment.CenterEnd).fillMaxHeight(0.8f),
                 onLeft = railLeft,

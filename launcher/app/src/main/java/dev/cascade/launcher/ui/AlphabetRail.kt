@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -71,19 +72,35 @@ fun AlphabetRail(
     onActiveChange: (String?) -> Unit,
     modifier: Modifier = Modifier,
     onLeft: Boolean = false,
+    /** Called on every move with the letter and how far through it the finger is (0..1). */
+    onScrub: ((String, Float) -> Unit)? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     val currentLetters by rememberUpdatedState(letters)
     val currentActive by rememberUpdatedState(active)
     val currentOnActive by rememberUpdatedState(onActiveChange)
+    val currentOnScrub by rememberUpdatedState(onScrub)
 
     // Finger position in "letter units" (0 = middle of the first letter).
     var target by remember { mutableFloatStateOf(letters.indexOf(active).toFloat().coerceAtLeast(0f)) }
     var touching by remember { mutableStateOf(active != null) }
     val focus = remember { Animatable(target) }
+    // While the finger is down the wave and bubble sit exactly under it (no lag);
+    // only the very first touch glides in, and the release settles softly.
     LaunchedEffect(Unit) {
-        snapshotFlow { target }.collectLatest {
-            focus.animateTo(it, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium))
+        var glideIn = true
+        snapshotFlow { target to touching }.collectLatest { (t, down) ->
+            when {
+                down && glideIn -> {
+                    glideIn = false
+                    focus.animateTo(t, spring(dampingRatio = 1f, stiffness = Spring.StiffnessHigh))
+                }
+                down -> focus.snapTo(t)
+                else -> {
+                    glideIn = true
+                    focus.animateTo(t, spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow))
+                }
+            }
         }
     }
     // The wave grows in when touched and settles back afterwards.
@@ -96,24 +113,30 @@ fun AlphabetRail(
     val density = LocalDensity.current
     val bend = with(density) { 42.dp.toPx() }
 
-    BoxWithConstraints(modifier.width(36.dp)) {
+    BoxWithConstraints(modifier.width(44.dp)) {
         val cellPx = with(density) { maxHeight.toPx() } / letters.size.coerceAtLeast(1)
         Column(
             Modifier
                 .fillMaxWidth()
                 .fillMaxHeight()
+                // Keep Android's edge back-swipe from stealing the drag. Home apps are exempt
+                // from the system's 200 dp limit, so the whole rail can be excluded.
+                .systemGestureExclusion()
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         fun pick(y: Float) {
                             val ls = currentLetters
                             if (ls.isEmpty() || size.height == 0) return
+                            // Continuous position: the wave glides between letters with the finger.
                             val pos = y / size.height * ls.size - 0.5f
                             target = pos.coerceIn(0f, ls.lastIndex.toFloat())
-                            val i = (y / size.height * ls.size).toInt().coerceIn(0, ls.lastIndex)
+                            val raw = (y / size.height * ls.size).coerceIn(0f, ls.size - 0.001f)
+                            val i = raw.toInt()
                             if (ls[i] != currentActive) {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 currentOnActive(ls[i])
                             }
+                            currentOnScrub?.invoke(ls[i], raw - i)
                         }
                         val down = awaitFirstDown()
                         down.consume()
