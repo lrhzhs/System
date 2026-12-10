@@ -27,13 +27,19 @@ enum class IconStyle { MONOCHROME, COLOR, NONE }
 enum class TextSize(val scale: Float) { SMALL(0.9f), NORMAL(1f), LARGE(1.15f) }
 
 /** Animated background scenes (in the launcher and as live wallpaper); see scene/. */
-enum class Scene { NONE, FOREST, NIGHT, OCEAN, AURORA }
+enum class Scene { NONE, FOREST, NIGHT, OCEAN, AURORA, SNOW, SAKURA, DESERT, CITY, NEBULA }
 
 /**
  * One of today's tasks: one "frog" (the hardest, most important task, done first; from
  * "Eat That Frog") and up to two other important tasks.
  */
 data class Goal(val text: String, val done: Boolean = false, val frog: Boolean = false)
+
+/** A box on the home screen holding several apps; it opens as a small window. */
+data class Folder(val id: String, val name: String, val apps: List<String>)
+
+/** Favorites entries starting with this are folders ("folder:<id>"), not apps. */
+const val FOLDER_PREFIX = "folder:"
 
 /** Where a newly added widget goes. */
 enum class WidgetSlot { PAGE, QUICK, TODAY }
@@ -43,7 +49,9 @@ val DEFAULT_DIGEST_TIMES = listOf(12 * 60, 18 * 60)
 
 data class LauncherSettings(
     /** Ordered list of app keys pinned to the home page. */
+    /** Home screen order: app keys and "folder:<id>" entries. */
     val favorites: List<String> = emptyList(),
+    val folders: List<Folder> = emptyList(),
     /** App keys only visible after biometric / screen-lock confirmation. */
     val hidden: Set<String> = emptySet(),
     /** App widget ids on the widgets page, top to bottom. */
@@ -66,6 +74,8 @@ data class LauncherSettings(
     /** Packages that get a breathing pause before they open. */
     val mindfulApps: Set<String> = emptySet(),
     val showGoals: Boolean = true,
+    /** A–Z rail on the left edge instead of the right. */
+    val railLeft: Boolean = false,
     /** Widget shown as the home "Today" card instead of own tasks (e.g. ForestTask); 0 = own tasks. */
     val todayWidget: Int = 0,
     /** Today's goals; only valid on [goalsDate] (ISO date), so they reset each day. */
@@ -90,7 +100,11 @@ data class LauncherSettings(
 
     fun focusActive(now: Long = System.currentTimeMillis()) = focusUntil > now
 
-    fun isFavoritePackage(packageName: String) = favorites.any { it.startsWith("$packageName/") }
+    fun isFavoritePackage(packageName: String) =
+        favorites.any { it.startsWith("$packageName/") } ||
+            folders.any { f -> f.apps.any { it.startsWith("$packageName/") } }
+
+    fun folder(id: String): Folder? = folders.firstOrNull { it.id == id }
 
     /**
      * The mode actually applied: during focus, apps on Allow go to the summary too —
@@ -112,6 +126,7 @@ private inline fun <reified E : Enum<E>> JSONObject.enumOr(name: String, default
 private fun encode(s: LauncherSettings): JSONObject = JSONObject()
     .put("v", 2)
     .put("favorites", JSONArray(s.favorites))
+    .put("folders", JSONArray(s.folders.map { JSONObject().put("id", it.id).put("name", it.name).put("apps", JSONArray(it.apps)) }))
     .put("hidden", JSONArray(s.hidden.toList()))
     .put("widgets", JSONArray(s.widgets))
     .put("widgetHeights", JSONObject().apply { s.widgetHeights.forEach { (id, h) -> put(id.toString(), h) } })
@@ -126,6 +141,7 @@ private fun encode(s: LauncherSettings): JSONObject = JSONObject()
     .put("animateScene", s.animateScene)
     .put("mindfulApps", JSONArray(s.mindfulApps.toList()))
     .put("showGoals", s.showGoals)
+    .put("railLeft", s.railLeft)
     .put("todayWidget", s.todayWidget)
     .put("goals", JSONArray(s.goals.map { JSONObject().put("t", it.text).put("d", it.done).put("f", it.frog) }))
     .put("goalsDate", s.goalsDate)
@@ -140,6 +156,11 @@ private fun decode(o: JSONObject): LauncherSettings {
     val modes = o.optJSONObject("notificationModes")
     return LauncherSettings(
         favorites = o.optJSONArray("favorites").strings().distinct(),
+        folders = o.optJSONArray("folders")?.let { a ->
+            List(a.length()) { i ->
+                a.getJSONObject(i).let { Folder(it.optString("id"), it.optString("name"), it.optJSONArray("apps").strings().distinct()) }
+            }
+        }.orEmpty(),
         hidden = o.optJSONArray("hidden").strings().toSet(),
         widgets = o.optJSONArray("widgets").ints().distinct(),
         widgetHeights = heights?.keys()?.asSequence()
@@ -159,6 +180,7 @@ private fun decode(o: JSONObject): LauncherSettings {
         animateScene = o.optBoolean("animateScene", true),
         mindfulApps = o.optJSONArray("mindfulApps").strings().toSet(),
         showGoals = o.optBoolean("showGoals", true),
+        railLeft = o.optBoolean("railLeft", false),
         todayWidget = o.optInt("todayWidget", 0),
         goals = o.optJSONArray("goals")?.let { a ->
             List(a.length()) { i -> a.getJSONObject(i).let { Goal(it.optString("t"), it.optBoolean("d"), it.optBoolean("f")) } }

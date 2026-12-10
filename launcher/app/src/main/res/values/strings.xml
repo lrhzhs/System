@@ -66,7 +66,7 @@
     <string name="mode_summary">Summary</string>
     <string name="mode_block">Block</string>
     <string name="app_notification_settings">Android notification settings for this app</string>
-    <string name="about_text">Cascade 1.6.1. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
+    <string name="about_text">Cascade 2.0.0. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
     <string name="notification_filter_name">Cascade notification filter</string>
     <string name="focus">Focus</string>
     <string name="focus_until">Focus until %1$s</string>
@@ -104,7 +104,7 @@
     <string name="scene_help">Drawn landscapes that move gently. They pause when the launcher isn\'t visible.</string>
     <string name="set_live_wallpaper">Use as phone wallpaper (live)</string>
     <string name="live_wallpaper_name">Cascade scenes</string>
-    <string name="live_wallpaper_description">Animated forest, night sky, sea and aurora from the Cascade launcher.</string>
+    <string name="live_wallpaper_description">Animated landscapes (forest, night sky, sea, aurora, winter, blossom, desert, city, space) from the Cascade launcher.</string>
     <string name="settings_productivity">Productivity</string>
     <string name="today_title">Today</string>
     <string name="today_done">All done. Well done! 🌿</string>
@@ -159,4 +159,27 @@
     <string name="usage_opens">%1$d× opened</string>
     <string name="usage_opens_total">Apps opened %1$d× today</string>
     <string name="usage_average">Average of the past days: %1$s per day</string>
+    <string name="folder_default_name">Folder</string>
+    <string name="folder_new">New folder</string>
+    <string name="folder_edit">Edit folder</string>
+    <string name="folder_dissolve">Dissolve folder</string>
+    <string name="folder_empty">No apps in this folder yet.</string>
+    <string name="folder_name_hint">Name, e.g. Social</string>
+    <string name="folder_selected">%1$d apps selected</string>
+    <string name="save">Save</string>
+    <string name="menu_add_to_folder">Put into \"%1$s\"</string>
+    <string name="menu_new_folder">New folder with this app…</string>
+    <string name="rail_side">A–Z letters</string>
+    <string name="rail_right">Right</string>
+    <string name="rail_left">Left</string>
+    <string name="scene_snow">Winter</string>
+    <string name="scene_sakura">Blossom</string>
+    <string name="scene_desert">Desert</string>
+    <string name="scene_city">Rainy city</string>
+    <string name="scene_nebula">Space</string>
+    <string name="theme">Theme</string>
+    <string name="settings_productivity_summary">Today card · %1$d limits · %2$d pauses</string>
+    <string name="about_summary">Version, privacy</string>
+    <string name="back">Back</string>
+    <string name="widgets_help">Swipe right from home for your widgets page. The round button bottom-right opens the quick widget.</string>
 </resources>

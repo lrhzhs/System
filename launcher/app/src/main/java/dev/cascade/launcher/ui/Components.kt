@@ -36,6 +36,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -188,9 +192,14 @@ fun BodyText(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier = modifier, style = TextStyle(color = Dim, fontSize = 14.sp, lineHeight = 20.sp))
 }
 
-/** Black full-screen layer with a title row and a close button. */
+/** Full-screen layer with a title row, an optional back arrow and a round close button. */
 @Composable
-fun FullScreenOverlay(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun FullScreenOverlay(
+    title: String,
+    onClose: () -> Unit,
+    onBack: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Column(
         Modifier
             .fillMaxSize()
@@ -200,17 +209,37 @@ fun FullScreenOverlay(title: String, onClose: () -> Unit, content: @Composable C
             .systemBarsPadding(),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 24.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(start = if (onBack != null) 8.dp else 24.dp, end = 16.dp, top = 20.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (onBack != null) {
+                RoundIconButton("‹", stringResource(R.string.back), onBack)
+                Spacer(Modifier.width(8.dp))
+            }
             Text(
                 title,
                 modifier = Modifier.weight(1f),
-                style = TextStyle(color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Light),
+                maxLines = 1,
+                style = TextStyle(color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.5).sp),
             )
-            Pill(stringResource(R.string.close), onClick = onClose)
+            RoundIconButton("✕", stringResource(R.string.close), onClose)
         }
         content()
+    }
+}
+
+/** 40 dp round button with a single glyph. */
+@Composable
+fun RoundIconButton(glyph: String, description: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(Ink.copy(alpha = 0.08f))
+            .clickable(onClickLabel = description, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(glyph, style = TextStyle(color = Ink, fontSize = if (glyph == "‹") 26.sp else 16.sp))
     }
 }
 

@@ -32,6 +32,11 @@ object Scenes {
         Scene.NIGHT -> NightScene()
         Scene.OCEAN -> OceanScene()
         Scene.AURORA -> AuroraScene()
+        Scene.SNOW -> SnowScene()
+        Scene.SAKURA -> SakuraScene()
+        Scene.DESERT -> DesertScene()
+        Scene.CITY -> CityScene()
+        Scene.NEBULA -> NebulaScene()
     }
 }
 
@@ -623,5 +628,399 @@ internal class AuroraScene : BaseScene() {
             r.paint.alpha = (255 * alpha * (0.75f + 0.25f * sin(t * 0.7f + r.phase))).toInt()
             canvas.drawPath(ribbonPath, r.paint)
         }
+    }
+}
+
+// ---- Winterwald: snowy forest at night, snow falling ----------------------------------------
+
+/** Falling particles (snow, petals, rain) that wrap around the screen. */
+internal class Fall(
+    count: Int,
+    seed: Int,
+    private val speed: Float,
+    private val drift: Float,
+    private val minR: Float,
+    private val maxR: Float,
+    color: Int,
+) {
+    private val rnd = Random(seed)
+    private val x0 = FloatArray(count) { rnd.nextFloat() }
+    private val y0 = FloatArray(count) { rnd.nextFloat() }
+    private val r = FloatArray(count) { minR + rnd.nextFloat() * (maxR - minR) }
+    private val ph = FloatArray(count) { rnd.nextFloat() * TAU }
+    private val paint = fill(color)
+
+    /** Positions are in 0..1 of the screen; nearer (bigger) particles fall faster. */
+    fun forEach(w: Float, h: Float, t: Float, block: (x: Float, y: Float, r: Float, phase: Float) -> Unit) {
+        for (i in x0.indices) {
+            val depth = (r[i] - minR) / (maxR - minR + 0.001f)
+            val y = ((y0[i] + t * speed * (0.6f + depth)) % 1.1f) - 0.05f
+            val x = (x0[i] + sin(t * 0.6f + ph[i]) * drift + t * drift * 0.2f) % 1f
+            block(x * w, y * h, r[i], ph[i])
+        }
+    }
+
+    fun drawDots(canvas: Canvas, w: Float, h: Float, t: Float, density: Float, alpha: Int) {
+        paint.alpha = alpha
+        forEach(w, h, t) { x, y, r, _ -> canvas.drawCircle(x, y, r * density, paint) }
+    }
+}
+
+internal class SnowScene : BaseScene() {
+    private val stars = Stars(80, 81)
+    private val far = Ridge(82, base = 0.66f, amp = 0.12f, peaky = true)
+    private val hill2 = Ridge(83, base = 0.80f, amp = 0.05f)
+    private val hill1 = Ridge(84, base = 0.91f, amp = 0.04f)
+    private val trees2 = PineRow(85, hill2, 16, 0.08f, 0.13f, 0xFF1E3550.toInt())
+    private val trees1 = PineRow(86, hill1, 9, 0.16f, 0.26f, 0xFF0E1B2C.toInt())
+    private val snow = Fall(140, 87, speed = 0.035f, drift = 0.02f, minR = 1f, maxR = 3.2f, color = 0xFFFFFFFF.toInt())
+    private lateinit var sky: Paint
+    private lateinit var moonGlow: Paint
+    private val moon = fill(0xFFF2F6FF.toInt())
+    private lateinit var farPath: Path
+    private lateinit var hill2Path: Path
+    private lateinit var hill1Path: Path
+    private val farPaint = fill(0xFF5F7E9E.toInt())
+    private val hill2Paint = fill(0xFFC9D8EA.toInt())
+    private val hill1Paint = fill(0xFFE8F0FA.toInt())
+    private var density = 1f
+
+    override fun layout() {
+        density = w / 400f
+        sky = vertical(0f to 0xFF0B1630.toInt(), 0.5f to 0xFF1F3A63.toInt(), 0.75f to 0xFF557AA6.toInt(), 1f to 0xFF557AA6.toInt())
+        moonGlow = glow(w * 0.25f, h * 0.18f, w * 0.4f, 0xFFDDE8FF.toInt(), 0x60)
+        farPath = far.path(w, h)
+        hill2Path = hill2.path(w, h)
+        hill1Path = hill1.path(w, h)
+        resetScrims()
+    }
+
+    override fun render(canvas: Canvas, t: Float, p: Float) {
+        canvas.drawRect(0f, 0f, w, h, sky)
+        canvas.shift(p, 0.01f)
+        stars.draw(canvas, w, h * 0.5f, t, density, brightness = 0.7f)
+        canvas.drawCircle(w * 0.25f, h * 0.18f, w * 0.4f, moonGlow)
+        canvas.drawCircle(w * 0.25f, h * 0.18f, w * 0.055f, moon)
+        canvas.restore()
+        canvas.shift(p, 0.025f); canvas.drawPath(farPath, farPaint); canvas.restore()
+        snow.drawDots(canvas, w, h * 0.8f, t * 0.6f, density * 0.6f, 120)
+        canvas.shift(p, 0.05f)
+        canvas.drawPath(hill2Path, hill2Paint)
+        trees2.draw(canvas, w, h, t, wind = 0.3f)
+        canvas.restore()
+        canvas.shift(p, 0.09f)
+        canvas.drawPath(hill1Path, hill1Paint)
+        trees1.draw(canvas, w, h, t, wind = 0.4f)
+        canvas.restore()
+        snow.drawDots(canvas, w, h, t, density, 230)
+        scrims(canvas, top = 0x30, bottom = 0x90)
+    }
+}
+
+// ---- Kirschblüte: cherry blossoms, a mountain and drifting petals -------------------------
+
+internal class SakuraScene : BaseScene() {
+
+    private val hill = Ridge(92, base = 0.86f, amp = 0.05f)
+    private val petals = Fall(60, 93, speed = 0.03f, drift = 0.08f, minR = 2.5f, maxR = 5.5f, color = 0xFFFFB7CE.toInt())
+    private lateinit var sky: Paint
+    private lateinit var sunGlow: Paint
+    private val sun = fill(0xFFFFF1E6.toInt())
+    private lateinit var mountainPath: Path
+    private lateinit var hillPath: Path
+    private val mountainPaint = fill(0xFF8C6E9E.toInt())
+    private val snowCap = fill(0xFFF5EAF4.toInt())
+    private val hillPaint = fill(0xFF3A2440.toInt())
+    private val branch = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xFF2A1A2E.toInt(); strokeCap = Paint.Cap.ROUND }
+    private val blossom = fill(0xFFFF9EC0.toInt())
+    private val blossomLight = fill(0xFFFFD0E0.toInt())
+    private val petalPath = Path()
+    private val branchPath = Path()
+    private val rnd = Random(94)
+    private val clusters = List(46) { Triple(rnd.nextFloat(), rnd.nextFloat(), 0.6f + rnd.nextFloat()) }
+    private var density = 1f
+
+    override fun layout() {
+        density = w / 400f
+        sky = vertical(0f to 0xFF2B2350.toInt(), 0.4f to 0xFF8D5C8E.toInt(), 0.62f to 0xFFF2A7A0.toInt(), 1f to 0xFFF2A7A0.toInt())
+        sunGlow = glow(w * 0.62f, h * 0.5f, w * 0.5f, 0xFFFFE0D0.toInt(), 0x80)
+        // One calm volcano-shaped mountain with gently curved flanks.
+        mountainPath = Path().apply {
+            moveTo(-0.2f * w, 0.70f * h)
+            quadTo(0.2f * w, 0.66f * h, 0.40f * w, 0.44f * h)
+            lineTo(0.50f * w, 0.43f * h)
+            quadTo(0.72f * w, 0.66f * h, 1.2f * w, 0.70f * h)
+            lineTo(1.2f * w, h)
+            lineTo(-0.2f * w, h)
+            close()
+        }
+        hillPath = hill.path(w, h)
+        branchPath.rewind()
+        // A branch reaching in from the top right, clear of the clock.
+        branchPath.moveTo(1.08f * w, 0.02f * h)
+        branchPath.cubicTo(0.93f * w, 0.05f * h, 0.84f * w, 0.03f * h, 0.72f * w, 0.08f * h)
+        branchPath.moveTo(0.86f * w, 0.045f * h)
+        branchPath.quadTo(0.86f * w, 0.1f * h, 0.8f * w, 0.12f * h)
+        resetScrims()
+    }
+
+    override fun render(canvas: Canvas, t: Float, p: Float) {
+        canvas.drawRect(0f, 0f, w, h, sky)
+        canvas.shift(p, 0.015f)
+        canvas.drawCircle(w * 0.62f, h * 0.5f, w * 0.5f, sunGlow)
+        canvas.drawCircle(w * 0.62f, h * 0.5f, w * 0.07f, sun)
+        canvas.restore()
+        canvas.shift(p, 0.03f)
+        canvas.drawPath(mountainPath, mountainPaint)
+        canvas.save()
+        canvas.clipRect(-w, 0f, 2 * w, h * 0.49f)
+        canvas.drawPath(mountainPath, snowCap)
+        canvas.restore()
+        canvas.restore()
+        canvas.shift(p, 0.08f); canvas.drawPath(hillPath, hillPaint); canvas.restore()
+
+        // Branch with blossoms, swaying gently.
+        canvas.shift(p, 0.12f)
+        canvas.save()
+        canvas.rotate(sin(t * 0.5f) * 1.2f, w, 0f)
+        branch.strokeWidth = 7f * density
+        canvas.drawPath(branchPath, branch)
+        for ((i, c) in clusters.withIndex()) {
+            val (a, b, s) = c
+            val x = (0.72f + a * 0.36f) * w
+            val y = (0.015f + 0.06f * (1f - a) * b + 0.04f * b + if (a in 0.25f..0.45f) b * 0.06f else 0f) * h
+            val r = (7f + 7f * s) * density * (0.92f + 0.08f * sin(t * 1.3f + i))
+            canvas.drawCircle(x, y, r, if (i % 3 == 0) blossomLight else blossom)
+        }
+        canvas.restore()
+        canvas.restore()
+
+        petals.forEach(w, h, t) { x, y, r, phase ->
+            canvas.save()
+            canvas.translate(x, y)
+            canvas.rotate((t * 60f + phase * 57f) % 360f)
+            petalPath.rewind()
+            val s = r * density
+            petalPath.addOval(-s * 1.4f, -s * 0.7f, s * 1.4f, s * 0.7f, Path.Direction.CW)
+            blossomLight.alpha = 220
+            canvas.drawPath(petalPath, blossomLight)
+            blossomLight.alpha = 255
+            canvas.restore()
+        }
+        scrims(canvas, top = 0x50, bottom = 0x80)
+    }
+}
+
+// ---- Wüste: dunes at dusk, a big moon, drifting sand -------------------------------------
+
+internal class DesertScene : BaseScene() {
+    private val stars = Stars(90, 101)
+    private val dune3 = Ridge(102, base = 0.70f, amp = 0.07f, waves = 2)
+    private val dune2 = Ridge(103, base = 0.80f, amp = 0.08f, waves = 2)
+    private val dune1 = Ridge(104, base = 0.92f, amp = 0.06f, waves = 2)
+    private val sand = Drifters(26, 105, 0.72f, 0.98f, 0xFFFFE2B8.toInt())
+    private lateinit var sky: Paint
+    private lateinit var moonGlow: Paint
+    private val moon = fill(0xFFFFF2DA.toInt())
+    private lateinit var d3: Path
+    private lateinit var d2: Path
+    private lateinit var d1: Path
+    private lateinit var p3: Paint
+    private lateinit var p2: Paint
+    private lateinit var p1: Paint
+    private val cactus = fill(0xFF1D0F14.toInt())
+    private val cactusPath = Path()
+    private var density = 1f
+
+    override fun layout() {
+        density = w / 400f
+        sky = vertical(0f to 0xFF140F2E.toInt(), 0.45f to 0xFF4A2A5C.toInt(), 0.66f to 0xFFE0866A.toInt(), 1f to 0xFFE0866A.toInt())
+        moonGlow = glow(w * 0.7f, h * 0.3f, w * 0.45f, 0xFFFFE6C4.toInt(), 0x70)
+        d3 = dune3.path(w, h); d2 = dune2.path(w, h); d1 = dune1.path(w, h)
+        p3 = vertical(0f to 0xFFB4614E.toInt(), 1f to 0xFF6B3242.toInt(), from = h * 0.6f, to = h)
+        p2 = vertical(0f to 0xFF8A4048.toInt(), 1f to 0xFF3F1C30.toInt(), from = h * 0.7f, to = h)
+        p1 = vertical(0f to 0xFF4A1F2E.toInt(), 1f to 0xFF1D0F14.toInt(), from = h * 0.84f, to = h)
+        cactusPath.rewind()
+        val cx = w * 0.78f
+        val base = dune1.y(cx, w, h) + h * 0.005f
+        val ch = h * 0.11f
+        val cw = w * 0.035f
+        cactusPath.addRoundRect(cx - cw / 2, base - ch, cx + cw / 2, base, cw / 2, cw / 2, Path.Direction.CW)
+        cactusPath.addRoundRect(cx - cw * 2.1f, base - ch * 0.7f, cx - cw * 1.3f, base - ch * 0.35f, cw / 2, cw / 2, Path.Direction.CW)
+        cactusPath.addRect(cx - cw * 2.1f, base - ch * 0.4f, cx, base - ch * 0.33f, Path.Direction.CW)
+        cactusPath.addRoundRect(cx + cw * 1.3f, base - ch * 0.85f, cx + cw * 2.1f, base - ch * 0.5f, cw / 2, cw / 2, Path.Direction.CW)
+        cactusPath.addRect(cx, base - ch * 0.56f, cx + cw * 2.1f, base - ch * 0.49f, Path.Direction.CW)
+        resetScrims()
+    }
+
+    override fun render(canvas: Canvas, t: Float, p: Float) {
+        canvas.drawRect(0f, 0f, w, h, sky)
+        canvas.shift(p, 0.01f)
+        stars.draw(canvas, w, h * 0.45f, t, density, brightness = 0.75f)
+        canvas.drawCircle(w * 0.7f, h * 0.3f, w * 0.45f, moonGlow)
+        canvas.drawCircle(w * 0.7f, h * 0.3f, w * 0.11f, moon)
+        canvas.restore()
+        canvas.shift(p, 0.03f); canvas.drawPath(d3, p3); canvas.restore()
+        canvas.shift(p, 0.06f); canvas.drawPath(d2, p2); canvas.restore()
+        canvas.shift(p, 0.1f)
+        canvas.drawPath(d1, p1)
+        canvas.drawPath(cactusPath, cactus)
+        canvas.restore()
+        sand.draw(canvas, w, h, t * 1.6f, density * 0.6f)
+        scrims(canvas, top = 0x40, bottom = 0x70)
+    }
+}
+
+// ---- Regenstadt: city skyline at night in the rain ---------------------------------------
+
+internal class CityScene : BaseScene() {
+    private val rnd = Random(111)
+    private class Building(val x: Float, val w: Float, val h: Float, val layer: Int, val seed: Int)
+    private val buildings = buildList {
+        for (layer in 0..1) {
+            var x = -0.1f
+            while (x < 1.15f) {
+                val bw = 0.06f + rnd.nextFloat() * 0.09f
+                val bh = if (layer == 0) 0.18f + rnd.nextFloat() * 0.25f else 0.12f + rnd.nextFloat() * 0.2f
+                add(Building(x, bw, bh, layer, rnd.nextInt()))
+                x += bw + rnd.nextFloat() * 0.015f
+            }
+        }
+    }
+    private val rain = Fall(150, 112, speed = 0.9f, drift = 0f, minR = 0.6f, maxR = 1.4f, color = 0xFFB8C8E8.toInt())
+    private lateinit var sky: Paint
+    private lateinit var street: Paint
+    private val farPaint = fill(0xFF1A2140.toInt())
+    private val nearPaint = fill(0xFF0B0F22.toInt())
+    private val window = fill(0xFFFFD27A.toInt())
+    private val drop = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x88B8C8E8.toInt(); strokeCap = Paint.Cap.ROUND }
+    private lateinit var glowPaint: Paint
+    private var density = 1f
+    private val groundY get() = h * 0.82f
+
+    override fun layout() {
+        density = w / 400f
+        sky = vertical(0f to 0xFF0A0D20.toInt(), 0.6f to 0xFF2A2350.toInt(), 0.82f to 0xFF5A3A6E.toInt(), 1f to 0xFF5A3A6E.toInt())
+        street = vertical(0f to 0xFF2A1E40.toInt(), 1f to 0xFF07080F.toInt(), from = groundY, to = h)
+        glowPaint = glow(w * 0.5f, groundY, w * 0.8f, 0xFFFF9AD0.toInt(), 0x40)
+        resetScrims()
+    }
+
+    override fun render(canvas: Canvas, t: Float, p: Float) {
+        canvas.drawRect(0f, 0f, w, h, sky)
+        canvas.drawCircle(w * 0.5f, groundY, w * 0.8f, glowPaint)
+        for (layer in 0..1) {
+            canvas.shift(p, if (layer == 0) 0.03f else 0.07f)
+            for (b in buildings) {
+                if (b.layer != layer) continue
+                val left = b.x * w
+                val right = (b.x + b.w) * w
+                val top = groundY - b.h * h - if (layer == 0) h * 0.04f else 0f
+                canvas.drawRect(left, top, right, groundY, if (layer == 0) farPaint else nearPaint)
+                // Windows: a grid, some lit; a few switch on/off slowly.
+                val wr = Random(b.seed)
+                val cols = (b.w * w / (9f * density)).toInt().coerceAtLeast(1)
+                val rows = (b.h * h / (12f * density)).toInt()
+                val cw = (right - left) / cols
+                for (r in 1 until rows) for (c in 0 until cols) {
+                    val lit = wr.nextFloat()
+                    val blink = ((t / 7f + wr.nextFloat() * 10f).toInt() % 5 == 0)
+                    if (lit < 0.28f != blink && lit < 0.4f) {
+                        window.alpha = if (layer == 0) 110 else 210
+                        val wx = left + c * cw + cw * 0.3f
+                        val wy = top + r * 12f * density
+                        canvas.drawRect(wx, wy, wx + cw * 0.4f, wy + 5f * density, window)
+                    }
+                }
+            }
+            canvas.restore()
+        }
+        canvas.drawRect(0f, groundY, w, h, street)
+        // Reflections of the lights on the wet street.
+        for (i in 0 until 9) {
+            val x = w * (0.08f + i * 0.11f)
+            window.alpha = (60 + 40 * sin(t * 2f + i)).toInt()
+            canvas.drawRect(x, groundY + h * 0.01f, x + w * 0.012f, groundY + h * (0.06f + 0.02f * (i % 3)), window)
+        }
+        drop.strokeWidth = 1.3f * density
+        rain.forEach(w, h, t) { x, y, r, _ ->
+            canvas.drawLine(x, y, x - 2f * density, y + 16f * density * r, drop)
+        }
+        scrims(canvas, top = 0x30, bottom = 0x60)
+    }
+}
+
+// ---- Nebel im All: a nebula, a ringed planet, drifting stars -----------------------------
+
+internal class NebulaScene : BaseScene() {
+    private val stars = Stars(200, 121)
+    private val near = Stars(40, 122)
+    private lateinit var sky: Paint
+    private val clouds = listOf(
+        Triple(0.25f, 0.3f, 0xFF7A3CFF.toInt()),
+        Triple(0.7f, 0.45f, 0xFFFF4FA3.toInt()),
+        Triple(0.45f, 0.65f, 0xFF2EC4FF.toInt()),
+    )
+    private lateinit var cloudPaints: List<Paint>
+    private lateinit var planet: Paint
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xAAE8D8FF.toInt() }
+    private val shade = fill(0x99000000.toInt())
+    private var density = 1f
+
+    override fun layout() {
+        density = w / 400f
+        sky = vertical(0f to 0xFF04030C.toInt(), 1f to 0xFF0B0820.toInt())
+        cloudPaints = clouds.map { (_, _, c) ->
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(0f, 0f, 1f, intArrayOf(withAlpha(c, 0x70), withAlpha(c, 0x20), withAlpha(c, 0)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+                xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD)
+            }
+        }
+        planet = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(w * 0.62f, h * 0.7f, w * 0.88f, h * 0.84f, 0xFFF0A8C8.toInt(), 0xFF5B3A8C.toInt(), Shader.TileMode.CLAMP)
+        }
+        resetScrims()
+    }
+
+    override fun render(canvas: Canvas, t: Float, p: Float) {
+        canvas.drawRect(0f, 0f, w, h, sky)
+        canvas.shift(p, 0.01f)
+        for ((i, c) in clouds.withIndex()) {
+            val (cx, cy, _) = c
+            canvas.save()
+            canvas.translate(cx * w + sin(t * 0.05f + i) * w * 0.04f, cy * h + sin(t * 0.04f + i * 2) * h * 0.02f)
+            canvas.rotate(t * 1.5f * (if (i % 2 == 0) 1 else -1) + i * 40f)
+            canvas.scale(w * (0.55f + 0.05f * sin(t * 0.2f + i)), h * 0.16f)
+            canvas.drawCircle(0f, 0f, 1f, cloudPaints[i])
+            canvas.restore()
+        }
+        stars.draw(canvas, w, h, t, density, brightness = 0.9f)
+        canvas.restore()
+
+        canvas.shift(p, 0.05f)
+        // Ringed planet, slowly turning ring.
+        val px = w * 0.75f
+        val py = h * 0.77f
+        val pr = w * 0.13f
+        ring.strokeWidth = 3f * density
+        canvas.save()
+        canvas.rotate(-18f + sin(t * 0.1f) * 2f, px, py)
+        canvas.drawOval(px - pr * 2f, py - pr * 0.42f, px + pr * 2f, py + pr * 0.42f, ring)
+        canvas.restore()
+        canvas.drawCircle(px, py, pr, planet)
+        canvas.drawCircle(px + pr * 0.35f, py + pr * 0.25f, pr * 0.95f, shade)
+        canvas.save()
+        canvas.clipRect(0f, 0f, w * 2f, py)
+        canvas.rotate(-18f + sin(t * 0.1f) * 2f, px, py)
+        canvas.drawOval(px - pr * 2f, py - pr * 0.42f, px + pr * 2f, py + pr * 0.42f, ring)
+        canvas.restore()
+        canvas.restore()
+
+        // Close stars drift slowly downward, like travelling through space.
+        canvas.save()
+        canvas.translate(-p * w * 0.08f, (t * 6f * density) % (h * 0.5f) - h * 0.25f)
+        near.draw(canvas, w, h * 1.5f, t, density * 1.4f, brightness = 0.6f)
+        canvas.restore()
+        scrims(canvas, top = 0x20, bottom = 0x50)
     }
 }

@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.cascade.launcher.LauncherViewModel
 import dev.cascade.launcher.UiState
+import dev.cascade.launcher.HomeItem
 import dev.cascade.launcher.data.AppEntry
 import dev.cascade.launcher.data.NotificationMode
 import dev.cascade.launcher.data.AppTheme
@@ -77,7 +78,11 @@ interface LauncherActions {
 /** Edits the user can make from menus and settings. */
 interface LauncherEdits {
     fun toggleFavorite(app: AppEntry)
-    fun moveFavorite(app: AppEntry, delta: Int)
+    /** Moves an app or folder on home ([key] = app key or "folder:<id>"). */
+    fun moveHomeItem(key: String, delta: Int)
+    fun saveFolder(id: String?, name: String, apps: List<String>)
+    fun addToFolder(id: String, appKey: String)
+    fun deleteFolder(id: String)
     fun setHidden(app: AppEntry, hidden: Boolean)
     fun lockHidden()
     fun moveWidget(id: Int, delta: Int)
@@ -99,6 +104,7 @@ interface LauncherEdits {
     fun toggleGoal(index: Int)
     fun removeGoal(index: Int)
     fun setShowGoals(show: Boolean)
+    fun setRailLeft(left: Boolean)
     fun toggleMindful(packageName: String)
     fun recordResisted()
     fun setUsageLimit(packageName: String, minutes: Int)
@@ -134,7 +140,7 @@ interface WidgetController {
 
 /** Full-screen layers on top of the pages. */
 sealed interface Overlay {
-    data object Settings : Overlay
+    data class Settings(val page: SettingsPage? = null) : Overlay
     data class WidgetPicker(val slot: WidgetSlot) : Overlay
     data object QuickWidget : Overlay
     data object Digest : Overlay
@@ -142,6 +148,10 @@ sealed interface Overlay {
     data class Mindful(val app: AppEntry) : Overlay
     /** Screen time today and daily limits; [focus] scrolls to / opens one app's limit. */
     data class Usage(val focus: String? = null) : Overlay
+    /** An opened folder ("box") on the home screen. */
+    data class Folder(val id: String) : Overlay
+    /** Create ([id] null, starting with [initialApp]) or edit a folder. */
+    data class FolderEdit(val id: String?, val initialApp: String? = null) : Overlay
     /** The app's daily limit is used up. */
     data class LimitReached(val app: AppEntry) : Overlay
 }
@@ -173,7 +183,10 @@ fun LauncherScreen(
     val edits = remember(vm) {
         object : LauncherEdits {
             override fun toggleFavorite(app: AppEntry) = vm.toggleFavorite(app)
-            override fun moveFavorite(app: AppEntry, delta: Int) = vm.moveFavorite(app, delta)
+            override fun moveHomeItem(key: String, delta: Int) = vm.moveHomeItem(key, delta)
+            override fun saveFolder(id: String?, name: String, apps: List<String>) = vm.saveFolder(id, name, apps)
+            override fun addToFolder(id: String, appKey: String) = vm.addToFolder(id, appKey)
+            override fun deleteFolder(id: String) = vm.deleteFolder(id)
             override fun setHidden(app: AppEntry, hidden: Boolean) = vm.setHidden(app, hidden)
             override fun lockHidden() = vm.lockHidden()
             override fun moveWidget(id: Int, delta: Int) = vm.moveWidget(id, delta)
@@ -196,6 +209,7 @@ fun LauncherScreen(
             override fun toggleGoal(index: Int) = vm.toggleGoal(index)
             override fun removeGoal(index: Int) = vm.removeGoal(index)
             override fun setShowGoals(show: Boolean) = vm.setShowGoals(show)
+            override fun setRailLeft(left: Boolean) = vm.setRailLeft(left)
             override fun toggleMindful(packageName: String) = vm.toggleMindful(packageName)
             override fun recordResisted() = vm.recordResisted()
             override fun setUsageLimit(packageName: String, minutes: Int) = vm.setUsageLimit(packageName, minutes)
@@ -316,8 +330,8 @@ private fun LauncherLayers(
             isFavorite = app.key in state.favoriteKeys,
             isHidden = isHidden,
             onToggleFavorite = { edits.toggleFavorite(app) },
-            onMoveUp = if (favIndex > 0) ({ edits.moveFavorite(app, -1) }) else null,
-            onMoveDown = if (favIndex >= 0 && favIndex < state.favorites.lastIndex) ({ edits.moveFavorite(app, +1) }) else null,
+            onMoveUp = if (favIndex > 0) ({ edits.moveHomeItem(app.key, -1) }) else null,
+            onMoveDown = if (favIndex >= 0 && favIndex < state.homeItems.lastIndex) ({ edits.moveHomeItem(app.key, +1) }) else null,
             onToggleHidden = { edits.setHidden(app, !isHidden) },
             onAppInfo = { actions.openAppInfo(app) },
             // Uninstall via ACTION_DELETE only works for the current user's apps;
@@ -325,6 +339,10 @@ private fun LauncherLayers(
             onUninstall = if (!app.isWorkProfile) ({ actions.uninstall(app) }) else null,
             isMindful = app.component.packageName in mindfulApps,
             onToggleMindful = { edits.toggleMindful(app.component.packageName) },
+            folders = state.settings.folders.filter { app.key !in it.apps }.map { it.id to it.name },
+            onAddToFolder = { id ->
+                if (id == null) onOverlayChange(Overlay.FolderEdit(null, app.key)) else edits.addToFolder(id, app.key)
+            },
             onSetLimit = { onOverlayChange(Overlay.Usage(focus = app.component.packageName)) },
             note = state.minutesLeft(app.component.packageName, today)?.let { left ->
                 if (left == 0) limitDoneText else minLeftText.format(left)
@@ -384,8 +402,10 @@ private fun LauncherLayers(
                     widgets = widgets,
                     onPickTodayWidget = { onOverlayChange(Overlay.WidgetPicker(WidgetSlot.TODAY)) },
                     onOpenUsage = { onOverlayChange(Overlay.Usage()) },
+                    onOpenFolder = { onOverlayChange(Overlay.Folder(it)) },
+                    onEditFolder = { onOverlayChange(Overlay.FolderEdit(it)) },
                     menuFor = menuFor,
-                    onOpenSettings = { onOverlayChange(Overlay.Settings) },
+                    onOpenSettings = { onOverlayChange(Overlay.Settings()) },
                     onOpenQuick = openQuick,
                     onChangeQuick = { onOverlayChange(Overlay.WidgetPicker(WidgetSlot.QUICK)) },
                     onOpenDigest = { onOverlayChange(Overlay.Digest) },
@@ -401,7 +421,7 @@ private fun LauncherLayers(
                     actions = gated,
                     menuFor = menuFor,
                     onLockHidden = edits::lockHidden,
-                    onOpenSettings = { onOverlayChange(Overlay.Settings) },
+                    onOpenSettings = { onOverlayChange(Overlay.Settings()) },
                     initialActiveLetter = initialActiveLetter,
                 )
             }
@@ -422,7 +442,8 @@ private fun LauncherLayers(
         ) { o ->
             when (o) {
                 null -> Box(Modifier.fillMaxSize())
-                Overlay.Settings -> SettingsScreen(
+                is Overlay.Settings -> SettingsScreen(
+                    initialPage = o.page,
                     state = state,
                     actions = actions,
                     edits = edits,
@@ -448,6 +469,30 @@ private fun LauncherLayers(
                     actions = actions,
                     edits = edits,
                     onClear = { edits.clearDigest(); onOverlayChange(null) },
+                    onClose = { onOverlayChange(null) },
+                )
+                is Overlay.Folder -> {
+                    val item = state.homeItems.firstOrNull { it is HomeItem.FolderItem && it.folder.id == o.id } as HomeItem.FolderItem?
+                    if (item == null) {
+                        LaunchedEffect(Unit) { onOverlayChange(null) }
+                    } else {
+                        FolderPopup(
+                            folder = item.folder,
+                            apps = item.apps,
+                            loadIcon = loadIcon,
+                            onLaunch = { onOverlayChange(null); gated.launch(it) },
+                            onEdit = { onOverlayChange(Overlay.FolderEdit(o.id)) },
+                            onClose = { onOverlayChange(null) },
+                        )
+                    }
+                }
+                is Overlay.FolderEdit -> FolderEditScreen(
+                    folder = o.id?.let { state.settings.folder(it) },
+                    initialApp = o.initialApp,
+                    allApps = state.apps,
+                    loadIcon = loadIcon,
+                    onSave = { name, apps -> edits.saveFolder(o.id, name, apps); onOverlayChange(null) },
+                    onDelete = o.id?.let { id -> { edits.deleteFolder(id); onOverlayChange(null) } },
                     onClose = { onOverlayChange(null) },
                 )
                 is Overlay.Usage -> UsageScreen(

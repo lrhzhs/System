@@ -21,6 +21,9 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
 ## Features
 
 - **Home page = favorites only**, with time, date and battery (long-press an app → add / remove / move)
+- **Folders** among the favorites: long-press an app → *New folder with this app…* (or *Put in „Social“*),
+  pick the apps and a name. Tapping the folder opens a small window with its apps; long-press it to
+  edit, move or dissolve it (dissolving puts the apps back as favorites)
 - **Widgets page** (swipe right): any widget your apps offer — task list, notes counter, … —
   stacked full width; *Edit* to reorder, resize or remove
 - **Quick button** (bottom-right on home): opens a small window with one widget of your choice,
@@ -32,7 +35,9 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
   one color, full color or none; small / normal / large text
 - **Animated backgrounds**: *Forest* (pines swaying, fog, fireflies at dusk), *Starry night*
   (twinkling stars, moon, shooting stars, a cabin light), *Sea* (sunset, waves, birds) and
-  *Aurora* (northern lights reflected in a lake). Hand-drawn in code, ~30 fps, with parallax
+  *Aurora* (northern lights reflected in a lake), *Winter forest* (snowfall), *Blossom*
+  (cherry petals in front of a mountain), *Desert* (dunes, heat shimmer), *Rainy city* (lit windows,
+  rain) and *Space* (nebula, planet). Hand-drawn in code, ~30 fps, with parallax
   when you swipe between pages; they stop while the launcher isn't visible. Animation can be
   turned off (still picture).
 - **Live wallpaper**: the same scenes as the phone's real wallpaper (home + lock screen);
@@ -58,7 +63,8 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
 - **Summary screen**: grouped by app, *Show more* for busy apps, swipe an app or a single message
   to clear it, *Clear* for everything, *Show now* for what is still waiting
 - **All apps page** (swipe left): alphabetical list of every app, including work-profile apps
-- **A–Z rail**: touch or drag on the right edge to jump, with haptic ticks and a letter bubble
+- **A–Z rail**: touch or drag to jump; letters near your finger bend out in a wave and grow, with a
+  springy letter bubble and haptic ticks. Right or left edge: Settings → Appearance → *A–Z rail*
 - **Search** at the bottom: accent-insensitive, ranks prefix > word start > initials ("gm" → Google Maps) > contains.
   Press *Go* to open the top hit; falls back to "search the web" in your browser app.
 - **Hidden apps**, revealed only after fingerprint / face / PIN
@@ -67,6 +73,7 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
   others get a grey version of their normal icon
 - Tap the clock to open your alarms; **long-press the clock** (or "Settings" at the end of all apps) for settings
 - Home or Back returns to the home page, clears search and re-locks hidden apps
+- Settings split into simple pages: Appearance, Background, Productivity, Notifications, Widgets, About
 - English + German UI
 
 ## Security & privacy
@@ -170,6 +177,8 @@ keyPassword=...
 - [ ] Long-press an app → Pause before opening → tapping it shows the 5 s breathing pause
 - [ ] Screen time → Allow usage access → minutes appear; set a 15 min limit on an app,
       use it 15 min → opening it from Cascade shows the stop screen
+- [ ] Long-press an app → New folder → pick 3 apps → folder appears; tap → small window opens
+- [ ] Drag along the A–Z rail → letters wave; switch the rail to the left side
 - [ ] Device with no screen lock: hidden apps can't be revealed (toast explains why)
 
 ## Project layout
@@ -191,7 +200,8 @@ app/src/main/java/dev/cascade/launcher/
   ui/AllAppsPage.kt        list, A–Z rail, search, hidden section
   ui/SettingsScreen.kt     notification modes, summary times, quick widget
   ui/DigestSheet.kt        the summary
-  ui/AlphabetRail.kt       A–Z scrubber
+  ui/AlphabetRail.kt       A–Z scrubber with wave animation
+  ui/Folders.kt            folder row, folder window, folder editor
   ui/AppRow.kt             row + long-press menu
   ui/Productivity.kt       Today goals card, mindful breathing pause
   scene/Scenes.kt          the animated landscapes (plain android.graphics)

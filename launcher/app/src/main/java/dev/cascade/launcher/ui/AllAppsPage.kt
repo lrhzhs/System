@@ -119,10 +119,11 @@ private fun AppList(
     var activeLetter by remember { mutableStateOf(initialActiveLetter) }
 
     Box(Modifier.fillMaxSize()) {
+        val railLeft = state.settings.railLeft
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 24.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(top = 24.dp, bottom = 24.dp, start = if (railLeft) 28.dp else 0.dp),
         ) {
             items(model.rows, key = { it.key }, contentType = { it::class }) { row ->
                 when (row) {
@@ -152,22 +153,9 @@ private fun AppList(
                     val index = letter?.let { model.letterIndex[it] } ?: return@AlphabetRail
                     scope.launch { listState.scrollToItem(index) }
                 },
-                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(0.8f),
+                modifier = Modifier.align(if (railLeft) Alignment.CenterStart else Alignment.CenterEnd).fillMaxHeight(0.8f),
+                onLeft = railLeft,
             )
-        }
-
-        activeLetter?.let { letter ->
-            Box(
-                Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 64.dp)
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .background(Ink.copy(alpha = 0.92f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(letter, style = TextStyle(color = OverlayColor.copy(alpha = 1f), fontSize = 34.sp, fontWeight = FontWeight.Medium))
-            }
         }
     }
 }

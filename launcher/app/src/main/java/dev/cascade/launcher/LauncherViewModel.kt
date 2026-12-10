@@ -14,6 +14,8 @@ import dev.cascade.launcher.data.IconStyle
 import dev.cascade.launcher.data.TextSize
 import dev.cascade.launcher.data.Scene
 import dev.cascade.launcher.data.Goal
+import dev.cascade.launcher.data.Folder
+import dev.cascade.launcher.data.FOLDER_PREFIX
 import dev.cascade.launcher.data.UsageRepository
 import dev.cascade.launcher.data.UsageStats
 import kotlinx.coroutines.Dispatchers
@@ -35,9 +37,24 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** One entry on the home screen: an app or a folder ("box") of apps. */
+sealed interface HomeItem {
+    val key: String
+
+    data class App(val app: AppEntry) : HomeItem {
+        override val key: String get() = app.key
+    }
+
+    data class FolderItem(val folder: Folder, val apps: List<AppEntry>) : HomeItem {
+        override val key: String get() = FOLDER_PREFIX + folder.id
+    }
+}
+
 data class UiState(
     val loaded: Boolean = false,
     val favorites: List<AppEntry> = emptyList(),
+    /** Home screen in order: favorite apps and folders. */
+    val homeItems: List<HomeItem> = emptyList(),
     /** Every visible (non-hidden) app, alphabetical. */
     val apps: List<AppEntry> = emptyList(),
     /** Hidden apps; empty unless unlocked. */
@@ -105,6 +122,15 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             UiState(
                 loaded = true,
                 favorites = s.favorites.mapNotNull { byKey[it] }.filter { it.key !in s.hidden },
+                homeItems = s.favorites.mapNotNull { key ->
+                    if (key.startsWith(FOLDER_PREFIX)) {
+                        s.folder(key.removePrefix(FOLDER_PREFIX))?.let { f ->
+                            HomeItem.FolderItem(f, f.apps.mapNotNull { byKey[it] }.filter { it.key !in s.hidden })
+                        }
+                    } else {
+                        byKey[key]?.takeIf { it.key !in s.hidden }?.let { HomeItem.App(it) }
+                    }
+                },
                 apps = visible,
                 hiddenApps = hidden,
                 hiddenUnlocked = unlocked,
@@ -150,10 +176,11 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
         else s.copy(favorites = s.favorites + app.key)
     }
 
-    fun moveFavorite(app: AppEntry, delta: Int) = edit { s ->
-        // Move relative to the favorites the user can actually see.
-        val visible = state.value.favorites.map { it.key }
-        val from = visible.indexOf(app.key)
+    /** Moves an app or folder on the home screen ([key] = app key or "folder:<id>"). */
+    fun moveHomeItem(key: String, delta: Int) = edit { s ->
+        // Move relative to the entries the user can actually see.
+        val visible = state.value.homeItems.map { it.key }
+        val from = visible.indexOf(key)
         val to = from + delta
         if (from < 0 || to !in visible.indices) return@edit s
         val reordered = visible.toMutableList().apply { add(to, removeAt(from)) }
@@ -162,6 +189,48 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun setHidden(app: AppEntry, hidden: Boolean) = edit { s ->
         s.copy(hidden = if (hidden) s.hidden + app.key else s.hidden - app.key)
+    }
+
+    // ---- folders ("boxes" of apps on the home screen) -----------------------------------
+
+    /**
+     * Creates ([id] null) or updates a folder. Apps put into a folder leave the top level of
+     * the home screen; a new folder takes the place of the first of its apps that was a
+     * favorite. An empty folder is removed.
+     */
+    fun saveFolder(id: String?, name: String, apps: List<String>) = edit { s ->
+        val cleanName = name.trim().take(40)
+        if (apps.isEmpty()) return@edit if (id != null) removeFolder(s, id, restoreApps = false) else s
+        val folderId = id ?: java.util.UUID.randomUUID().toString().take(8)
+        val entry = FOLDER_PREFIX + folderId
+        var favorites = s.favorites
+        if (entry !in favorites) {
+            val at = favorites.indexOfFirst { it in apps }.takeIf { it >= 0 } ?: favorites.size
+            favorites = favorites.toMutableList().apply { add(at, entry) }
+        }
+        favorites = favorites.filter { it !in apps }
+        val folder = Folder(folderId, cleanName, apps.distinct())
+        val folders = if (s.folders.any { it.id == folderId }) s.folders.map { if (it.id == folderId) folder else it } else s.folders + folder
+        s.copy(favorites = favorites, folders = folders)
+    }
+
+    fun addToFolder(id: String, appKey: String) = edit { s ->
+        if (s.folder(id) == null) return@edit s
+        s.copy(
+            folders = s.folders.map { if (it.id == id) it.copy(apps = (it.apps + appKey).distinct()) else it },
+            favorites = s.favorites - appKey,
+        )
+    }
+
+    /** Dissolves a folder; its apps go back onto the home screen where the folder was. */
+    fun deleteFolder(id: String) = edit { s -> removeFolder(s, id, restoreApps = true) }
+
+    private fun removeFolder(s: LauncherSettings, id: String, restoreApps: Boolean): LauncherSettings {
+        val f = s.folder(id) ?: return s
+        val entry = FOLDER_PREFIX + id
+        val back = if (restoreApps) f.apps.filter { it !in s.favorites } else emptyList()
+        val favorites = s.favorites.flatMap { if (it == entry) back else listOf(it) }
+        return s.copy(favorites = favorites, folders = s.folders.filter { it.id != id })
     }
 
     // ---- widgets --------------------------------------------------------------------
@@ -291,6 +360,8 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun setShowGoals(show: Boolean) = edit { it.copy(showGoals = show) }
+
+    fun setRailLeft(left: Boolean) = edit { it.copy(railLeft = left) }
 
     fun toggleMindful(packageName: String) = edit { s ->
         s.copy(mindfulApps = if (packageName in s.mindfulApps) s.mindfulApps - packageName else s.mindfulApps + packageName)

@@ -65,7 +65,7 @@
     <string name="mode_summary">Zusammenfassung</string>
     <string name="mode_block">Blockieren</string>
     <string name="app_notification_settings">Android-Benachrichtigungseinstellungen dieser App</string>
-    <string name="about_text">Cascade 1.6.1. Funktioniert komplett offline: keine Internet-Berechtigung, Einstellungen und Zusammenfassungen sind auf diesem Gerät verschlüsselt.</string>
+    <string name="about_text">Cascade 2.0.0. Funktioniert komplett offline: keine Internet-Berechtigung, Einstellungen und Zusammenfassungen sind auf diesem Gerät verschlüsselt.</string>
     <string name="notification_filter_name">Cascade-Benachrichtigungsfilter</string>
     <string name="focus">Fokus</string>
     <string name="focus_until">Fokus bis %1$s</string>
@@ -103,7 +103,7 @@
     <string name="scene_help">Gezeichnete Landschaften, die sich sanft bewegen. Sie pausieren, wenn der Launcher nicht sichtbar ist.</string>
     <string name="set_live_wallpaper">Als Handy-Hintergrund nutzen (live)</string>
     <string name="live_wallpaper_name">Cascade-Szenen</string>
-    <string name="live_wallpaper_description">Animierter Wald, Nachthimmel, Meer und Polarlicht aus dem Cascade-Launcher.</string>
+    <string name="live_wallpaper_description">Animierte Landschaften (Wald, Nachthimmel, Meer, Polarlicht, Winter, Kirschblüte, Wüste, Stadt, Weltall) aus dem Cascade-Launcher.</string>
     <string name="settings_productivity">Produktivität</string>
     <string name="today_title">Heute</string>
     <string name="today_done">Alles erledigt. Gut gemacht! 🌿</string>
@@ -158,4 +158,27 @@
     <string name="usage_opens">%1$d× geöffnet</string>
     <string name="usage_opens_total">Heute %1$d× Apps geöffnet</string>
     <string name="usage_average">Durchschnitt der letzten Tage: %1$s pro Tag</string>
+    <string name="folder_default_name">Ordner</string>
+    <string name="folder_new">Neuer Ordner</string>
+    <string name="folder_edit">Ordner bearbeiten</string>
+    <string name="folder_dissolve">Ordner auflösen</string>
+    <string name="folder_empty">Noch keine Apps in diesem Ordner.</string>
+    <string name="folder_name_hint">Name, z. B. Social</string>
+    <string name="folder_selected">%1$d Apps ausgewählt</string>
+    <string name="save">Speichern</string>
+    <string name="menu_add_to_folder">In „%1$s“ legen</string>
+    <string name="menu_new_folder">Neuer Ordner mit dieser App…</string>
+    <string name="rail_side">A–Z-Buchstaben</string>
+    <string name="rail_right">Rechts</string>
+    <string name="rail_left">Links</string>
+    <string name="scene_snow">Winterwald</string>
+    <string name="scene_sakura">Kirschblüte</string>
+    <string name="scene_desert">Wüste</string>
+    <string name="scene_city">Regenstadt</string>
+    <string name="scene_nebula">Weltall</string>
+    <string name="theme">Design</string>
+    <string name="settings_productivity_summary">Heute-Karte · %1$d Limits · %2$d Pausen</string>
+    <string name="about_summary">Version, Datenschutz</string>
+    <string name="back">Zurück</string>
+    <string name="widgets_help">Wische vom Startbildschirm nach rechts für deine Widget-Seite. Der runde Knopf unten rechts öffnet das Schnell-Widget.</string>
 </resources>

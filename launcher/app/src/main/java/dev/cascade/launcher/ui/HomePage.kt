@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.cascade.launcher.R
 import dev.cascade.launcher.UiState
+import dev.cascade.launcher.HomeItem
 import dev.cascade.launcher.data.AppEntry
 
 /** Home page: clock, date, battery, the summary (if any) and favorites only. */
@@ -55,6 +56,8 @@ internal fun HomePage(
     widgets: WidgetController,
     onPickTodayWidget: () -> Unit,
     onOpenUsage: () -> Unit,
+    onOpenFolder: (String) -> Unit,
+    onEditFolder: (String) -> Unit,
     menuFor: (AppEntry, Int) -> AppMenu,
     onOpenSettings: () -> Unit,
     onOpenQuick: () -> Unit,
@@ -96,19 +99,31 @@ internal fun HomePage(
                     }
                 }
             }
-            if (state.loaded && state.favorites.isEmpty()) {
+            if (state.loaded && state.homeItems.isEmpty()) {
                 item(key = "empty") {
                     BodyText(stringResource(R.string.favorites_empty), Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
                 }
             }
-            itemsIndexed(state.favorites, key = { _, app -> app.key }) { index, app ->
-                AppRow(
-                    app = app,
-                    large = true,
-                    loadIcon = loadIcon,
-                    onClick = { actions.launch(app) },
-                    menu = menuFor(app, index),
-                )
+            itemsIndexed(state.homeItems, key = { _, item -> item.key }) { index, item ->
+                when (item) {
+                    is HomeItem.App -> AppRow(
+                        app = item.app,
+                        large = true,
+                        loadIcon = loadIcon,
+                        onClick = { actions.launch(item.app) },
+                        menu = menuFor(item.app, index),
+                    )
+                    is HomeItem.FolderItem -> FolderRow(
+                        folder = item.folder,
+                        apps = item.apps,
+                        loadIcon = loadIcon,
+                        onOpen = { onOpenFolder(item.folder.id) },
+                        onEdit = { onEditFolder(item.folder.id) },
+                        onMoveUp = if (index > 0) ({ edits.moveHomeItem(item.key, -1) }) else null,
+                        onMoveDown = if (index < state.homeItems.lastIndex) ({ edits.moveHomeItem(item.key, +1) }) else null,
+                        onDissolve = { edits.deleteFolder(item.folder.id) },
+                    )
+                }
             }
         }
 

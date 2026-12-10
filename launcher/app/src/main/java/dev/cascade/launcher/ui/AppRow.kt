@@ -59,6 +59,10 @@ class AppMenu(
     val onUninstall: (() -> Unit)?,
     val isMindful: Boolean = false,
     val onToggleMindful: (() -> Unit)? = null,
+    /** Existing folders this app can go into: (id, name). */
+    val folders: List<Pair<String, String>> = emptyList(),
+    /** Put the app into a folder; null = a new folder. */
+    val onAddToFolder: ((String?) -> Unit)? = null,
     /** Opens screen time for this app to set a daily limit. */
     val onSetLimit: (() -> Unit)? = null,
     /** Small text next to the name, e.g. "12 min left". */
@@ -164,6 +168,15 @@ fun AppRow(
             }
             menu.onToggleMindful?.let {
                 MenuItem(if (menu.isMindful) R.string.menu_mindful_off else R.string.menu_mindful_on) { menuOpen = false; it() }
+            }
+            menu.onAddToFolder?.let { add ->
+                menu.folders.take(4).forEach { (id, name) ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.menu_add_to_folder, name.ifBlank { stringResource(R.string.folder_default_name) })) },
+                        onClick = { menuOpen = false; add(id) },
+                    )
+                }
+                MenuItem(R.string.menu_new_folder) { menuOpen = false; add(null) }
             }
             menu.onSetLimit?.let { MenuItem(R.string.menu_set_limit) { menuOpen = false; it() } }
             MenuItem(R.string.menu_app_info) { menuOpen = false; menu.onAppInfo() }

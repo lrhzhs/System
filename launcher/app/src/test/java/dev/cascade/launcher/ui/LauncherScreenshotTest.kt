@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import dev.cascade.launcher.UiState
+import dev.cascade.launcher.HomeItem
+import dev.cascade.launcher.data.Folder
 import dev.cascade.launcher.data.AppEntry
 import org.junit.Rule
 import org.junit.Test
@@ -76,6 +78,7 @@ class LauncherScreenshotTest {
     private val baseState = UiState(
         loaded = true,
         favorites = favorites,
+        homeItems = favorites.map { HomeItem.App(it) },
         apps = all,
         favoriteKeys = favorites.map { it.key }.toSet(),
     )
@@ -162,7 +165,11 @@ class LauncherScreenshotTest {
     }
     private val noEdits = object : LauncherEdits {
         override fun toggleFavorite(app: AppEntry) {}
-        override fun moveFavorite(app: AppEntry, delta: Int) {}
+        override fun moveHomeItem(key: String, delta: Int) {}
+        override fun saveFolder(id: String?, name: String, apps: List<String>) {}
+        override fun addToFolder(id: String, appKey: String) {}
+        override fun deleteFolder(id: String) {}
+        override fun setRailLeft(left: Boolean) {}
         override fun setHidden(app: AppEntry, hidden: Boolean) {}
         override fun lockHidden() {}
         override fun moveWidget(id: Int, delta: Int) {}
@@ -318,7 +325,7 @@ class LauncherScreenshotTest {
     }
 
     @Test
-    fun settings() = shot(fullState, overlay = Overlay.Settings)
+    fun settings() = shot(fullState, overlay = Overlay.Settings())
 
     @Test
     fun summary() = shot(fullState, overlay = Overlay.Digest)
@@ -327,7 +334,7 @@ class LauncherScreenshotTest {
     fun focusActive() = shot(fullState.copy(settings = fullState.settings.copy(focusUntil = now + 90 * 60_000L)))
 
     @Test
-    fun appearanceSettings() = shot(fullState.copy(settings = fullState.settings.copy(theme = AppTheme.MIDNIGHT)), overlay = Overlay.Settings)
+    fun appearanceSettings() = shot(fullState.copy(settings = fullState.settings.copy(theme = AppTheme.MIDNIGHT)), overlay = Overlay.Settings(SettingsPage.APPEARANCE))
 
     @Test
     fun themeGraphite() = shot(fullState.copy(settings = fullState.settings.copy(theme = AppTheme.GRAPHITE)))
@@ -421,6 +428,49 @@ class LauncherScreenshotTest {
     @Test
     fun limitReached() = shot(usageState(), overlay = Overlay.LimitReached(usageState().apps[0]))
 
+    // ---- 2.0: folders, wave rail, more scenes, settings pages ---------------------------
+
+    private val social = Folder("f1", "Social", listOf("Signal", "Slack", "Teams", "YouTube", "Music").mapNotNull { byLabel[it]?.key })
+
+    private fun folderState(scene: Scene = Scene.FOREST): UiState {
+        val folderApps = social.apps.mapNotNull { k -> all.firstOrNull { it.key == k } }
+        val base = sceneState(scene, withGoals = false)
+        return base.copy(
+            homeItems = listOf(HomeItem.App(favorites[0]), HomeItem.FolderItem(social, folderApps)) + favorites.drop(1).map { HomeItem.App(it) },
+            settings = base.settings.copy(folders = listOf(social), showGoals = false),
+        )
+    }
+
+    @Test
+    fun folderHome() = shot(folderState())
+
+    @Test
+    fun folderOpen() = shot(folderState(), overlay = Overlay.Folder("f1"))
+
+    @Test
+    fun folderEdit() = shot(folderState(), overlay = Overlay.FolderEdit("f1"))
+
+    @Test
+    fun railLeft() {
+        val state = fullState.copy(settings = fullState.settings.copy(railLeft = true))
+        shot(state, page = Pages.ALL_APPS, activeLetter = "G")
+    }
+
+    @Test
+    fun sceneSnow() = shot(folderState(Scene.SNOW))
+
+    @Test
+    fun sceneSakura() = shot(folderState(Scene.SAKURA))
+
+    @Test
+    fun sceneDesert() = shot(folderState(Scene.DESERT))
+
+    @Test
+    fun sceneCity() = shot(folderState(Scene.CITY))
+
+    @Test
+    fun sceneNebula() = shot(folderState(Scene.NEBULA))
+
     @Test
     fun mindfulPause() = shot(
         sceneState(Scene.FOREST).let { it.copy(settings = it.settings.copy(resistedCount = 3, resistedDate = today)) },
@@ -428,7 +478,7 @@ class LauncherScreenshotTest {
     )
 
     @Test
-    fun backgroundSettings() = shot(sceneState(Scene.FOREST), overlay = Overlay.Settings)
+    fun backgroundSettings() = shot(sceneState(Scene.FOREST), overlay = Overlay.Settings(SettingsPage.BACKGROUND))
 
     /**
      * Preview frames of each scene for an animated GIF (not part of the normal run):
@@ -437,7 +487,7 @@ class LauncherScreenshotTest {
     @Test
     fun sceneFrames() {
         Assume.assumeTrue(System.getenv("CASCADE_FRAMES") != null)
-        for (scene in listOf(Scene.FOREST, Scene.NIGHT, Scene.OCEAN, Scene.AURORA)) {
+        for (scene in Scene.entries.filter { it != Scene.NONE }) {
             for (i in 0 until FRAMES) {
                 shot(sceneState(scene), sceneTime = STILL_TIME + i / 12f, name = "frame_${scene.name.lowercase()}_${i.toString().padStart(3, '0')}")
             }
