@@ -12,6 +12,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -248,19 +252,21 @@ fun LauncherScreen(
     }
     BackHandler(enabled = overlay != null) { overlay = null }
 
-    LauncherContent(
-        state = state,
-        query = query,
-        onQueryChange = vm::setQuery,
-        loadIcon = vm::icon,
-        actions = actions,
-        edits = edits,
-        widgets = widgets,
-        pagerState = pagerState,
-        overlay = overlay,
-        onOverlayChange = { overlay = it },
-        allAppsListState = allAppsList,
-    )
+    CompositionLocalProvider(LocalIconPeek provides vm::cachedIcon) {
+        LauncherContent(
+            state = state,
+            query = query,
+            onQueryChange = vm::setQuery,
+            loadIcon = vm::icon,
+            actions = actions,
+            edits = edits,
+            widgets = widgets,
+            pagerState = pagerState,
+            overlay = overlay,
+            onOverlayChange = { overlay = it },
+            allAppsListState = allAppsList,
+        )
+    }
 }
 
 /** Stateless UI: everything comes in as parameters (also used for screenshot tests). */
@@ -385,6 +391,12 @@ private fun LauncherLayers(
             modifier = Modifier.fillMaxSize().systemBarsPadding(),
             beyondViewportPageCount = 1,
             key = { it },
+            // A short flick is enough to change page; settles quickly without bouncing.
+            flingBehavior = PagerDefaults.flingBehavior(
+                state = pagerState,
+                snapPositionalThreshold = 0.35f,
+                snapAnimationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 520f),
+            ),
         ) { page ->
             when (page) {
                 Pages.WIDGETS -> WidgetsPage(
@@ -427,8 +439,8 @@ private fun LauncherLayers(
             }
         }
 
-        PageDots(
-            current = pagerState.currentPage,
+        PagerDots(
+            pagerState = pagerState,
             modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 6.dp),
         )
 
@@ -528,6 +540,14 @@ private fun LauncherLayers(
 }
 
 /** Three small dots: where am I (widgets · home · all apps). */
+/**
+ * Reads the current page in its own small scope: when a swipe crosses the middle, only the
+ * dots recompose, not the whole launcher (that used to cause a hitch mid-swipe).
+ */
+@Composable
+private fun PagerDots(pagerState: PagerState, modifier: Modifier = Modifier) =
+    PageDots(current = pagerState.currentPage, modifier = modifier)
+
 @Composable
 private fun PageDots(current: Int, modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

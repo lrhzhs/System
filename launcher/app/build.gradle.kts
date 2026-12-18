@@ -92,4 +92,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.0")
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.datastore:datastore:1.1.7")
+    // Installs the bundled baseline profiles (Compose + ours) for sideloaded APKs, so the UI
+    // is ahead-of-time compiled instead of running interpreted/JIT on the first launches.
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 }

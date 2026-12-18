@@ -86,7 +86,8 @@ fun AppRow(
     val iconPx = with(LocalDensity.current) { iconSize.roundToPx() }
     val style = LocalIconStyle.current
     val tint = Ink.toArgb()
-    val icon by produceState<ImageBitmap?>(null, app.key, iconPx, style, tint) {
+    val peek = LocalIconPeek.current
+    val icon by produceState(remember(app.key, iconPx, style, tint) { peek(app, iconPx, style, tint) }, app.key, iconPx, style, tint) {
         value = loadIcon(app, iconPx, style, tint)
     }
 

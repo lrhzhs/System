@@ -434,6 +434,9 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     suspend fun icon(app: AppEntry, sizePx: Int, style: IconStyle, tint: Int): ImageBitmap? =
         repo.icon(app, sizePx, style, tint)
 
+    fun cachedIcon(app: AppEntry, sizePx: Int, style: IconStyle, tint: Int): ImageBitmap? =
+        repo.cachedIcon(app, sizePx, style, tint)
+
     fun launch(app: AppEntry) = repo.launch(app)
 
     fun launchPackage(packageName: String): Boolean = repo.launchPackage(packageName)

@@ -1,0 +1,5 @@
+# Baseline profile for Cascade: ahead-of-time compile the whole launcher.
+# The app is small, so everything in our package is hot (startup, scrolling, swiping).
+# Library profiles (Compose, etc.) are merged in automatically by the build.
+HSPLdev/cascade/launcher/**->**(**)**
+Ldev/cascade/launcher/**;

@@ -102,5 +102,11 @@
         <receiver
             android:name="androidx.profileinstaller.ProfileInstallReceiver"
             tools:node="remove" />
+
+        <!-- profileinstaller's receiver is only for adb/benchmark tooling; the profile is installed
+             at startup by its initializer. Removed to keep exported components to a minimum. -->
+        <receiver
+            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+            tools:node="remove" />
     </application>
 </manifest>

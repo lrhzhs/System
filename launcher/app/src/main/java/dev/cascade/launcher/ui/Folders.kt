@@ -85,7 +85,10 @@ internal fun AppIcon(app: AppEntry, size: Dp, loadIcon: IconLoader, modifier: Mo
         }
         return
     }
-    val icon by produceState<ImageBitmap?>(null, app.key, px, style, tint) { value = loadIcon(app, px, style, tint) }
+    val peek = LocalIconPeek.current
+    val icon by produceState(remember(app.key, px, style, tint) { peek(app, px, style, tint) }, app.key, px, style, tint) {
+        value = loadIcon(app, px, style, tint)
+    }
     val bmp = icon
     if (bmp != null) Image(bitmap = bmp, contentDescription = null, modifier = modifier.size(size)) else Spacer(modifier.size(size))
 }

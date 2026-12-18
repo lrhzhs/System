@@ -104,7 +104,7 @@ internal fun HomePage(
                     BodyText(stringResource(R.string.favorites_empty), Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
                 }
             }
-            itemsIndexed(state.homeItems, key = { _, item -> item.key }) { index, item ->
+            itemsIndexed(state.homeItems, key = { _, item -> item.key }, contentType = { _, item -> item::class }) { index, item ->
                 when (item) {
                     is HomeItem.App -> AppRow(
                         app = item.app,
