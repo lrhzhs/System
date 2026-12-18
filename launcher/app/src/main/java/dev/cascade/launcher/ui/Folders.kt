@@ -34,8 +34,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -105,13 +112,15 @@ internal fun FolderRow(
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
     onDissolve: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHapticFeedback.current
     var menuOpen by remember { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, spring(stiffness = Spring.StiffnessMediumLow), label = "press")
-    Box {
+    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, Motion.press, label = "press")
+    val origins = LocalFolderOrigins.current
+    Box(modifier) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -128,7 +137,10 @@ internal fun FolderRow(
                 .padding(start = 24.dp, end = 48.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FolderTile(apps, loadIcon, 44.dp)
+            FolderTile(
+                apps, loadIcon, 44.dp,
+                Modifier.onGloballyPositioned { origins[folder.id] = it.boundsInRoot().center },
+            )
             Spacer(Modifier.width(16.dp))
             Text(
                 folder.name.ifBlank { stringResource(R.string.folder_default_name) },
@@ -139,25 +151,23 @@ internal fun FolderRow(
             Spacer(Modifier.width(10.dp))
             Text("${apps.size}", style = TextStyle(color = Dim, fontSize = 14.sp, shadow = LabelShadow))
         }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.folder_edit)) }, onClick = { menuOpen = false; onEdit() })
-            onMoveUp?.let { DropdownMenuItem(text = { Text(stringResource(R.string.menu_move_up)) }, onClick = { menuOpen = false; it() }) }
-            onMoveDown?.let { DropdownMenuItem(text = { Text(stringResource(R.string.menu_move_down)) }, onClick = { menuOpen = false; it() }) }
-            DropdownMenuItem(text = { Text(stringResource(R.string.folder_dissolve)) }, onClick = { menuOpen = false; onDissolve() })
+        GlassMenu(expanded = menuOpen, onDismiss = { menuOpen = false }) {
+            GlassMenuItem(stringResource(R.string.folder_edit), Icons.Default.Edit) { menuOpen = false; onEdit() }
+            onMoveUp?.let { GlassMenuItem(stringResource(R.string.menu_move_up), Icons.Default.KeyboardArrowUp) { menuOpen = false; it() } }
+            onMoveDown?.let { GlassMenuItem(stringResource(R.string.menu_move_down), Icons.Default.KeyboardArrowDown) { menuOpen = false; it() } }
+            GlassMenuItem(stringResource(R.string.folder_dissolve), Icons.Default.Clear, danger = true) { menuOpen = false; onDissolve() }
         }
     }
 }
 
 /** 2×2 preview of a folder's first apps on a rounded tile. */
 @Composable
-internal fun FolderTile(apps: List<AppEntry>, loadIcon: IconLoader, size: Dp) {
+internal fun FolderTile(apps: List<AppEntry>, loadIcon: IconLoader, size: Dp, modifier: Modifier = Modifier) {
     val cell = size * 0.36f
     Box(
-        Modifier
+        modifier
             .size(size)
-            .clip(RoundedCornerShape(size * 0.3f))
-            .background(Ink.copy(alpha = if (LocalPalette.current.shadowed) 0.18f else 0.10f))
-            .border(1.dp, Ink.copy(alpha = 0.12f), RoundedCornerShape(size * 0.3f)),
+            .glass(RoundedCornerShape(size * 0.3f)),
         contentAlignment = Alignment.Center,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(size * 0.06f)) {
@@ -184,14 +194,16 @@ internal fun FolderPopup(
     onEdit: () -> Unit,
     onClose: () -> Unit,
 ) {
-    // Screenshots/previews show the finished state.
-    val still = androidx.compose.ui.platform.LocalInspectionMode.current
-    val grow = remember { Animatable(if (still) 1f else 0.85f) }
-    LaunchedEffect(Unit) { grow.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow)) }
+    // Grows out of the folder tile that was tapped. Screenshots/previews show the finished state.
+    val animate = rememberAnimationsEnabled()
+    val grow = remember { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(Unit) { grow.animateTo(1f, Motion.grow) }
+    val origin = LocalFolderOrigins.current[folder.id]
+    var cardBounds by remember { mutableStateOf<Rect?>(null) }
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.55f))
+            .drawBehind { drawRect(Color.Black.copy(alpha = 0.55f * grow.value.coerceIn(0f, 1f))) }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)
             .systemBarsPadding()
             .padding(20.dp),
@@ -200,10 +212,21 @@ internal fun FolderPopup(
         Column(
             Modifier
                 .fillMaxWidth()
-                .graphicsLayer { scaleX = grow.value; scaleY = grow.value }
-                .clip(RoundedCornerShape(32.dp))
-                .background(CardColor)
-                .border(1.dp, Ink.copy(alpha = 0.08f), RoundedCornerShape(32.dp))
+                .onGloballyPositioned { cardBounds = it.boundsInRoot() }
+                .graphicsLayer {
+                    val b = cardBounds
+                    transformOrigin = if (b != null && origin != null && b.width > 0f && b.height > 0f) {
+                        TransformOrigin((origin.x - b.left) / b.width, (origin.y - b.top) / b.height)
+                    } else {
+                        TransformOrigin.Center
+                    }
+                    val g = grow.value
+                    val s = 0.18f + 0.82f * g
+                    scaleX = s
+                    scaleY = s
+                    alpha = (g * 1.6f).coerceIn(0f, 1f)
+                }
+                .glass(RoundedCornerShape(32.dp), strong = true, elevation = 24.dp)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 .padding(20.dp),
         ) {

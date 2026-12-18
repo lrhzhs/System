@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import dev.cascade.launcher.data.AppEntry
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.horizontalScroll
@@ -164,8 +165,7 @@ private fun SettingsHome(state: UiState, widgets: WidgetController, onOpen: (Set
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Ink.copy(alpha = 0.06f))
+                    .glass(RoundedCornerShape(22.dp))
                     .clickable { onOpen(page) }
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -223,6 +223,9 @@ private fun LazyListScope.backgroundItems(state: UiState, actions: LauncherActio
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp)) {
             SwitchRow(stringResource(R.string.scene_animate), state.settings.animateScene, edits::setAnimateScene, enabled = state.settings.scene != Scene.NONE)
             BodyText(stringResource(R.string.scene_help), Modifier.padding(top = 4.dp))
+            Spacer(Modifier.height(10.dp))
+            SwitchRow(stringResource(R.string.scene_accent), state.settings.sceneAccent, edits::setSceneAccent, enabled = state.settings.scene != Scene.NONE)
+            BodyText(stringResource(R.string.scene_accent_help), Modifier.padding(top = 4.dp))
             Pill(
                 stringResource(R.string.set_live_wallpaper),
                 modifier = Modifier.padding(top = 12.dp),
@@ -480,6 +483,9 @@ private fun Scene.labelRes(): Int = when (this) {
     Scene.DESERT -> R.string.scene_desert
     Scene.CITY -> R.string.scene_city
     Scene.NEBULA -> R.string.scene_nebula
+    Scene.AUTUMN -> R.string.scene_autumn
+    Scene.LAVENDER -> R.string.scene_lavender
+    Scene.UNDERWATER -> R.string.scene_underwater
 }
 
 @Composable

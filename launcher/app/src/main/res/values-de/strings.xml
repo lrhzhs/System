@@ -181,4 +181,10 @@
     <string name="about_summary">Version, Datenschutz</string>
     <string name="back">Zurück</string>
     <string name="widgets_help">Wische vom Startbildschirm nach rechts für deine Widget-Seite. Der runde Knopf unten rechts öffnet das Schnell-Widget.</string>
+    <!-- 3.0 visuals -->
+    <string name="scene_autumn">Herbst</string>
+    <string name="scene_lavender">Lavendel</string>
+    <string name="scene_underwater">Unterwasser</string>
+    <string name="scene_accent">Akzent passend zum Hintergrund</string>
+    <string name="scene_accent_help">Knöpfe und Hervorhebungen übernehmen eine Farbe aus der Landschaft.</string>
 </resources>

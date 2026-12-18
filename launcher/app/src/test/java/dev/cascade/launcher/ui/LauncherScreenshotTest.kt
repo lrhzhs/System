@@ -34,6 +34,17 @@ import android.os.Process
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Delete
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import dev.cascade.launcher.UiState
@@ -170,6 +181,7 @@ class LauncherScreenshotTest {
         override fun addToFolder(id: String, appKey: String) {}
         override fun deleteFolder(id: String) {}
         override fun setRailLeft(left: Boolean) {}
+        override fun setSceneAccent(on: Boolean) {}
         override fun setHidden(app: AppEntry, hidden: Boolean) {}
         override fun lockHidden() {}
         override fun moveWidget(id: Int, delta: Int) {}
@@ -243,7 +255,7 @@ class LauncherScreenshotTest {
                     else Brush.linearGradient(listOf(Color.Black, Color.Black)),
                 ),
             ) {
-                androidx.compose.runtime.CompositionLocalProvider(LocalClock provides { FIXED_NOW }) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalClock provides { FIXED_NOW }, LocalStill provides true) {
                 LauncherContent(
                     state = state,
                     query = query,
@@ -493,6 +505,55 @@ class LauncherScreenshotTest {
             }
         }
     }
+
+    // 3.0 visuals
+    @Test
+    fun sceneAutumn() = shot(sceneState(Scene.AUTUMN))
+
+    @Test
+    fun sceneLavender() = shot(folderState(Scene.LAVENDER))
+
+    @Test
+    fun sceneUnderwater() = shot(sceneState(Scene.UNDERWATER, withGoals = false))
+
+    @Test
+    fun homeSand() = shot(
+        fullState.copy(settings = fullState.settings.copy(theme = AppTheme.SAND, goals = goals, goalsDate = today)),
+    )
+
+    @Test
+    fun homeAccentOff() = shot(sceneState(Scene.LAVENDER).let { it.copy(settings = it.settings.copy(sceneAccent = false)) })
+
+    /** The long-press menu lives in a popup window Paparazzi can't capture; this shows its content. */
+    @Test
+    fun glassMenu() {
+        paparazzi.snapshot {
+            CascadeTheme(scene = Scene.FOREST) {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    dev.cascade.launcher.scene.SceneBackground(Scene.FOREST, animate = false, parallax = { 0f }, fixedTime = STILL_TIME)
+                    androidx.compose.foundation.layout.Column(
+                        androidx.compose.ui.Modifier
+                            .padding(start = 40.dp, top = 220.dp)
+                            .width(250.dp)
+                            .glass(androidx.compose.foundation.shape.RoundedCornerShape(22.dp), strong = true, elevation = 16.dp)
+                            .padding(vertical = 8.dp),
+                    ) {
+                        GlassMenuItem("Remove from favorites", androidx.compose.material.icons.Icons.Default.FavoriteBorder) {}
+                        GlassMenuItem("Move up", androidx.compose.material.icons.Icons.Default.KeyboardArrowUp) {}
+                        GlassMenuItem("New folder with this app…", androidx.compose.material.icons.Icons.Default.Add) {}
+                        GlassMenuItem("Pause before opening", androidx.compose.material.icons.Icons.Default.Face) {}
+                        GlassMenuItem("Set daily limit…", androidx.compose.material.icons.Icons.Default.DateRange) {}
+                        GlassMenuItem("Hide", androidx.compose.material.icons.Icons.Default.Lock) {}
+                        GlassMenuItem("App info", androidx.compose.material.icons.Icons.Default.Info) {}
+                        GlassMenuItem("Uninstall", androidx.compose.material.icons.Icons.Default.Delete, danger = true) {}
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun appearanceAccent() = shot(sceneState(Scene.AUTUMN), overlay = Overlay.Settings(SettingsPage.BACKGROUND))
 
     private companion object {
         const val FRAMES = 48
