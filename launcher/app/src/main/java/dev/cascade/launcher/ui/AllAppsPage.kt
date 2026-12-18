@@ -80,13 +80,16 @@ internal fun AllAppsPage(
     onLockHidden: () -> Unit,
     onOpenSettings: () -> Unit,
     initialActiveLetter: String? = null,
+    /** Quick capture: search text as a task / as a focus session. */
+    onCaptureTask: (String) -> Unit = {},
+    onFocusOn: (String) -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().imePadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (query.isBlank()) {
                 AppList(state, listState, loadIcon, actions, menuFor, onLockHidden, onOpenSettings, initialActiveLetter)
             } else {
-                SearchResults(state.results, query, loadIcon, actions, menuFor)
+                SearchResults(state.results, query, loadIcon, actions, menuFor, onCaptureTask, onFocusOn, state.settings.focusPreset.focusMin)
             }
         }
         SearchField(
@@ -185,13 +188,24 @@ private fun SearchResults(
     loadIcon: IconLoader,
     actions: LauncherActions,
     menuFor: (AppEntry, Int) -> AppMenu,
+    onCaptureTask: (String) -> Unit,
+    onFocusOn: (String) -> Unit,
+    focusMinutes: Int,
 ) {
+    // Text that doesn't really match an app is probably a thought to keep: offer to make it a
+    // task (or a focus session) right above the keyboard.
+    val capture = query.trim().length >= 2 && isWeakMatch(results, query)
     // Reverse layout: the best match sits right above the search field / keyboard.
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         reverseLayout = true,
         contentPadding = PaddingValues(vertical = 8.dp),
     ) {
+        if (capture) {
+            item(key = "capture") {
+                QuickCaptureRows(query.trim(), focusMinutes, onCaptureTask, onFocusOn)
+            }
+        }
         items(results, key = { it.key }) { app ->
             AppRow(app = app, large = false, loadIcon = loadIcon, onClick = { actions.launch(app) }, menu = menuFor(app, -1))
         }
