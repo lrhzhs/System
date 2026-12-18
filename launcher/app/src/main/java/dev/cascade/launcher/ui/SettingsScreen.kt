@@ -79,6 +79,7 @@ internal fun SettingsScreen(
     onOpenUsage: () -> Unit,
     onClose: () -> Unit,
     initialPage: SettingsPage? = null,
+    onOpenReview: () -> Unit = {},
 ) {
     // One row per app package in the personal profile (hidden apps only while unlocked).
     val apps = remember(state.apps, state.hiddenApps) {
@@ -109,7 +110,7 @@ internal fun SettingsScreen(
                     when (p) {
                         SettingsPage.APPEARANCE -> appearanceItems(state, edits)
                         SettingsPage.BACKGROUND -> backgroundItems(state, actions, edits)
-                        SettingsPage.PRODUCTIVITY -> productivityItems(state, edits, widgets, onPickTodayWidget, onOpenUsage)
+                        SettingsPage.PRODUCTIVITY -> productivityItems(state, edits, widgets, onPickTodayWidget, onOpenUsage, onOpenReview)
                         SettingsPage.NOTIFICATIONS -> notificationItems(state, apps, actions, edits)
                         SettingsPage.WIDGETS -> widgetItems(state, widgets, onChangeQuick)
                         SettingsPage.ABOUT -> item { BodyText(stringResource(R.string.about_text), Modifier.padding(24.dp)) }
@@ -241,6 +242,7 @@ private fun LazyListScope.productivityItems(
     widgets: WidgetController,
     onPickTodayWidget: () -> Unit,
     onOpenUsage: () -> Unit,
+    onOpenReview: () -> Unit,
 ) {
     item { SectionHeader(stringResource(R.string.today_title)) }
     item {
@@ -275,6 +277,10 @@ private fun LazyListScope.productivityItems(
             Pill(stringResource(R.string.open), selected = !state.usageAccess, onClick = onOpenUsage)
         }
     }
+    screenGoalItems(state, edits)
+    focusSettingsItems(state, edits)
+    reviewSettingsItems(state, edits, onOpenReview)
+    windDownItems(state, edits)
     item { SectionHeader(stringResource(R.string.mindful_title)) }
     item {
         Column(Modifier.padding(horizontal = 24.dp)) {
@@ -359,7 +365,7 @@ private fun LazyListScope.widgetItems(state: UiState, widgets: WidgetController,
 }
 
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
+internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, modifier = Modifier.weight(1f), style = TextStyle(color = Ink, fontSize = 17.sp))
         Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
@@ -489,7 +495,7 @@ private fun Scene.labelRes(): Int = when (this) {
 }
 
 @Composable
-private fun OptionRow(label: String, options: @Composable () -> Unit) {
+internal fun OptionRow(label: String, options: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 14.dp)) {
         Text(label, style = TextStyle(color = Ink, fontSize = 17.sp))
         Row(

@@ -39,6 +39,7 @@ import dev.cascade.launcher.data.IconStyle
 import dev.cascade.launcher.data.TextSize
 import dev.cascade.launcher.data.Scene
 import dev.cascade.launcher.data.WidgetSlot
+import dev.cascade.launcher.data.FocusPreset
 import dev.cascade.launcher.R
 import androidx.compose.ui.res.stringResource
 import dev.cascade.launcher.scene.SceneBackground
@@ -123,6 +124,26 @@ interface LauncherEdits {
     fun recordResisted()
     fun setUsageLimit(packageName: String, minutes: Int)
     fun addExtraMinutes(packageName: String, minutes: Int)
+
+    // 3.0 productivity
+    /** Focus session for [task]; [preset] null = the length chosen in settings. */
+    fun startFocusSession(task: String, preset: FocusPreset?)
+    fun pauseFocusSession()
+    fun resumeFocusSession()
+    fun stopFocusSession()
+    fun setFocusPreset(preset: FocusPreset)
+    fun setFocusRounds(rounds: Int)
+    fun setScreenGoal(minutes: Int)
+    fun setWindDown(start: Int, end: Int)
+    fun setEveningReview(on: Boolean)
+    /** Search text → next free Today slot, else "Später". */
+    fun captureTask(text: String)
+    fun addToInbox(text: String)
+    fun removeInbox(index: Int)
+    fun promoteInbox(index: Int, frog: Boolean)
+    fun addPlan(text: String, frog: Boolean)
+    fun removePlan(index: Int)
+    fun carryOverUndone()
 }
 
 /** One widget another app offers. [info] is null only in tests. */
@@ -168,6 +189,12 @@ sealed interface Overlay {
     data class FolderEdit(val id: String?, val initialApp: String? = null) : Overlay
     /** The app's daily limit is used up. */
     data class LimitReached(val app: AppEntry) : Overlay
+    /** A distracting app during a focus phase. */
+    data class FocusBlock(val app: AppEntry) : Overlay
+    /** "Tagesrückblick" with "Morgen planen". */
+    data object Review : Overlay
+    /** "Später": the inbox of captured tasks. */
+    data object Inbox : Overlay
 }
 
 /** Swipe right from Home = Widgets (left page); swipe left from Home = All apps. */
@@ -229,12 +256,28 @@ fun LauncherScreen(
             override fun recordResisted() = vm.recordResisted()
             override fun setUsageLimit(packageName: String, minutes: Int) = vm.setUsageLimit(packageName, minutes)
             override fun addExtraMinutes(packageName: String, minutes: Int) = vm.addExtraMinutes(packageName, minutes)
+            override fun startFocusSession(task: String, preset: FocusPreset?) = vm.startFocusSession(task, preset)
+            override fun pauseFocusSession() = vm.pauseFocusSession()
+            override fun resumeFocusSession() = vm.resumeFocusSession()
+            override fun stopFocusSession() = vm.stopFocusSession()
+            override fun setFocusPreset(preset: FocusPreset) = vm.setFocusPreset(preset)
+            override fun setFocusRounds(rounds: Int) = vm.setFocusRounds(rounds)
+            override fun setScreenGoal(minutes: Int) = vm.setScreenGoal(minutes)
+            override fun setWindDown(start: Int, end: Int) = vm.setWindDown(start, end)
+            override fun setEveningReview(on: Boolean) = vm.setEveningReview(on)
+            override fun captureTask(text: String) = vm.captureTask(text)
+            override fun addToInbox(text: String) = vm.addToInbox(text)
+            override fun removeInbox(index: Int) = vm.removeInbox(index)
+            override fun promoteInbox(index: Int, frog: Boolean) = vm.promoteInbox(index, frog)
+            override fun addPlan(text: String, frog: Boolean) = vm.addPlan(text, frog)
+            override fun removePlan(index: Int) = vm.removePlan(index)
+            override fun carryOverUndone() = vm.carryOverUndone()
         }
     }
 
     // Fresh numbers whenever the screen-time page opens.
     LaunchedEffect(overlay) {
-        if (overlay is Overlay.Usage) vm.refreshUsage(withHistory = true)
+        if (overlay is Overlay.Usage || overlay is Overlay.Review) vm.refreshUsage(withHistory = true)
     }
 
     LaunchedEffect(digestRequested) {
@@ -325,15 +368,23 @@ private fun LauncherLayers(
 ) {
     val mindfulApps = state.settings.mindfulApps
     val today = todayIso()
-    // Apps whose daily limit is used up show the limit screen; apps marked "pause before
-    // opening" go through the breathing overlay first.
-    val gated = remember(actions, mindfulApps, state.usage, state.settings.usageLimits, state.settings.extraMinutes, today) {
+    val clock = LocalClock.current
+    val scope = rememberCoroutineScope()
+    // Apps whose daily limit is used up show the limit screen; during focus, distracting apps
+    // (with a limit or a pause) show the focus reminder; apps marked "pause before opening" —
+    // and, during wind-down, every distracting app — go through the breathing overlay first.
+    val gated = remember(actions, state.settings, state.usage, today, clock) {
         object : LauncherActions by actions {
             override fun launch(app: AppEntry) {
                 val pkg = app.component.packageName
+                val s = state.settings
+                val now = clock()
+                val distracting = pkg in s.mindfulApps || pkg in s.usageLimits
+                val minute = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).let { it.hour * 60 + it.minute }
                 when {
                     state.minutesLeft(pkg, today) == 0 -> onOverlayChange(Overlay.LimitReached(app))
-                    pkg in mindfulApps -> onOverlayChange(Overlay.Mindful(app))
+                    distracting && s.focusActive(now) -> onOverlayChange(Overlay.FocusBlock(app))
+                    pkg in s.mindfulApps || (distracting && s.windDownAt(minute)) -> onOverlayChange(Overlay.Mindful(app))
                     else -> actions.launch(app)
                 }
             }
@@ -452,8 +503,7 @@ private fun LauncherLayers(
                     onOpenQuick = openQuick,
                     onChangeQuick = { onOverlayChange(Overlay.WidgetPicker(WidgetSlot.QUICK)) },
                     onOpenDigest = { onOverlayChange(Overlay.Digest) },
-                    onStartFocus = edits::startFocus,
-                    onStopFocus = edits::stopFocus,
+                    onOpen = onOverlayChange,
                 )
                 else -> AllAppsPage(
                     state = state,
@@ -466,6 +516,17 @@ private fun LauncherLayers(
                     onLockHidden = edits::lockHidden,
                     onOpenSettings = { onOverlayChange(Overlay.Settings()) },
                     initialActiveLetter = initialActiveLetter,
+                    // Quick capture from search lands on home, where the result is visible.
+                    onCaptureTask = { text ->
+                        edits.captureTask(text)
+                        onQueryChange("")
+                        scope.launch { pagerState.animateScrollToPage(Pages.HOME) }
+                    },
+                    onFocusOn = { text ->
+                        edits.startFocusSession(text, null)
+                        onQueryChange("")
+                        scope.launch { pagerState.animateScrollToPage(Pages.HOME) }
+                    },
                 )
             }
         }
@@ -497,6 +558,7 @@ private fun LauncherLayers(
                     onChangeQuick = { onOverlayChange(Overlay.WidgetPicker(WidgetSlot.QUICK)) },
                     onPickTodayWidget = { onOverlayChange(Overlay.WidgetPicker(WidgetSlot.TODAY)) },
                     onOpenUsage = { onOverlayChange(Overlay.Usage()) },
+                    onOpenReview = { onOverlayChange(Overlay.Review) },
                     onClose = { onOverlayChange(null) },
                 )
                 is Overlay.WidgetPicker -> WidgetPickerScreen(
@@ -562,6 +624,14 @@ private fun LauncherLayers(
                         onClose = { edits.recordResisted(); onOverlayChange(null) },
                     )
                 }
+                is Overlay.FocusBlock -> FocusBlockScreen(
+                    app = o.app,
+                    settings = state.settings,
+                    onBack = { edits.recordResisted(); onOverlayChange(null) },
+                    onOpen = { onOverlayChange(null); actions.launch(o.app) },
+                )
+                Overlay.Review -> ReviewScreen(state = state, edits = edits, onClose = { onOverlayChange(null) })
+                Overlay.Inbox -> InboxScreen(state = state, edits = edits, onClose = { onOverlayChange(null) })
                 is Overlay.Mindful -> MindfulPause(
                     app = o.app,
                     resistedToday = state.settings.resistedFor(todayIso()),

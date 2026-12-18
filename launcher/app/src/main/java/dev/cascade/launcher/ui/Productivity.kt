@@ -79,6 +79,13 @@ internal fun TodayCard(
     edits: LauncherEdits,
     focusActive: Boolean,
     modifier: Modifier = Modifier,
+    /** Days in a row with the frog done (shown as 🔥 from 2). */
+    frogStreak: Int = 0,
+    /** Items waiting in "Später". */
+    inboxCount: Int = 0,
+    onOpenInbox: (() -> Unit)? = null,
+    /** Length of a focus phase, for the frog's start button. */
+    focusMinutes: Int = 25,
 ) {
     val haptics = LocalHapticFeedback.current
     val done = goals.count { it.done }
@@ -97,11 +104,28 @@ internal fun TodayCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(R.string.today_title).uppercase(),
-                modifier = Modifier.weight(1f),
                 style = TextStyle(color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.6.sp),
+            )
+            // Streak of eaten frogs: a small reason to do it first again tomorrow.
+            Text(
+                if (frogStreak >= 2) "   🔥 $frogStreak" else "",
+                modifier = Modifier.weight(1f),
+                style = TextStyle(color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
             )
             if (goals.isNotEmpty()) {
                 Text(stringResource(R.string.today_progress, done, goals.size), style = TextStyle(color = Dim, fontSize = 12.sp))
+            }
+            if (onOpenInbox != null) {
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    if (inboxCount > 0) stringResource(R.string.today_later_count, inboxCount) else stringResource(R.string.inbox_title),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Ink.copy(alpha = 0.08f))
+                        .clickable(onClick = onOpenInbox)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    style = TextStyle(color = Ink, fontSize = 12.sp),
+                )
             }
         }
         // Progress line that fills as tasks get done.
@@ -131,7 +155,7 @@ internal fun TodayCard(
                 onToggle = { toggle(frogIndex) },
                 onRemove = { remove(frogIndex) },
                 trailing = if (!frog.done && !focusActive) {
-                    { Pill(stringResource(R.string.today_focus)) { edits.startFocus(FROG_FOCUS_MINUTES) } }
+                    { Pill(stringResource(R.string.today_focus_min, focusMinutes)) { edits.startFocusSession(frog.text, null) } }
                 } else null,
             )
         } else {
@@ -197,7 +221,7 @@ internal fun TodayWidgetCard(
 }
 
 @Composable
-private fun TodayFrame(modifier: Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+internal fun TodayFrame(modifier: Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Column(
         modifier
             .fillMaxWidth()
@@ -207,13 +231,12 @@ private fun TodayFrame(modifier: Modifier, content: @Composable androidx.compose
     )
 }
 
-private enum class GoalMarker { FROG, IMPORTANT }
+internal enum class GoalMarker { FROG, IMPORTANT }
 
-private const val FROG_FOCUS_MINUTES = 30
 
 /** Round check box; the frog's is green with a frog, important ones carry a star. */
 @Composable
-private fun GoalCheck(marker: GoalMarker, done: Boolean) {
+internal fun GoalCheck(marker: GoalMarker, done: Boolean) {
     val ring = if (marker == GoalMarker.FROG) FrogGreen else Ink.copy(alpha = 0.5f)
     val fill by animateColorAsState(
         when {
@@ -290,7 +313,7 @@ private fun GoalRow(
 private val FrogGreen = Color(0xFF7BD88F)
 
 @Composable
-private fun AddGoalField(marker: GoalMarker, hint: String, onAdd: (String) -> Unit) {
+internal fun AddGoalField(marker: GoalMarker, hint: String, onAdd: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
     val submit = {
         if (text.isNotBlank()) onAdd(text)

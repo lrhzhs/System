@@ -91,16 +91,49 @@ data class LauncherSettings(
     /** "5 more minutes" granted today, per package; only valid on [extraDate]. */
     val extraMinutes: Map<String, Int> = emptyMap(),
     val extraDate: String = "",
+    // ---- 3.0 productivity ----
+    /** Running focus session (Pomodoro); null = none. */
+    val focusSession: FocusSession? = null,
+    /** Lengths used when a session starts. */
+    val focusPreset: FocusPreset = FocusPreset.SHORT,
+    val focusRounds: Int = DEFAULT_FOCUS_ROUNDS,
+    /** Focus minutes and finished rounds per day (ISO date), last 14 days. */
+    val focusLog: Map<String, Int> = emptyMap(),
+    val focusRoundsLog: Map<String, Int> = emptyMap(),
+    /** Days (ISO) on which the frog was done; for the streak. */
+    val frogDays: Set<String> = emptySet(),
+    /** Daily screen-time goal in minutes; 0 = none. */
+    val screenGoal: Int = 0,
+    /** Tasks planned for [planDate] (tomorrow, when planned in the evening review). */
+    val plan: List<Goal> = emptyList(),
+    val planDate: String = "",
+    /** "Später": captured ideas that are not for today. */
+    val inbox: List<String> = emptyList(),
+    /** Wind-down ("Schlafenszeit") from / to, minutes of the day; start -1 = off. */
+    val windDownStart: Int = -1,
+    val windDownEnd: Int = 6 * 60,
+    /** Evening card (from 19:00) that opens the day's review. */
+    val eveningReview: Boolean = true,
 ) {
+    /** Today's goals; on a new day, the plan made for it the evening before. */
+    fun planFor(date: String): List<Goal> = if (planDate == date) plan else emptyList()
+
+    fun windDownAt(minuteOfDay: Int): Boolean = inWindDown(windDownStart, windDownEnd, minuteOfDay)
+
     fun extraFor(today: String, pkg: String): Int = if (extraDate == today) extraMinutes[pkg] ?: 0 else 0
 
-    fun goalsFor(today: String): List<Goal> = if (goalsDate == today) goals else emptyList()
+    fun goalsFor(today: String): List<Goal> = when {
+        goalsDate == today -> goals
+        else -> planFor(today)
+    }
 
     fun resistedFor(today: String): Int = if (resistedDate == today) resistedCount else 0
 
     fun modeFor(packageName: String) = notificationModes[packageName] ?: NotificationMode.ALLOW
 
-    fun focusActive(now: Long = System.currentTimeMillis()) = focusUntil > now
+    /** Notifications are held back: timed focus, or the focus phase of a running session. */
+    fun focusActive(now: Long = System.currentTimeMillis()) =
+        focusUntil > now || focusSession?.let { !it.paused && it.phaseAt(now).kind == FocusPhase.Kind.FOCUS } == true
 
     fun isFavoritePackage(packageName: String) =
         favorites.any { it.startsWith("$packageName/") } ||
@@ -153,6 +186,22 @@ private fun encode(s: LauncherSettings): JSONObject = JSONObject()
     .put("usageLimits", JSONObject().apply { s.usageLimits.forEach { (p, m) -> put(p, m) } })
     .put("extraMinutes", JSONObject().apply { s.extraMinutes.forEach { (p, m) -> put(p, m) } })
     .put("extraDate", s.extraDate)
+    .put("focusSession", s.focusSession?.let {
+        JSONObject().put("start", it.startedAt).put("f", it.focusMin).put("b", it.breakMin).put("r", it.rounds)
+            .put("task", it.task).put("pausedAt", it.pausedAt).put("pausedMs", it.pausedMs)
+    })
+    .put("focusPreset", s.focusPreset.name)
+    .put("focusRounds", s.focusRounds)
+    .put("focusLog", JSONObject().apply { s.focusLog.forEach { (d, m) -> put(d, m) } })
+    .put("focusRoundsLog", JSONObject().apply { s.focusRoundsLog.forEach { (d, m) -> put(d, m) } })
+    .put("frogDays", JSONArray(s.frogDays.toList()))
+    .put("screenGoal", s.screenGoal)
+    .put("plan", JSONArray(s.plan.map { JSONObject().put("t", it.text).put("d", it.done).put("f", it.frog) }))
+    .put("planDate", s.planDate)
+    .put("inbox", JSONArray(s.inbox))
+    .put("windDownStart", s.windDownStart)
+    .put("windDownEnd", s.windDownEnd)
+    .put("eveningReview", s.eveningReview)
 
 private fun decode(o: JSONObject): LauncherSettings {
     val heights = o.optJSONObject("widgetHeights")
@@ -195,6 +244,31 @@ private fun decode(o: JSONObject): LauncherSettings {
         usageLimits = o.optJSONObject("usageLimits").intMap(),
         extraMinutes = o.optJSONObject("extraMinutes").intMap(),
         extraDate = o.optString("extraDate"),
+        focusSession = o.optJSONObject("focusSession")?.let {
+            FocusSession(
+                startedAt = it.optLong("start"),
+                focusMin = it.optInt("f", 25).coerceIn(1, 180),
+                breakMin = it.optInt("b", 5).coerceIn(0, 60),
+                rounds = it.optInt("r", DEFAULT_FOCUS_ROUNDS).coerceIn(1, 12),
+                task = it.optString("task"),
+                pausedAt = it.optLong("pausedAt"),
+                pausedMs = it.optLong("pausedMs"),
+            )
+        },
+        focusPreset = o.enumOr("focusPreset", FocusPreset.SHORT),
+        focusRounds = o.optInt("focusRounds", DEFAULT_FOCUS_ROUNDS).coerceIn(1, 12),
+        focusLog = o.optJSONObject("focusLog").intMap(),
+        focusRoundsLog = o.optJSONObject("focusRoundsLog").intMap(),
+        frogDays = o.optJSONArray("frogDays").strings().toSet(),
+        screenGoal = o.optInt("screenGoal", 0).coerceAtLeast(0),
+        plan = o.optJSONArray("plan")?.let { a ->
+            List(a.length()) { i -> a.getJSONObject(i).let { Goal(it.optString("t"), it.optBoolean("d"), it.optBoolean("f")) } }
+        }.orEmpty(),
+        planDate = o.optString("planDate"),
+        inbox = o.optJSONArray("inbox").strings(),
+        windDownStart = o.optInt("windDownStart", -1),
+        windDownEnd = o.optInt("windDownEnd", 6 * 60),
+        eveningReview = o.optBoolean("eveningReview", true),
     )
 }
 

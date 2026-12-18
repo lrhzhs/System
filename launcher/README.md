@@ -37,7 +37,9 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
   (twinkling stars, moon, shooting stars, a cabin light), *Sea* (sunset, waves, birds) and
   *Aurora* (northern lights reflected in a lake), *Winter forest* (snowfall), *Blossom*
   (cherry petals in front of a mountain), *Desert* (dunes, heat shimmer), *Rainy city* (lit windows,
-  rain) and *Space* (nebula, planet). Hand-drawn in code, ~30 fps, with parallax
+  rain), *Space* (nebula, planet), *Autumn* (falling leaves), *Lavender* (field at sunset, butterflies)
+  and *Underwater* (light rays, fish, bubbles). The landscape is drawn on its own render thread
+  (~60 fps), so it never slows down scrolling. Buttons can take their accent colour from the scene. Hand-drawn in code, ~30 fps, with parallax
   when you swipe between pages; they stop while the launcher isn't visible. Animation can be
   turned off (still picture).
 - **Live wallpaper**: the same scenes as the phone's real wallpaper (home + lock screen);
@@ -57,7 +59,17 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
   *5 more minutes* unlocks after a 10-second wait. Needs Android's *Usage access*. The screen-time page
   also shows the last 7 days as a bar chart with your daily average, and how often you
   opened each app today
-- Greeting by time of day, page dots, soft transitions and a press effect on app rows
+- Modern glass look for cards, chips and menus; rolling clock digits; favorites slide in one after
+  another; page indicator stretches with your swipe; menus and folders grow from where you tapped
+- **Focus sessions**: 25 | 5, 50 | 10 or 90 | 15 rounds with a live ring on home (pause / stop); during
+  focus, apps with a limit or pause show *You're in focus* first; a buzz + notification at each phase end
+- **Streaks** (🔥 frog days in a row, days under your screen-time goal) and a **daily screen-time goal**
+  on the ⏱ chip (amber at 80 %, red above)
+- **Evening review** from 19:00: tasks, focus, screen time vs. average, top apps — then *Plan tomorrow*
+  (tomorrow's frog + important tasks land in Today at midnight)
+- **Quick capture** from search: *Add as task* or *Focus 25 min* for whatever you typed; a *Later* inbox
+- **Wind-down** time: calm banner, no screen-time numbers, distracting apps always get the breathing pause
+- Speed: baseline profile installed with the APK, icon memory cache, fewer recompositions while swiping
 - **Focus mode** (home page): for 30 min, 1 h or 2 h every app on *Allow* also goes to the
   summary (favorites, calls and alarms still come through); when it ends, the summary is released
 - **Summary screen**: grouped by app, *Show more* for busy apps, swipe an app or a single message

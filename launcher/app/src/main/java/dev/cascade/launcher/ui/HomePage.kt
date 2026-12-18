@@ -69,9 +69,13 @@ internal fun HomePage(
     onOpenQuick: () -> Unit,
     onChangeQuick: () -> Unit,
     onOpenDigest: () -> Unit,
-    onStartFocus: (Int) -> Unit,
-    onStopFocus: () -> Unit,
+    /** Opens a layer (review, inbox, …). */
+    onOpen: (Overlay) -> Unit,
 ) {
+    // Re-checked every minute, so the evening card and wind-down appear on time.
+    val minute = rememberMinuteOfDay()
+    val windDown = state.settings.windDownAt(minute)
+    val evening = state.settings.eveningReview && minute >= EVENING_HOUR * 60
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(bottom = 112.dp)) {
             item(key = "clock") {
@@ -86,10 +90,21 @@ internal fun HomePage(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (state.digest.delivered.isNotEmpty()) DigestChip(state.digest.delivered.size, onOpenDigest)
-                    FocusControl(state.settings.focusUntil, onStartFocus, onStopFocus)
-                    if (state.usageAccess) {
-                        Pill("⏱ " + formatDuration((state.usage.values.sum() / 60_000L).toInt()), onClick = onOpenUsage)
+                    FocusChip(state.settings, edits)
+                    // Hidden at wind-down time: no numbers before sleep.
+                    if (state.usageAccess && !windDown) {
+                        ScreenTimeChip((state.usage.values.sum() / 60_000L).toInt(), state.settings.screenGoal, onOpenUsage)
                     }
+                }
+            }
+            if (windDown) {
+                item(key = "winddown") {
+                    WindDownBanner(state.settings.windDownEnd, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+                }
+            }
+            state.settings.focusSession?.let { session ->
+                item(key = "focus") {
+                    FocusSessionCard(session, edits, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
                 }
             }
             if (state.settings.showGoals) {
@@ -101,10 +116,19 @@ internal fun HomePage(
                         TodayCard(
                             goals = state.settings.goalsFor(todayIso()),
                             edits = edits,
-                            focusActive = state.settings.focusUntil > LocalClock.current(),
+                            focusActive = state.settings.focusSession != null || state.settings.focusUntil > LocalClock.current(),
                             modifier = cardModifier,
+                            frogStreak = frogStreak(state),
+                            inboxCount = state.settings.inbox.size,
+                            onOpenInbox = { onOpen(Overlay.Inbox) },
+                            focusMinutes = state.settings.focusPreset.focusMin,
                         )
                     }
+                }
+            }
+            if (evening) {
+                item(key = "review") {
+                    EveningCard({ onOpen(Overlay.Review) }, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
                 }
             }
             if (state.loaded && state.homeItems.isEmpty()) {
@@ -161,41 +185,6 @@ private fun DigestChip(count: Int, onClick: () -> Unit) {
         Text(stringResource(R.string.digest_chip, count), style = TextStyle(color = Ink, fontSize = 14.sp))
     }
 }
-
-/**
- * Focus mode: for a while, every app on Allow goes to the summary too (favorites, calls and
- * alarms still come through). When it ends, the held-back notifications are released.
- */
-@Composable
-private fun FocusControl(focusUntil: Long, onStart: (Int) -> Unit, onStop: () -> Unit) {
-    val clock = LocalClock.current
-    var now by remember { mutableLongStateOf(clock()) }
-    LaunchedEffect(focusUntil) {
-        while (true) {
-            now = clock()
-            if (focusUntil <= now) break
-            delay((focusUntil - now).coerceAtMost(30_000))
-        }
-    }
-    var choosing by remember { mutableStateOf(false) }
-    when {
-        focusUntil > now -> Pill(
-            stringResource(R.string.focus_until, formatTime(focusUntil)) + "  ✕",
-            selected = true,
-            onClick = onStop,
-        )
-        choosing -> {
-            listOf(30 to "30 min", 60 to "1 h", 120 to "2 h").forEach { (minutes, label) ->
-                Pill(label) { choosing = false; onStart(minutes) }
-            }
-            Pill("✕") { choosing = false }
-        }
-        else -> Pill(stringResource(R.string.focus)) { choosing = true }
-    }
-}
-
-private fun formatTime(millis: Long): String =
-    java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(millis))
 
 /** Round button bottom-right: tap opens the quick widget (e.g. a calendar), long-press changes it. */
 @OptIn(ExperimentalFoundationApi::class)

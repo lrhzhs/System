@@ -28,6 +28,16 @@ import dev.cascade.launcher.data.NotificationMode
 import dev.cascade.launcher.data.SettingsStore
 import dev.cascade.launcher.data.normalize
 import dev.cascade.launcher.notifications.DigestScheduler
+import dev.cascade.launcher.notifications.FocusScheduler
+import dev.cascade.launcher.data.FocusPreset
+import dev.cascade.launcher.data.FocusSession
+import dev.cascade.launcher.data.FocusPhase
+import dev.cascade.launcher.data.addToInbox
+import dev.cascade.launcher.data.addToPlan
+import dev.cascade.launcher.data.captureTask
+import dev.cascade.launcher.data.carryOverUndone
+import dev.cascade.launcher.data.endFocusSession
+import dev.cascade.launcher.data.withFrogDone
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -95,6 +105,8 @@ private data class Access(
     val usage: Boolean = false,
     val usageToday: UsageStats = UsageStats(),
     val usageHistory: List<Map<String, Long>> = emptyList(),
+    /** Day the history was read; it is re-read once a day for the streaks. */
+    val historyDate: String = "",
 )
 
 class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
@@ -349,8 +361,10 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
         val t = today()
         val current = s.goalsFor(t).toMutableList()
         if (index !in current.indices) return@edit s
-        current[index] = current[index].copy(done = !current[index].done)
-        s.copy(goals = current, goalsDate = t)
+        val g = current[index].copy(done = !current[index].done)
+        current[index] = g
+        val next = s.copy(goals = current, goalsDate = t)
+        if (g.frog) next.withFrogDone(t, g.done) else next
     }
 
     fun removeGoal(index: Int) = edit { s ->
@@ -392,6 +406,7 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     fun setAccess(listener: Boolean, post: Boolean) {
         access.update { it.copy(listener = listener, post = post) }
         refreshUsage()
+        settleFocus()
     }
 
     // ---- screen time / limits --------------------------------------------------------
@@ -404,9 +419,16 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             val granted = usageRepo.hasAccess()
             val today = if (granted) usageRepo.today() else UsageStats()
-            val history = if (granted && withHistory) usageRepo.history() else null
+            val day = today()
+            // The week is needed for the streaks on home too: read it at least once a day.
+            val history = if (granted && (withHistory || access.value.historyDate != day)) usageRepo.history() else null
             access.update {
-                it.copy(usage = granted, usageToday = today, usageHistory = history ?: it.usageHistory.takeIf { granted }.orEmpty())
+                it.copy(
+                    usage = granted,
+                    usageToday = today,
+                    usageHistory = history ?: it.usageHistory.takeIf { granted }.orEmpty(),
+                    historyDate = if (history != null) day else it.historyDate,
+                )
             }
         }
     }
@@ -421,6 +443,87 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
         val current = if (s.extraDate == t) s.extraMinutes else emptyMap()
         s.copy(extraMinutes = current + (packageName to (current[packageName] ?: 0) + minutes), extraDate = t)
     }
+
+    // ---- 3.0 productivity: focus sessions, plan, inbox, goals ---------------------------
+
+    /** Starts a focus session (Pomodoro) for [task]; [preset] null = the one from settings. */
+    fun startFocusSession(task: String, preset: FocusPreset?) = editFocus { s ->
+        val now = System.currentTimeMillis()
+        val p = preset ?: s.focusPreset
+        val ended = s.endFocusSession(now, today())
+        ended.copy(
+            focusSession = FocusSession(now, p.focusMin, p.breakMin, s.focusRounds, task.trim().take(80)),
+            focusUntil = 0,
+            focusPreset = p,
+        )
+    }
+
+    fun pauseFocusSession() = editFocus { s -> s.copy(focusSession = s.focusSession?.pause(System.currentTimeMillis())) }
+
+    fun resumeFocusSession() = editFocus { s -> s.copy(focusSession = s.focusSession?.resume(System.currentTimeMillis())) }
+
+    /** Stops the session, books the focus time and shows what was held back. */
+    fun stopFocusSession() {
+        viewModelScope.launch {
+            settings.update { it.endFocusSession(System.currentTimeMillis(), today()).copy(focusUntil = 0) }
+            digestStore.deliver()
+            FocusScheduler.cancelNotification(app)
+            FocusScheduler.reschedule(app)
+            DigestScheduler.reschedule(app)
+        }
+    }
+
+    /** A session whose last phase ended while the launcher was away is booked on return. */
+    private fun settleFocus() {
+        viewModelScope.launch {
+            val s = settings.data.first()
+            val now = System.currentTimeMillis()
+            if (s.focusSession?.phaseAt(now)?.kind == FocusPhase.Kind.DONE) {
+                settings.update { it.endFocusSession(now, today()) }
+                digestStore.deliver()
+                FocusScheduler.reschedule(app)
+            }
+        }
+    }
+
+    fun setFocusPreset(preset: FocusPreset) = edit { it.copy(focusPreset = preset) }
+
+    fun setFocusRounds(rounds: Int) = edit { it.copy(focusRounds = rounds.coerceIn(1, 12)) }
+
+    fun setScreenGoal(minutes: Int) = edit { it.copy(screenGoal = minutes.coerceAtLeast(0)) }
+
+    /** Wind-down from [start] to [end] (minutes of the day); start -1 = off. */
+    fun setWindDown(start: Int, end: Int) = edit { it.copy(windDownStart = start, windDownEnd = end) }
+
+    fun setEveningReview(on: Boolean) = edit { it.copy(eveningReview = on) }
+
+    /** From search: next free Today slot, else the "Später" inbox. */
+    fun captureTask(text: String) = edit { s -> s.captureTask(text, today(), MAX_IMPORTANT).first }
+
+    fun addToInbox(text: String) = edit { it.addToInbox(text) }
+
+    fun removeInbox(index: Int) = edit { s -> s.copy(inbox = s.inbox.filterIndexed { i, _ -> i != index }) }
+
+    /** Moves an inbox item into today (frog or important) if there is room. */
+    fun promoteInbox(index: Int, frog: Boolean) = edit { s ->
+        val text = s.inbox.getOrNull(index) ?: return@edit s
+        val t = today()
+        val current = s.goalsFor(t)
+        val full = if (frog) current.any { it.frog } else current.count { !it.frog } >= MAX_IMPORTANT
+        if (full) s
+        else s.copy(goals = current + Goal(text, frog = frog), goalsDate = t, inbox = s.inbox.filterIndexed { i, _ -> i != index })
+    }
+
+    private fun tomorrow() = java.time.LocalDate.now().plusDays(1).toString()
+
+    fun addPlan(text: String, frog: Boolean) = edit { it.addToPlan(text, frog, tomorrow(), MAX_IMPORTANT) }
+
+    fun removePlan(index: Int) = edit { s ->
+        val plan = s.planFor(tomorrow())
+        if (index !in plan.indices) s else s.copy(plan = plan.filterIndexed { i, _ -> i != index }, planDate = tomorrow())
+    }
+
+    fun carryOverUndone() = edit { it.carryOverUndone(today(), tomorrow(), MAX_IMPORTANT) }
 
     fun requestDigest() {
         _digestRequested.value = true
@@ -446,6 +549,14 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private fun edit(transform: (LauncherSettings) -> LauncherSettings) {
         viewModelScope.launch { settings.update(transform) }
+    }
+
+    private fun editFocus(transform: (LauncherSettings) -> LauncherSettings) {
+        viewModelScope.launch {
+            settings.update(transform)
+            FocusScheduler.reschedule(app)
+            DigestScheduler.reschedule(app)
+        }
     }
 
     private fun editAndReschedule(transform: (LauncherSettings) -> LauncherSettings) {

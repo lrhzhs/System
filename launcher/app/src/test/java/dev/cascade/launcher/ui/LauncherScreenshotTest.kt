@@ -11,6 +11,8 @@ import dev.cascade.launcher.data.IconStyle
 import dev.cascade.launcher.data.TextSize
 import dev.cascade.launcher.data.Scene
 import dev.cascade.launcher.data.Goal
+import dev.cascade.launcher.data.FocusPreset
+import dev.cascade.launcher.data.FocusSession
 import dev.cascade.launcher.data.WidgetSlot
 import dev.cascade.launcher.scene.STILL_TIME
 import org.junit.Assume
@@ -207,6 +209,22 @@ class LauncherScreenshotTest {
         override fun recordResisted() {}
         override fun setUsageLimit(packageName: String, minutes: Int) {}
         override fun addExtraMinutes(packageName: String, minutes: Int) {}
+        override fun startFocusSession(task: String, preset: FocusPreset?) {}
+        override fun pauseFocusSession() {}
+        override fun resumeFocusSession() {}
+        override fun stopFocusSession() {}
+        override fun setFocusPreset(preset: FocusPreset) {}
+        override fun setFocusRounds(rounds: Int) {}
+        override fun setScreenGoal(minutes: Int) {}
+        override fun setWindDown(start: Int, end: Int) {}
+        override fun setEveningReview(on: Boolean) {}
+        override fun captureTask(text: String) {}
+        override fun addToInbox(text: String) {}
+        override fun removeInbox(index: Int) {}
+        override fun promoteInbox(index: Int, frog: Boolean) {}
+        override fun addPlan(text: String, frog: Boolean) {}
+        override fun removePlan(index: Int) {}
+        override fun carryOverUndone() {}
     }
 
     /** Stand-ins for other apps' widgets (layoutlib can't host real ones). */
@@ -246,6 +264,7 @@ class LauncherScreenshotTest {
         wallpaper: Boolean = false,
         sceneTime: Float? = STILL_TIME,
         name: String? = null,
+        clock: Long = FIXED_NOW,
     ) {
         paparazzi.snapshot(name) {
             // Stand-in for the phone's wallpaper (only visible with the Wallpaper theme).
@@ -255,7 +274,7 @@ class LauncherScreenshotTest {
                     else Brush.linearGradient(listOf(Color.Black, Color.Black)),
                 ),
             ) {
-                androidx.compose.runtime.CompositionLocalProvider(LocalClock provides { FIXED_NOW }, LocalStill provides true) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalClock provides { clock }, LocalStill provides true) {
                 LauncherContent(
                     state = state,
                     query = query,
@@ -554,6 +573,94 @@ class LauncherScreenshotTest {
 
     @Test
     fun appearanceAccent() = shot(sceneState(Scene.AUTUMN), overlay = Overlay.Settings(SettingsPage.BACKGROUND))
+
+    // 3.0 productivity
+
+    private fun at(hour: Int, minute: Int): Long = java.time.LocalDateTime.of(2026, 12, 8, hour, minute)
+        .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    /** Screen time, goals half done, a frog streak and some focus already today. */
+    private fun productiveState(): UiState = usageState().let {
+        it.copy(
+            settings = it.settings.copy(
+                frogDays = setOf("2026-12-05", "2026-12-06", "2026-12-07"),
+                screenGoal = 240,
+                inbox = listOf("Book dentist", "Gift for Leo"),
+                focusLog = mapOf(today to 50),
+                focusRoundsLog = mapOf(today to 2),
+                resistedCount = 4,
+                resistedDate = today,
+            ),
+        )
+    }
+
+    @Test
+    fun focusRingHome() = shot(
+        productiveState().let {
+            it.copy(
+                settings = it.settings.copy(
+                    focusSession = FocusSession(FIXED_NOW - (37 * 60_000L + 30_000L), 25, 5, 4, "Finish the tax report"),
+                ),
+            )
+        },
+    )
+
+    @Test
+    fun focusBreakPaused() = shot(
+        productiveState().let {
+            it.copy(
+                settings = it.settings.copy(
+                    focusSession = FocusSession(FIXED_NOW - 27 * 60_000L, 25, 5, 4, "", pausedAt = FIXED_NOW - 60_000L),
+                    screenGoal = 150,
+                ),
+            )
+        },
+    )
+
+    @Test
+    fun focusBlock() = shot(
+        productiveState().let {
+            it.copy(settings = it.settings.copy(focusSession = FocusSession(FIXED_NOW - 12 * 60_000L, 25, 5, 4, "Finish the tax report")))
+        },
+        overlay = Overlay.FocusBlock(app("Instagram")),
+    )
+
+    @Test
+    fun eveningHome() = shot(productiveState(), clock = at(19, 40))
+
+    @Test
+    fun eveningReview() = shot(
+        productiveState().let {
+            it.copy(
+                settings = it.settings.copy(
+                    goals = listOf(Goal("Finish the tax report", done = true, frog = true), Goal("30 min reading", done = true), Goal("Call Mum")),
+                    frogDays = it.settings.frogDays + today,
+                    plan = listOf(Goal("Write chapter 2", frog = true)),
+                    planDate = "2026-12-09",
+                ),
+            )
+        },
+        overlay = Overlay.Review,
+        clock = at(21, 10),
+    )
+
+    @Test
+    fun searchCapture() = shot(fullState.copy(results = emptyList()), page = Pages.ALL_APPS, query = "buy birthday gift for Leo")
+
+    @Test
+    fun inbox() = shot(
+        productiveState().let { it.copy(settings = it.settings.copy(inbox = listOf("Book dentist", "Gift for Leo", "Read the climbing article", "Renew passport"))) },
+        overlay = Overlay.Inbox,
+    )
+
+    @Test
+    fun windDownHome() = shot(
+        productiveState().let { it.copy(settings = it.settings.copy(windDownStart = 22 * 60 + 30, windDownEnd = 6 * 60, scene = Scene.NIGHT, goals = emptyList())) },
+        clock = at(22, 45),
+    )
+
+    @Test
+    fun productivitySettings() = shot(productiveState(), overlay = Overlay.Settings(SettingsPage.PRODUCTIVITY))
 
     private companion object {
         const val FRAMES = 48
