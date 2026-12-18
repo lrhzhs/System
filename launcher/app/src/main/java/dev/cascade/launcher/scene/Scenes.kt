@@ -37,6 +37,9 @@ object Scenes {
         Scene.DESERT -> DesertScene()
         Scene.CITY -> CityScene()
         Scene.NEBULA -> NebulaScene()
+        Scene.AUTUMN -> AutumnScene()
+        Scene.LAVENDER -> LavenderScene()
+        Scene.UNDERWATER -> UnderwaterScene()
     }
 }
 
@@ -1022,5 +1025,374 @@ internal class NebulaScene : BaseScene() {
         near.draw(canvas, w, h * 1.5f, t, density * 1.4f, brightness = 0.6f)
         canvas.restore()
         scrims(canvas, top = 0x20, bottom = 0x50)
+    }
+}
+
+// ---- Herbst: autumn forest at golden hour, leaves tumbling down -------------------------
+
+/** Round-crowned broadleaf trees on a ridge, each in one of a few autumn colours. */
+internal class LeafTreeRow(
+    seed: Int,
+    private val ridge: Ridge,
+    private val count: Int,
+    private val minH: Float,
+    private val maxH: Float,
+    trunk: Int,
+    colors: IntArray,
+) {
+    private val rnd = Random(seed)
+    private val nx = FloatArray(count) { i -> -0.1f + (i + rnd.nextFloat() * 0.7f) * 1.2f / count }
+    private val size = FloatArray(count) { minH + rnd.nextFloat() * (maxH - minH) }
+    private val phase = FloatArray(count) { rnd.nextFloat() * TAU }
+    private val tint = IntArray(count) { rnd.nextInt(colors.size) }
+    private val paints = colors.map { fill(it) }
+    private val trunkPaint = fill(trunk)
+
+    fun draw(canvas: Canvas, w: Float, h: Float, t: Float, wind: Float) {
+        for (i in 0 until count) {
+            val x = nx[i] * w
+            val base = ridge.y(x, w, h) + h * 0.01f
+            val th = size[i] * h
+            val sway = wind * th * 0.03f * sin(t * 0.8f + phase[i])
+            canvas.drawRect(x - th * 0.025f, base - th * 0.55f, x + th * 0.025f, base, trunkPaint)
+            val p = paints[tint[i]]
+            val cx = x + sway
+            val cy = base - th * 0.66f
+            val r = th * 0.24f
+            canvas.drawCircle(cx - r * 0.7f, cy + r * 0.35f, r * 0.78f, p)
+            canvas.drawCircle(cx + r * 0.72f, cy + r * 0.3f, r * 0.8f, p)
+            canvas.drawCircle(cx, cy, r, p)
+            canvas.drawCircle(cx + sway * 0.3f, cy - r * 0.62f, r * 0.7f, p)
+        }
+    }
+}
+
+internal class AutumnScene : BaseScene() {
+    private val far = Ridge(111, base = 0.60f, amp = 0.10f, waves = 2)
+    private val hill3 = Ridge(112, base = 0.70f, amp = 0.05f)
+    private val hill2 = Ridge(113, base = 0.80f, amp = 0.05f)
+    private val hill1 = Ridge(114, base = 0.93f, amp = 0.04f)
+    private val trees3 = LeafTreeRow(115, hill3, 18, 0.07f, 0.10f, 0xFF5A3426.toInt(),
+        intArrayOf(0xFFB8643E.toInt(), 0xFFC98446.toInt(), 0xFFA04C34.toInt()))
+    private val trees2 = LeafTreeRow(116, hill2, 11, 0.11f, 0.16f, 0xFF3C1F18.toInt(),
+        intArrayOf(0xFFDB8530.toInt(), 0xFFB9462C.toInt(), 0xFFE3AA38.toInt()))
+    private val trees1 = LeafTreeRow(117, hill1, 6, 0.20f, 0.27f, 0xFF1E0E0A.toInt(),
+        intArrayOf(0xFF5E2416.toInt(), 0xFF6E3214.toInt(), 0xFF4E1C12.toInt()))
+    private val fog = Fog(5, 118, 0.62f, 0.80f, 0xFFFFD9B0.toInt(), 0x28)
+    private val leaves = Fall(46, 119, speed = 0.032f, drift = 0.09f, minR = 2.6f, maxR = 5.2f, color = 0xFFE08A3A.toInt())
+    private val leafPaints = listOf(0xFFE8933A, 0xFFC4482C, 0xFFF0B640, 0xFF9E3B22).map { fill(it.toInt()) }
+    private val leafPath = Path()
+    private lateinit var sky: Paint
+    private lateinit var sunGlow: Paint
+    private val sun = fill(0xFFFFE6B8.toInt())
+    private lateinit var farPath: Path
+    private lateinit var hill3Path: Path
+    private lateinit var hill2Path: Path
+    private lateinit var hill1Path: Path
+    private val farPaint = fill(0xFF9A5C50.toInt())
+    private val hill3Paint = fill(0xFF6E3C30.toInt())
+    private val hill2Paint = fill(0xFF4A2418.toInt())
+    private val hill1Paint = fill(0xFF24120C.toInt())
+    private var density = 1f
+
+    override fun layout() {
+        density = w / 400f
+        sky = vertical(
+            0f to 0xFF2A1F3D.toInt(), 0.32f to 0xFF7B3F4C.toInt(), 0.55f to 0xFFE08A50.toInt(),
+            0.66f to 0xFFF6BC6E.toInt(), 1f to 0xFFF6BC6E.toInt(),
+        )
+        sunGlow = glow(w * 0.3f, h * 0.56f, w * 0.6f, 0xFFFFD8A0.toInt(), 0x9A)
+        farPath = far.path(w, h)
+        hill3Path = hill3.path(w, h)
+        hill2Path = hill2.path(w, h)
+        hill1Path = hill1.path(w, h)
+        resetScrims()
+    }
+
+    override fun render(canvas: Canvas, t: Float, p: Float) {
+        canvas.drawRect(0f, 0f, w, h, sky)
+        canvas.shift(p, 0.01f)
+        canvas.drawCircle(w * 0.3f, h * 0.56f, w * 0.6f, sunGlow)
+        canvas.drawCircle(w * 0.3f, h * 0.56f, w * 0.07f, sun)
+        canvas.restore()
+        canvas.shift(p, 0.025f); canvas.drawPath(farPath, farPaint); canvas.restore()
+        fog.draw(canvas, w, h, t)
+        canvas.shift(p, 0.045f)
+        canvas.drawPath(hill3Path, hill3Paint)
+        trees3.draw(canvas, w, h, t, wind = 0.5f)
+        canvas.restore()
+        canvas.shift(p, 0.07f)
+        canvas.drawPath(hill2Path, hill2Paint)
+        trees2.draw(canvas, w, h, t, wind = 0.7f)
+        canvas.restore()
+        canvas.shift(p, 0.1f)
+        canvas.drawPath(hill1Path, hill1Paint)
+        trees1.draw(canvas, w, h, t, wind = 0.9f)
+        canvas.restore()
+
+        // Leaves tumble: they spin and flip (the y-scale) as they fall.
+        leaves.forEach(w, h, t) { x, y, r, phase ->
+            val s = r * density
+            canvas.save()
+            canvas.translate(x, y)
+            canvas.rotate((t * 50f + phase * 57f) % 360f)
+            canvas.scale(1f, 0.35f + 0.65f * abs(sin(t * 1.7f + phase)))
+            leafPath.rewind()
+            leafPath.moveTo(-s * 1.5f, 0f)
+            leafPath.quadTo(0f, -s * 1.1f, s * 1.5f, 0f)
+            leafPath.quadTo(0f, s * 1.1f, -s * 1.5f, 0f)
+            canvas.drawPath(leafPath, leafPaints[((phase * 10).toInt() and 0x7FFFFFFF) % leafPaints.size])
+            canvas.restore()
+        }
+        scrims(canvas, top = 0x58, bottom = 0x88)
+    }
+}
+
+// ---- Lavendel: lavender field at sunset, butterflies ---------------------------------------
+
+internal class LavenderScene : BaseScene() {
+    private val far = Ridge(121, base = 0.60f, amp = 0.045f, waves = 2)
+    private val near = Ridge(122, base = 0.635f, amp = 0.025f, waves = 2)
+    private val rnd = Random(123)
+    private val stalks = 46
+    private val stalkX = FloatArray(stalks) { rnd.nextFloat() * 1.1f - 0.05f }
+    private val stalkH = FloatArray(stalks) { 0.12f + rnd.nextFloat() * 0.12f }
+    private val stalkPh = FloatArray(stalks) { rnd.nextFloat() * TAU }
+    private val butterflies = 5
+    private val bx = FloatArray(butterflies) { rnd.nextFloat() }
+    private val by = FloatArray(butterflies) { 0.68f + rnd.nextFloat() * 0.18f }
+    private val bph = FloatArray(butterflies) { rnd.nextFloat() * TAU }
+    private lateinit var sky: Paint
+    private lateinit var sunGlow: Paint
+    private lateinit var field: Paint
+    private val sun = fill(0xFFFFE3B0.toInt())
+    private lateinit var farPath: Path
+    private lateinit var nearPath: Path
+    private val farPaint = fill(0xFF6E4D8E.toInt())
+    private val nearPaint = fill(0xFF4C3270.toInt())
+    private val rowPaints = arrayOf(fill(0xFF9B6CD6.toInt()), fill(0xFF7C4EB8.toInt()))
+    private val bloomPaint = fill(0xFFB993F0.toInt())
+    private val stem = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xFF2F4A2C.toInt(); strokeCap = Paint.Cap.ROUND }
+    private val stalkBloom = arrayOf(fill(0xFFB48AEB.toInt()), fill(0xFF8F5DCC.toInt()))
+    private val wing = fill(0xFFFFEDB8.toInt())
+    private val rowPath = Path()
+    private var horizon = 0f
+    private var density = 1f
+
+    override fun layout() {
+        density = w / 400f
+        horizon = h * 0.64f
+        sky = vertical(
+            0f to 0xFF1D1A48.toInt(), 0.3f to 0xFF5A3C88.toInt(), 0.5f to 0xFFE3828C.toInt(),
+            0.62f to 0xFFFAC68C.toInt(), 1f to 0xFFFAC68C.toInt(),
+        )
+        sunGlow = glow(w * 0.5f, h * 0.55f, w * 0.6f, 0xFFFFD6A8.toInt(), 0xA0)
+        field = vertical(0f to 0xFF4A3070.toInt(), 1f to 0xFF1C1030.toInt(), from = horizon, to = h)
+        farPath = far.path(w, h)
+        nearPath = near.path(w, h)
+        resetScrims()
+    }
+
+    override fun render(canvas: Canvas, t: Float, p: Float) {
+        canvas.drawRect(0f, 0f, w, h, sky)
+        canvas.shift(p, 0.01f)
+        canvas.drawCircle(w * 0.5f, h * 0.55f, w * 0.6f, sunGlow)
+        canvas.drawCircle(w * 0.5f, h * 0.555f, w * 0.085f, sun)
+        canvas.restore()
+        canvas.shift(p, 0.02f); canvas.drawPath(farPath, farPaint); canvas.restore()
+        canvas.shift(p, 0.03f); canvas.drawPath(nearPath, nearPaint); canvas.restore()
+
+        // Field: rows of lavender running to a vanishing point on the horizon.
+        canvas.drawRect(-w, horizon, 2 * w, h, field)
+        canvas.shift(p, 0.06f)
+        val vx = w * 0.5f
+        val rows = 13
+        for (i in 0 until rows) {
+            val bx = (-1.6f + i * 4.2f / (rows - 1)) * w
+            val half = w * 0.07f
+            rowPath.rewind()
+            rowPath.moveTo(vx - w * 0.004f + (bx - vx) * 0.02f, horizon)
+            rowPath.lineTo(vx + w * 0.004f + (bx - vx) * 0.02f, horizon)
+            rowPath.lineTo(bx + half, h)
+            rowPath.lineTo(bx - half, h)
+            rowPath.close()
+            canvas.drawPath(rowPath, rowPaints[i % 2])
+            // Bloom texture, denser and bigger towards the front.
+            for (k in 1..9) {
+                val f = (k / 9f).let { it * it }
+                val y = horizon + (h - horizon) * f
+                val x = vx + (bx - vx) * (0.02f + 0.98f * f) + sin(t * 1.2f + i + k) * 1.5f * density * f
+                canvas.drawCircle(x, y, (1f + 5f * f) * density, bloomPaint)
+            }
+        }
+        canvas.restore()
+
+        // Foreground stalks swaying in the evening breeze.
+        canvas.shift(p, 0.12f)
+        for (i in 0 until stalks) {
+            val x = stalkX[i] * w
+            val top = h * (1f - stalkH[i])
+            val sway = sin(t * 1.1f + stalkPh[i]) * w * 0.012f
+            stem.strokeWidth = 2f * density
+            canvas.drawLine(x, h, x + sway, top, stem)
+            val bloom = stalkBloom[i % 2]
+            for (k in 0 until 5) {
+                val f = k / 5f
+                canvas.drawCircle(x + sway * (1f - f * 0.1f), top + f * h * 0.035f, (3.2f - k * 0.25f) * density, bloom)
+            }
+        }
+        canvas.restore()
+
+        // Butterflies on lazy figure-eights; wings flap by squashing their width.
+        canvas.shift(p, 0.09f)
+        for (i in 0 until butterflies) {
+            val a = t * 0.18f + bph[i]
+            val x = (bx[i] + 0.18f * sin(a) + 0.02f * t) % 1.1f * w
+            val y = h * by[i] + h * 0.03f * sin(a * 2f)
+            val flap = 0.25f + 0.75f * abs(sin(t * 9f + bph[i] * 3f))
+            val s = 5f * density
+            canvas.save()
+            canvas.translate(x, y)
+            canvas.scale(flap, 1f)
+            canvas.drawOval(-s * 1.6f, -s, 0f, s * 0.3f, wing)
+            canvas.drawOval(0f, -s, s * 1.6f, s * 0.3f, wing)
+            canvas.restore()
+        }
+        canvas.restore()
+        scrims(canvas, top = 0x58, bottom = 0x80)
+    }
+}
+
+// ---- Unterwasser: light rays, kelp, fish and rising bubbles ---------------------------------
+
+internal class UnderwaterScene : BaseScene() {
+    private val rnd = Random(131)
+    private val rays = 7
+    private val rayX = FloatArray(rays) { 0.05f + it * 0.15f + rnd.nextFloat() * 0.06f }
+    private val rayW = FloatArray(rays) { 0.04f + rnd.nextFloat() * 0.05f }
+    private val rayPh = FloatArray(rays) { rnd.nextFloat() * TAU }
+    private val kelp = 11
+    private val kelpX = FloatArray(kelp) { rnd.nextFloat() * 1.1f - 0.05f }
+    private val kelpH = FloatArray(kelp) { 0.22f + rnd.nextFloat() * 0.25f }
+    private val kelpPh = FloatArray(kelp) { rnd.nextFloat() * TAU }
+    private val fish = 16
+    private val fishX = FloatArray(fish) { rnd.nextFloat() }
+    private val fishY = FloatArray(fish) { 0.42f + rnd.nextFloat() * 0.38f }
+    private val fishS = FloatArray(fish) { 0.5f + rnd.nextFloat() * 0.8f }
+    private val fishV = FloatArray(fish) { (0.012f + rnd.nextFloat() * 0.02f) * if (it % 3 == 0) -1f else 1f }
+    private val bubbles = 34
+    private val bubX = FloatArray(bubbles) { rnd.nextFloat() }
+    private val bubY = FloatArray(bubbles) { rnd.nextFloat() }
+    private val bubR = FloatArray(bubbles) { 1.2f + rnd.nextFloat() * rnd.nextFloat() * 4f }
+    private lateinit var water: Paint
+    private lateinit var ray: Paint
+    private lateinit var floorPath: Path
+    private lateinit var rockPath: Path
+    private val floorPaint = fill(0xFF2F4650.toInt())
+    private val rockPaint = fill(0xFF123447.toInt())
+    private val far = Ridge(132, base = 0.86f, amp = 0.08f, peaky = true)
+    private val floor = Ridge(133, base = 0.95f, amp = 0.03f)
+    private val kelpPaints = arrayOf(
+        Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xFF1F6A48.toInt(); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND },
+        Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xFF2E8A55.toInt(); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND },
+    )
+    private val fishFar = fill(0xFF0D3550.toInt())
+    private val fishGold = fill(0xFFFFA45C.toInt())
+    private val bubble = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xB0D8F6FF.toInt() }
+    private lateinit var surfaceGlow: Paint
+    private val path = Path()
+    private var density = 1f
+
+    override fun layout() {
+        density = w / 400f
+        water = vertical(
+            0f to 0xFF35B3C4.toInt(), 0.22f to 0xFF15758F.toInt(), 0.6f to 0xFF0A3E5E.toInt(), 1f to 0xFF051A2C.toInt(),
+        )
+        ray = vertical(0f to 0x55E8FFFF, 1f to 0x00E8FFFF, from = 0f, to = h * 0.8f)
+        surfaceGlow = glow(w * 0.55f, -h * 0.08f, w * 0.9f, 0xFFDFFFFF.toInt(), 0x70)
+        rockPath = far.path(w, h)
+        floorPath = floor.path(w, h)
+        resetScrims()
+    }
+
+    override fun render(canvas: Canvas, t: Float, p: Float) {
+        canvas.drawRect(0f, 0f, w, h, water)
+
+        // Bright water surface far above, breathing slowly.
+        canvas.shift(p, 0.01f)
+        surfaceGlow.alpha = (200 + 55 * sin(t * 0.4f)).toInt()
+        canvas.drawCircle(w * 0.55f, -h * 0.08f, w * 0.9f, surfaceGlow)
+        // Light rays fanning down and swaying slowly.
+        for (i in 0 until rays) {
+            val top = rayX[i] * w
+            val sway = sin(t * 0.25f + rayPh[i]) * w * 0.06f
+            val half = rayW[i] * w
+            ray.alpha = (150 + 105 * sin(t * 0.5f + rayPh[i])).toInt().coerceIn(40, 255)
+            path.rewind()
+            path.moveTo(top - half * 0.4f, 0f)
+            path.lineTo(top + half * 0.4f, 0f)
+            path.lineTo(top + sway + half * 2.2f, h * 0.8f)
+            path.lineTo(top + sway - half * 2.2f, h * 0.8f)
+            path.close()
+            canvas.drawPath(path, ray)
+        }
+        canvas.restore()
+
+        canvas.shift(p, 0.03f); canvas.drawPath(rockPath, rockPaint); canvas.restore()
+
+        // Fish: far ones are dark silhouettes, a few golden ones nearer.
+        canvas.shift(p, 0.05f)
+        for (i in 0 until fish) {
+            val dir = if (fishV[i] < 0) -1f else 1f
+            val nx = ((fishX[i] + t * fishV[i]) % 1.3f + 1.3f) % 1.3f - 0.15f
+            val x = nx * w
+            val y = fishY[i] * h + sin(t * 0.9f + i) * h * 0.008f
+            val s = fishS[i] * 7f * density
+            val paint = if (i % 5 == 0) fishGold else fishFar
+            val wag = sin(t * 6f + i) * s * 0.25f
+            canvas.save()
+            canvas.translate(x, y)
+            canvas.scale(dir, 1f)
+            canvas.drawOval(-s * 1.4f, -s * 0.55f, s * 1.4f, s * 0.55f, paint)
+            path.rewind()
+            path.moveTo(-s * 1.2f, 0f)
+            path.lineTo(-s * 2.2f, -s * 0.7f + wag)
+            path.lineTo(-s * 2.2f, s * 0.7f + wag)
+            path.close()
+            canvas.drawPath(path, paint)
+            canvas.restore()
+        }
+        canvas.restore()
+
+        // Kelp: tall wavy stalks rooted in the sand.
+        canvas.shift(p, 0.08f)
+        canvas.drawPath(floorPath, floorPaint)
+        for (i in 0 until kelp) {
+            val x0 = kelpX[i] * w
+            val height = kelpH[i] * h
+            val paint = kelpPaints[i % 2]
+            paint.strokeWidth = (5f + (i % 3) * 1.5f) * density
+            path.rewind()
+            path.moveTo(x0, h)
+            val steps = 12
+            for (k in 1..steps) {
+                val f = k / steps.toFloat()
+                val x = x0 + sin(f * 4f + t * 1.1f + kelpPh[i]) * w * 0.025f * f
+                path.lineTo(x, h - height * f)
+            }
+            canvas.drawPath(path, paint)
+        }
+        canvas.restore()
+
+        // Bubbles rising and wobbling.
+        canvas.shift(p, 0.11f)
+        bubble.strokeWidth = 1.2f * density
+        for (i in 0 until bubbles) {
+            val y = (1.05f - ((bubY[i] + t * (0.03f + bubR[i] * 0.006f)) % 1.1f)) * h
+            val x = bubX[i] * w + sin(t * 2f + i) * 4f * density
+            canvas.drawCircle(x, y, bubR[i] * density, bubble)
+        }
+        canvas.restore()
+        scrims(canvas, top = 0x48, bottom = 0x70)
     }
 }

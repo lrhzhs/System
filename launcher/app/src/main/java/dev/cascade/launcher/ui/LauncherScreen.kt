@@ -39,6 +39,15 @@ import dev.cascade.launcher.R
 import androidx.compose.ui.res.stringResource
 import dev.cascade.launcher.scene.SceneBackground
 import androidx.compose.animation.AnimatedContent
+import android.os.SystemClock
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -105,6 +114,7 @@ interface LauncherEdits {
     fun removeGoal(index: Int)
     fun setShowGoals(show: Boolean)
     fun setRailLeft(left: Boolean)
+    fun setSceneAccent(on: Boolean)
     fun toggleMindful(packageName: String)
     fun recordResisted()
     fun setUsageLimit(packageName: String, minutes: Int)
@@ -210,6 +220,7 @@ fun LauncherScreen(
             override fun removeGoal(index: Int) = vm.removeGoal(index)
             override fun setShowGoals(show: Boolean) = vm.setShowGoals(show)
             override fun setRailLeft(left: Boolean) = vm.setRailLeft(left)
+            override fun setSceneAccent(on: Boolean) = vm.setSceneAccent(on)
             override fun toggleMindful(packageName: String) = vm.toggleMindful(packageName)
             override fun recordResisted() = vm.recordResisted()
             override fun setUsageLimit(packageName: String, minutes: Int) = vm.setUsageLimit(packageName, minutes)
@@ -281,7 +292,7 @@ fun LauncherContent(
     initialActiveLetter: String? = null,
     sceneTime: Float? = null,
 ) {
-    CascadeTheme(state.settings.theme, state.settings.scene, state.settings.iconStyle, state.settings.textSize) {
+    CascadeTheme(state.settings.theme, state.settings.scene, state.settings.iconStyle, state.settings.textSize, state.settings.sceneAccent) {
         LauncherLayers(
             state, query, onQueryChange, loadIcon, actions, edits, widgets, pagerState,
             overlay, onOverlayChange, battery, allAppsListState, initialActiveLetter, sceneTime,
@@ -359,6 +370,26 @@ private fun LauncherLayers(
     val pageOffset = { (pagerState.currentPage - Pages.HOME) + pagerState.currentPageOffsetFraction }
     val sceneCovered = overlay != null && overlay !is Overlay.QuickWidget && overlay !is Overlay.Mindful
 
+    // Home items stagger in when the home page comes back into view (swiping back, or
+    // returning from an app with the Home button).
+    var entrance by remember { mutableStateOf(EntranceSignal(SystemClock.uptimeMillis())) }
+    fun signalEntrance() {
+        val now = SystemClock.uptimeMillis()
+        if (now - entrance.at > 600) entrance = EntranceSignal(now)
+    }
+    LaunchedEffect(pagerState) {
+        var last = pagerState.settledPage
+        snapshotFlow { pagerState.settledPage }.collect { page ->
+            if (page == Pages.HOME && last != Pages.HOME) signalEntrance()
+            last = page
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        if (pagerState.currentPage == Pages.HOME) signalEntrance()
+    }
+    val folderOrigins = remember { FolderOrigins() }
+
+    CompositionLocalProvider(LocalEntrance provides entrance, LocalFolderOrigins provides folderOrigins) {
     Box(
         Modifier
             .fillMaxSize()
@@ -428,15 +459,18 @@ private fun LauncherLayers(
         }
 
         PageDots(
-            current = pagerState.currentPage,
-            modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 6.dp),
+            position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
+            modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp),
         )
 
         AnimatedContent(
             targetState = overlay,
             contentKey = { it?.let { o -> o::class } },
             transitionSpec = {
-                (fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 16 }) togetherWith fadeOut(tween(150))
+                // Popups that grow out of something on their own only fade in from here.
+                val self = targetState is Overlay.Folder || initialState is Overlay.Folder ||
+                    targetState == null && initialState is Overlay.QuickWidget
+                with(Motion) { overlay(selfAnimated = self) }
             },
             label = "overlay",
         ) { o ->
@@ -525,20 +559,41 @@ private fun LauncherLayers(
             }
         }
     }
+    }
 }
 
-/** Three small dots: where am I (widgets · home · all apps). */
+/**
+ * Where am I (widgets · home · all apps): small dots with a pill on the current page. While
+ * you swipe, the pill follows the finger and stretches across to the next dot like a worm.
+ * Only the draw phase reads [position], so swiping never recomposes it.
+ */
 @Composable
-private fun PageDots(current: Int, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun PageDots(position: () -> Float, modifier: Modifier = Modifier) {
+    val ink = Ink
+    val shadowed = LocalPalette.current.shadowed
+    val step = 14.dp
+    val pill = 18.dp
+    val dot = 6.dp
+    Canvas(modifier.size(width = step * (Pages.COUNT - 1) + pill, height = dot)) {
+        val stepPx = step.toPx()
+        val r = dot.toPx() / 2f
+        val half = pill.toPx() / 2f
+        val center = { i: Float -> half + i * stepPx }
         repeat(Pages.COUNT) { i ->
-            val width by animateDpAsState(if (i == current) 18.dp else 6.dp, label = "dot")
-            Box(
-                Modifier
-                    .size(width = width, height = 6.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Ink.copy(alpha = if (i == current) 0.85f else 0.35f)),
-            )
+            if (shadowed) drawCircle(Color.Black.copy(alpha = 0.25f), r + 1.5f, Offset(center(i.toFloat()), r))
+            drawCircle(ink.copy(alpha = 0.35f), r, Offset(center(i.toFloat()), r))
         }
+        val p = position().coerceIn(0f, (Pages.COUNT - 1).toFloat())
+        val base = kotlin.math.floor(p)
+        val f = p - base
+        // The head runs ahead in the first half of the swipe, the tail catches up in the second.
+        val head = base + (2f * f).coerceAtMost(1f)
+        val tail = base + (2f * f - 1f).coerceAtLeast(0f)
+        drawRoundRect(
+            color = ink.copy(alpha = 0.9f),
+            topLeft = Offset(center(tail) - half, 0f),
+            size = Size(center(head) - center(tail) + 2 * half, 2 * r),
+            cornerRadius = CornerRadius(r, r),
+        )
     }
 }

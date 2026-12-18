@@ -1,6 +1,12 @@
 package dev.cascade.launcher.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -69,11 +75,13 @@ internal fun HomePage(
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(bottom = 112.dp)) {
             item(key = "clock") {
-                ClockHeader(battery = battery, onClick = actions::openClock, onLongClick = onOpenSettings)
+                Box(Modifier.entrance(0)) {
+                    ClockHeader(battery = battery, onClick = actions::openClock, onLongClick = onOpenSettings)
+                }
             }
             item(key = "chips") {
                 Row(
-                    Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
+                    Modifier.entrance(1).padding(start = 24.dp, end = 24.dp, bottom = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -86,7 +94,7 @@ internal fun HomePage(
             }
             if (state.settings.showGoals) {
                 item(key = "today") {
-                    val cardModifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                    val cardModifier = Modifier.entrance(2).padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
                     if (state.settings.todayWidget != 0) {
                         TodayWidgetCard(state.settings.todayWidget, widgets, onPickTodayWidget, cardModifier)
                     } else {
@@ -112,6 +120,7 @@ internal fun HomePage(
                         loadIcon = loadIcon,
                         onClick = { actions.launch(item.app) },
                         menu = menuFor(item.app, index),
+                        modifier = Modifier.entrance(3 + index),
                     )
                     is HomeItem.FolderItem -> FolderRow(
                         folder = item.folder,
@@ -122,6 +131,7 @@ internal fun HomePage(
                         onMoveUp = if (index > 0) ({ edits.moveHomeItem(item.key, -1) }) else null,
                         onMoveDown = if (index < state.homeItems.lastIndex) ({ edits.moveHomeItem(item.key, +1) }) else null,
                         onDissolve = { edits.deleteFolder(item.folder.id) },
+                        modifier = Modifier.entrance(3 + index),
                     )
                 }
             }
@@ -141,15 +151,14 @@ internal fun HomePage(
 private fun DigestChip(count: Int, onClick: () -> Unit) {
     Row(
         Modifier
-            .clip(RoundedCornerShape(50))
-            .background(Ink.copy(alpha = 0.10f))
+            .glass(RoundedCornerShape(50))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Default.Notifications, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(R.string.digest_chip, count), style = TextStyle(color = Ink, fontSize = 15.sp))
+        Icon(Icons.Default.Notifications, contentDescription = null, tint = Accent, modifier = Modifier.size(17.dp))
+        Spacer(Modifier.width(7.dp))
+        Text(stringResource(R.string.digest_chip, count), style = TextStyle(color = Ink, fontSize = 14.sp))
     }
 }
 
@@ -192,12 +201,21 @@ private fun formatTime(millis: Long): String =
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun QuickButton(onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
+    val haptics = LocalHapticFeedback.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.9f else 1f, Motion.press, label = "quick")
     Box(
         modifier
             .size(60.dp)
-            .clip(CircleShape)
-            .background(Ink.copy(alpha = if (LocalPalette.current.shadowed) 0.18f else 0.12f))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .glass(CircleShape, elevation = 8.dp)
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+                onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

@@ -115,8 +115,7 @@ internal fun WidgetCard(id: Int, heightDp: Int, widgets: WidgetController) {
         Modifier
             .fillMaxWidth()
             .height(heightDp.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(Ink.copy(alpha = 0.06f)),
+            .glass(RoundedCornerShape(22.dp)),
     ) {
         val widthDp = maxWidth.value.toInt()
         LaunchedEffect(id, widthDp, heightDp) { widgets.resize(id, widthDp, heightDp) }
@@ -170,8 +169,7 @@ internal fun QuickWidgetPopup(id: Int, widgets: WidgetController, onChange: () -
                 .align(Alignment.BottomEnd)
                 .padding(start = 16.dp, end = 16.dp, bottom = 96.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
-                .background(CardColor)
+                .glass(RoundedCornerShape(28.dp), strong = true, elevation = 20.dp)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 .padding(12.dp),
         ) {

@@ -10,8 +10,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -93,7 +104,7 @@ fun AppRow(
     // Rows sink in a little under the finger; feels more alive than a flat ripple.
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, spring(stiffness = Spring.StiffnessMediumLow), label = "press")
+    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, Motion.press, label = "press")
 
     Box(modifier) {
         Row(
@@ -157,35 +168,36 @@ fun AppRow(
             }
         }
 
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+        GlassMenu(expanded = menuOpen, onDismiss = { menuOpen = false }) {
             MenuItem(
                 if (menu.isFavorite) R.string.menu_remove_favorite else R.string.menu_add_favorite,
+                if (menu.isFavorite) Icons.Default.FavoriteBorder else Icons.Default.Favorite,
             ) { menuOpen = false; menu.onToggleFavorite() }
-            menu.onMoveUp?.let { MenuItem(R.string.menu_move_up) { menuOpen = false; it() } }
-            menu.onMoveDown?.let { MenuItem(R.string.menu_move_down) { menuOpen = false; it() } }
-            MenuItem(if (menu.isHidden) R.string.menu_unhide else R.string.menu_hide) {
-                menuOpen = false; menu.onToggleHidden()
-            }
-            menu.onToggleMindful?.let {
-                MenuItem(if (menu.isMindful) R.string.menu_mindful_off else R.string.menu_mindful_on) { menuOpen = false; it() }
-            }
+            menu.onMoveUp?.let { MenuItem(R.string.menu_move_up, Icons.Default.KeyboardArrowUp) { menuOpen = false; it() } }
+            menu.onMoveDown?.let { MenuItem(R.string.menu_move_down, Icons.Default.KeyboardArrowDown) { menuOpen = false; it() } }
             menu.onAddToFolder?.let { add ->
                 menu.folders.take(4).forEach { (id, name) ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.menu_add_to_folder, name.ifBlank { stringResource(R.string.folder_default_name) })) },
-                        onClick = { menuOpen = false; add(id) },
-                    )
+                    GlassMenuItem(
+                        stringResource(R.string.menu_add_to_folder, name.ifBlank { stringResource(R.string.folder_default_name) }),
+                        Icons.AutoMirrored.Filled.List,
+                    ) { menuOpen = false; add(id) }
                 }
-                MenuItem(R.string.menu_new_folder) { menuOpen = false; add(null) }
+                MenuItem(R.string.menu_new_folder, Icons.Default.Add) { menuOpen = false; add(null) }
             }
-            menu.onSetLimit?.let { MenuItem(R.string.menu_set_limit) { menuOpen = false; it() } }
-            MenuItem(R.string.menu_app_info) { menuOpen = false; menu.onAppInfo() }
-            menu.onUninstall?.let { MenuItem(R.string.menu_uninstall) { menuOpen = false; it() } }
+            menu.onToggleMindful?.let {
+                MenuItem(if (menu.isMindful) R.string.menu_mindful_off else R.string.menu_mindful_on, Icons.Default.Face) { menuOpen = false; it() }
+            }
+            menu.onSetLimit?.let { MenuItem(R.string.menu_set_limit, Icons.Default.DateRange) { menuOpen = false; it() } }
+            MenuItem(if (menu.isHidden) R.string.menu_unhide else R.string.menu_hide, Icons.Default.Lock) {
+                menuOpen = false; menu.onToggleHidden()
+            }
+            MenuItem(R.string.menu_app_info, Icons.Default.Info) { menuOpen = false; menu.onAppInfo() }
+            menu.onUninstall?.let { MenuItem(R.string.menu_uninstall, Icons.Default.Delete, danger = true) { menuOpen = false; it() } }
         }
     }
 }
 
 @Composable
-private fun MenuItem(label: Int, onClick: () -> Unit) {
-    DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = onClick)
+private fun MenuItem(label: Int, icon: ImageVector, danger: Boolean = false, onClick: () -> Unit) {
+    GlassMenuItem(stringResource(label), icon, danger, onClick)
 }

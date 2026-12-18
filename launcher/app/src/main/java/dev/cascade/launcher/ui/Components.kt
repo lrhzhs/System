@@ -6,7 +6,33 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.text.format.DateFormat
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.key
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -112,28 +138,73 @@ fun ClockHeader(battery: BatteryInfo?, onClick: () -> Unit, onLongClick: () -> U
         val locale = Locale.getDefault()
         SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale).format(Date(now))
     }
+    val haptics = LocalHapticFeedback.current
     Column(
         Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(start = 24.dp, end = 24.dp, top = 56.dp, bottom = 28.dp),
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+                onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() },
+            )
+            .padding(start = 24.dp, end = 24.dp, top = 52.dp, bottom = 26.dp),
     ) {
         val hour = remember(now) { java.util.Calendar.getInstance().apply { timeInMillis = now }.get(java.util.Calendar.HOUR_OF_DAY) }
         Text(
-            stringResource(greetingFor(hour)),
-            style = TextStyle(color = Ink.copy(alpha = 0.8f), fontSize = 17.sp, letterSpacing = 0.5.sp, shadow = LabelShadow),
+            stringResource(greetingFor(hour)).uppercase(),
+            style = TextStyle(
+                color = Ink.copy(alpha = 0.72f), fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                letterSpacing = 2.2.sp, shadow = LabelShadow,
+            ),
         )
-        Text(time, style = TextStyle(color = Ink, fontSize = 68.sp, fontWeight = FontWeight.ExtraLight, shadow = LabelShadow))
-        Text(date, style = TextStyle(color = Ink.copy(alpha = 0.85f), fontSize = 18.sp, shadow = LabelShadow))
-        if (battery != null) {
-            Text(
-                text = stringResource(
-                    if (battery.charging) R.string.battery_charging else R.string.battery,
-                    battery.percent,
-                ),
-                modifier = Modifier.padding(top = 4.dp),
-                style = TextStyle(color = Dim, fontSize = 16.sp, shadow = LabelShadow),
-            )
+        RollingText(
+            time,
+            TextStyle(
+                color = Ink, fontSize = 76.sp, fontWeight = FontWeight.Thin, letterSpacing = (-1.5).sp,
+                fontFeatureSettings = "tnum", shadow = LabelShadow,
+            ),
+            Modifier.padding(top = 2.dp),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(date, style = TextStyle(color = Ink.copy(alpha = 0.88f), fontSize = 17.sp, shadow = LabelShadow))
+            if (battery != null) {
+                Text(
+                    "  ·  ",
+                    style = TextStyle(color = Dim, fontSize = 15.sp, shadow = LabelShadow),
+                )
+                Text(
+                    text = stringResource(
+                        if (battery.charging) R.string.battery_charging else R.string.battery,
+                        battery.percent,
+                    ),
+                    maxLines = 1,
+                    style = TextStyle(color = Dim, fontSize = 15.sp, shadow = LabelShadow),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Text whose characters roll when they change: the old one slides up and out while the new
+ * one comes in from below. Used for the clock.
+ */
+@Composable
+fun RollingText(text: String, style: TextStyle, modifier: Modifier = Modifier) {
+    Row(modifier) {
+        text.forEachIndexed { i, ch ->
+            key(i) {
+                AnimatedContent(
+                    targetState = ch,
+                    transitionSpec = {
+                        (slideInVertically(Motion.arriveOffset) { it / 2 } + fadeIn(tween(220))) togetherWith
+                            (slideOutVertically(tween(220)) { -it / 2 } + fadeOut(tween(160))) using
+                            SizeTransform(clip = false)
+                    },
+                    label = "roll",
+                ) { c -> Text(c.toString(), style = style) }
+            }
         }
     }
 }
@@ -171,18 +242,25 @@ fun Pill(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.94f else 1f, Motion.press, label = "pill")
+    val shape = RoundedCornerShape(50)
+    val fill by animateColorAsState(if (selected) Accent else Color.Transparent, label = "pillFill")
+    val textColor by animateColorAsState(if (selected) OnAccent else Ink, label = "pillText")
     Text(
         text = text,
         modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (selected) Accent else Ink.copy(alpha = if (LocalPalette.current.shadowed) 0.16f else 0.10f))
-            .clickable(enabled = enabled, onClick = onClick)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .then(if (selected) Modifier.clip(shape) else Modifier.glass(shape))
+            .background(fill)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
             .then(if (enabled) Modifier else Modifier.alpha(0.4f))
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 15.dp, vertical = 8.dp),
         style = TextStyle(
-            color = if (selected) OnAccent else Ink,
+            color = textColor,
             fontSize = 14.sp,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         ),
     )
 }
@@ -220,7 +298,7 @@ fun FullScreenOverlay(
                 title,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
-                style = TextStyle(color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.5).sp),
+                style = TextStyle(color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Light, letterSpacing = (-0.6).sp),
             )
             RoundIconButton("✕", stringResource(R.string.close), onClose)
         }
@@ -234,8 +312,7 @@ fun RoundIconButton(glyph: String, description: String, onClick: () -> Unit) {
     Box(
         Modifier
             .size(40.dp)
-            .clip(CircleShape)
-            .background(Ink.copy(alpha = 0.08f))
+            .glass(CircleShape)
             .clickable(onClickLabel = description, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -253,8 +330,7 @@ fun SearchField(query: String, onQueryChange: (String) -> Unit, onGo: () -> Unit
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .background(Ink.copy(alpha = 0.10f))
+            .glass(RoundedCornerShape(28.dp))
             .padding(horizontal = 20.dp, vertical = 14.dp),
     ) {
         if (query.isEmpty()) {
@@ -276,4 +352,59 @@ fun SearchField(query: String, onQueryChange: (String) -> Unit, onGo: () -> Unit
             modifier = Modifier.fillMaxWidth(),
         )
     }
+}
+
+/**
+ * The launcher's one surface style: translucent glass tinted by the theme, a soft top sheen
+ * and a hairline edge. [strong] is nearly opaque, for things floating above everything.
+ * (No backdrop blur: Compose can't blur what's behind a view cheaply, and the scene already
+ * reads well through the tint.)
+ */
+@Composable
+fun Modifier.glass(shape: Shape = RoundedCornerShape(24.dp), strong: Boolean = false, elevation: Dp = 0.dp): Modifier {
+    val p = LocalPalette.current
+    val sheen = if (p.isLight) Color.White.copy(alpha = 0.5f) else Color.White.copy(alpha = if (p.shadowed) 0.07f else 0.04f)
+    return this
+        .then(if (elevation > 0.dp) Modifier.shadow(elevation, shape, ambientColor = Color.Black, spotColor = Color.Black) else Modifier)
+        .clip(shape)
+        .background(if (strong) p.glassStrong else p.glass)
+        .background(Brush.verticalGradient(0f to sheen, 0.6f to Color.Transparent))
+        .border(1.dp, p.hairline, shape)
+}
+
+/** Card with the glass style and comfortable padding. */
+@Composable
+fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.glass(RoundedCornerShape(24.dp)).padding(16.dp), content = content)
+}
+
+/**
+ * Long-press menu in the glass style. Material's menu already scales and fades out of the
+ * row that was pressed; this gives it rounded glass, a hairline and a soft shadow.
+ */
+@Composable
+fun GlassMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val p = LocalPalette.current
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(22.dp),
+        containerColor = p.glassStrong.copy(alpha = 1f),
+        tonalElevation = 0.dp,
+        shadowElevation = 16.dp,
+        border = BorderStroke(1.dp, p.hairline),
+        content = content,
+    )
+}
+
+/** One menu line with an optional icon. */
+@Composable
+fun GlassMenuItem(label: String, icon: ImageVector? = null, danger: Boolean = false, onClick: () -> Unit) {
+    val color = if (danger) Color(0xFFFF8A80) else Ink
+    DropdownMenuItem(
+        text = { Text(label, style = TextStyle(color = color, fontSize = 15.sp)) },
+        leadingIcon = icon?.let { { Icon(it, contentDescription = null, tint = color.copy(alpha = 0.8f), modifier = Modifier.size(20.dp)) } },
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 2.dp),
+    )
 }

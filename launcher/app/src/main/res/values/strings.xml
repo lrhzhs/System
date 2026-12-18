@@ -182,4 +182,10 @@
     <string name="about_summary">Version, privacy</string>
     <string name="back">Back</string>
     <string name="widgets_help">Swipe right from home for your widgets page. The round button bottom-right opens the quick widget.</string>
+    <!-- 3.0 visuals -->
+    <string name="scene_autumn">Autumn</string>
+    <string name="scene_lavender">Lavender</string>
+    <string name="scene_underwater">Underwater</string>
+    <string name="scene_accent">Accent matching the background</string>
+    <string name="scene_accent_help">Buttons and highlights take a colour from the landscape.</string>
 </resources>

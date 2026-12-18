@@ -362,6 +362,7 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     fun setShowGoals(show: Boolean) = edit { it.copy(showGoals = show) }
 
     fun setRailLeft(left: Boolean) = edit { it.copy(railLeft = left) }
+    fun setSceneAccent(on: Boolean) = edit { it.copy(sceneAccent = on) }
 
     fun toggleMindful(packageName: String) = edit { s ->
         s.copy(mindfulApps = if (packageName in s.mindfulApps) s.mindfulApps - packageName else s.mindfulApps + packageName)

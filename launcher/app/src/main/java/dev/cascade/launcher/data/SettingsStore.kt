@@ -27,7 +27,7 @@ enum class IconStyle { MONOCHROME, COLOR, NONE }
 enum class TextSize(val scale: Float) { SMALL(0.9f), NORMAL(1f), LARGE(1.15f) }
 
 /** Animated background scenes (in the launcher and as live wallpaper); see scene/. */
-enum class Scene { NONE, FOREST, NIGHT, OCEAN, AURORA, SNOW, SAKURA, DESERT, CITY, NEBULA }
+enum class Scene { NONE, FOREST, NIGHT, OCEAN, AURORA, SNOW, SAKURA, DESERT, CITY, NEBULA, AUTUMN, LAVENDER, UNDERWATER }
 
 /**
  * One of today's tasks: one "frog" (the hardest, most important task, done first; from
@@ -76,6 +76,8 @@ data class LauncherSettings(
     val showGoals: Boolean = true,
     /** A–Z rail on the left edge instead of the right. */
     val railLeft: Boolean = false,
+    /** With a scene: accent colour picked to match the background. */
+    val sceneAccent: Boolean = true,
     /** Widget shown as the home "Today" card instead of own tasks (e.g. ForestTask); 0 = own tasks. */
     val todayWidget: Int = 0,
     /** Today's goals; only valid on [goalsDate] (ISO date), so they reset each day. */
@@ -142,6 +144,7 @@ private fun encode(s: LauncherSettings): JSONObject = JSONObject()
     .put("mindfulApps", JSONArray(s.mindfulApps.toList()))
     .put("showGoals", s.showGoals)
     .put("railLeft", s.railLeft)
+    .put("sceneAccent", s.sceneAccent)
     .put("todayWidget", s.todayWidget)
     .put("goals", JSONArray(s.goals.map { JSONObject().put("t", it.text).put("d", it.done).put("f", it.frog) }))
     .put("goalsDate", s.goalsDate)
@@ -181,6 +184,7 @@ private fun decode(o: JSONObject): LauncherSettings {
         mindfulApps = o.optJSONArray("mindfulApps").strings().toSet(),
         showGoals = o.optBoolean("showGoals", true),
         railLeft = o.optBoolean("railLeft", false),
+        sceneAccent = o.optBoolean("sceneAccent", true),
         todayWidget = o.optInt("todayWidget", 0),
         goals = o.optJSONArray("goals")?.let { a ->
             List(a.length()) { i -> a.getJSONObject(i).let { Goal(it.optString("t"), it.optBoolean("d"), it.optBoolean("f")) } }

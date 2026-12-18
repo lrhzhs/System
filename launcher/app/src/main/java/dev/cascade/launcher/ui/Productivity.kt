@@ -201,9 +201,7 @@ private fun TodayFrame(modifier: Modifier, content: @Composable androidx.compose
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(Ink.copy(alpha = if (LocalPalette.current.shadowed) 0.12f else 0.07f))
-            .border(1.dp, Ink.copy(alpha = 0.08f), RoundedCornerShape(22.dp))
+            .glass(RoundedCornerShape(24.dp))
             .padding(horizontal = 18.dp, vertical = 14.dp),
         content = content,
     )
