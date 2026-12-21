@@ -395,7 +395,10 @@ private fun LauncherLayers(
     }
     val minLeftText = stringResource(R.string.usage_left)
     val limitDoneText = stringResource(R.string.usage_limit_done)
-    val menuFor: (AppEntry, Int) -> AppMenu = { app, favIndex ->
+    // Remembered: a new lambda on every recomposition made every visible row look "changed".
+    val menuFor: (AppEntry, Int) -> AppMenu = remember(
+        state, actions, edits, onOverlayChange, mindfulApps, today, minLeftText, limitDoneText,
+    ) { { app: AppEntry, favIndex: Int ->
         val isHidden = state.hiddenApps.any { it.key == app.key }
         AppMenu(
             isFavorite = app.key in state.favoriteKeys,
@@ -420,7 +423,7 @@ private fun LauncherLayers(
             },
             noteWarning = state.minutesLeft(app.component.packageName, today)?.let { it <= 5 } == true,
         )
-    }
+    } }
     val openQuick = {
         onOverlayChange(if (state.settings.quickWidget != 0) Overlay.QuickWidget else Overlay.WidgetPicker(WidgetSlot.QUICK))
     }
@@ -432,10 +435,12 @@ private fun LauncherLayers(
 
     // Home items stagger in when the home page comes back into view (swiping back, or
     // returning from an app with the Home button).
-    var entrance by remember { mutableStateOf(EntranceSignal(SystemClock.uptimeMillis())) }
+    // The state object itself is handed down; only the items that fade in read its value, so a
+    // new signal no longer recomposes the whole screen.
+    val entrance = remember { mutableStateOf(EntranceSignal(SystemClock.uptimeMillis())) }
     fun signalEntrance() {
         val now = SystemClock.uptimeMillis()
-        if (now - entrance.at > 600) entrance = EntranceSignal(now)
+        if (now - entrance.value.at > 600) entrance.value = EntranceSignal(now)
     }
     LaunchedEffect(pagerState) {
         var last = pagerState.settledPage

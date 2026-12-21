@@ -148,6 +148,12 @@ cd launcher
 ./gradlew assembleRelease      # needs signing, see below
 ```
 
+### Recomposition report
+
+`./gradlew :app:compileDebugKotlin -PcomposeReports` writes the Compose compiler's stability and
+skippability reports to `app/build/compose-reports` (counts: `*-module.json`, per function: `*-composables.csv`).
+Off in normal builds.
+
 ### Release signing
 
 Create a key once and **keep it safe** — you need the same key for every future update:

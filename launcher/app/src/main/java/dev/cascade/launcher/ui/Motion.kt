@@ -83,14 +83,17 @@ class EntranceSignal(val at: Long) {
     fun isFresh(): Boolean = at > 0 && SystemClock.uptimeMillis() - at < 450
 }
 
-val LocalEntrance = compositionLocalOf { EntranceSignal(0L) }
+/** Holds the latest signal; the holder never changes, so providing it doesn't recompose the screen. */
+val LocalEntrance = staticCompositionLocalOf<androidx.compose.runtime.State<EntranceSignal>> {
+    androidx.compose.runtime.mutableStateOf(EntranceSignal(0L))
+}
 
 /**
  * Staggered entrance: fades the item in while it slides up a little, [index] steps after the
  * first one. Does nothing in previews/screenshots or with animations switched off.
  */
 fun Modifier.entrance(index: Int): Modifier = composed {
-    val signal = LocalEntrance.current
+    val signal = LocalEntrance.current.value
     val enabled = rememberAnimationsEnabled()
     val progress = remember(signal) { Animatable(if (enabled && signal.isFresh()) 0f else 1f) }
     LaunchedEffect(signal) {

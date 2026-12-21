@@ -24,8 +24,8 @@ android {
         applicationId = "dev.cascade.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "3.1.0"
+        versionCode = 15
+        versionName = "3.1.1"
     }
 
     signingConfigs {
@@ -75,6 +75,15 @@ android {
 
 kotlin {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+}
+
+// Recomposition check: `./gradlew :app:compileDebugKotlin -PcomposeReports` writes the Compose
+// compiler's stability/skippability reports to app/build/compose-reports (off in normal builds).
+if (project.hasProperty("composeReports")) {
+    composeCompiler {
+        reportsDestination.set(layout.buildDirectory.dir("compose-reports"))
+        metricsDestination.set(layout.buildDirectory.dir("compose-reports"))
+    }
 }
 
 dependencies {
