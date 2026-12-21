@@ -662,6 +662,26 @@ class LauncherScreenshotTest {
     @Test
     fun productivitySettings() = shot(productiveState(), overlay = Overlay.Settings(SettingsPage.PRODUCTIVITY))
 
+    // 3.1 measuring
+    @Test
+    fun aboutPage() = shot(fullState, overlay = Overlay.Settings(SettingsPage.ABOUT))
+
+    @Test
+    fun perfBadge() = paparazzi.snapshot {
+        CascadeTheme(AppTheme.AMOLED, Scene.FOREST) {
+            androidx.compose.foundation.layout.Column(
+                androidx.compose.ui.Modifier.fillMaxSize().background(Color(0xFF14261F)),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(24.dp),
+            ) {
+                // Smooth, slightly late, clearly stuttering.
+                PerfBadge(dev.cascade.launcher.perf.FrameSnapshot(600, 6, 0, 7, 11, 15, 17))
+                PerfBadge(dev.cascade.launcher.perf.FrameSnapshot(600, 48, 4, 9, 18, 31, 60))
+                PerfBadge(dev.cascade.launcher.perf.FrameSnapshot(600, 150, 25, 14, 40, 90, 210))
+                PerfBadge(null)
+            }
+        }
+    }
+
     private companion object {
         const val FRAMES = 48
 

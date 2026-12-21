@@ -13,6 +13,7 @@ class CascadeApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        dev.cascade.launcher.perf.PerfMonitor.onAppCreate()
         DigestScheduler.createChannel(this)
         FocusScheduler.createChannel(this)
         // The launcher starts right after boot, so this also restores the alarm after a

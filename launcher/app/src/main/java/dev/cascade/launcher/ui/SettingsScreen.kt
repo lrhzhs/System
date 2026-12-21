@@ -50,6 +50,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.cascade.launcher.R
+import dev.cascade.launcher.perf.PerfMonitor
 import dev.cascade.launcher.UiState
 import dev.cascade.launcher.data.NotificationMode
 import dev.cascade.launcher.data.AppTheme
@@ -113,7 +114,7 @@ internal fun SettingsScreen(
                         SettingsPage.PRODUCTIVITY -> productivityItems(state, edits, widgets, onPickTodayWidget, onOpenUsage, onOpenReview)
                         SettingsPage.NOTIFICATIONS -> notificationItems(state, apps, actions, edits)
                         SettingsPage.WIDGETS -> widgetItems(state, widgets, onChangeQuick)
-                        SettingsPage.ABOUT -> item { BodyText(stringResource(R.string.about_text), Modifier.padding(24.dp)) }
+                        SettingsPage.ABOUT -> aboutItems(state)
                     }
                 }
             }
@@ -534,6 +535,38 @@ private fun NotificationModeRow(
             Pill(stringResource(R.string.mode_allow), selected = mode == NotificationMode.ALLOW) { onMode(NotificationMode.ALLOW) }
             Pill(stringResource(R.string.mode_summary), selected = mode == NotificationMode.SUMMARY) { onMode(NotificationMode.SUMMARY) }
             Pill(stringResource(R.string.mode_block), selected = mode == NotificationMode.BLOCK) { onMode(NotificationMode.BLOCK) }
+        }
+    }
+}
+
+/** Version and privacy text, plus the on-device speed measurement (for tuning the launcher). */
+private fun LazyListScope.aboutItems(state: UiState) {
+    item { BodyText(stringResource(R.string.about_text), Modifier.padding(24.dp)) }
+    item { SectionHeader(stringResource(R.string.perf_title)) }
+    item {
+        Column(Modifier.padding(horizontal = 24.dp)) {
+            SwitchRow(stringResource(R.string.perf_overlay), PerfMonitor.enabled, PerfMonitor::measure)
+        }
+    }
+    item { BodyText(stringResource(R.string.perf_help), Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp)) }
+    item {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val startup = PerfMonitor.startup
+        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            BodyText(stringResource(R.string.perf_startup, startup.appCreatedMs, startup.firstFrameMs, startup.appsLoadedMs))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill(stringResource(R.string.perf_reset), enabled = PerfMonitor.enabled) { PerfMonitor.reset() }
+                Pill(stringResource(R.string.perf_share)) {
+                    val version = runCatching {
+                        context.packageManager.getPackageInfo(context.packageName, 0).versionName
+                    }.getOrNull().orEmpty()
+                    val extra = "Szene: ${state.settings.scene.name} · Animation: ${if (state.settings.animateScene) "an" else "aus"} · Theme: ${state.settings.theme.name}"
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+                        .setType("text/plain")
+                        .putExtra(android.content.Intent.EXTRA_TEXT, PerfMonitor.report(version, extra))
+                    context.startActivity(android.content.Intent.createChooser(send, null))
+                }
+            }
         }
     }
 }

@@ -66,7 +66,7 @@
     <string name="mode_summary">Summary</string>
     <string name="mode_block">Block</string>
     <string name="app_notification_settings">Android notification settings for this app</string>
-    <string name="about_text">Cascade 3.0.0. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
+    <string name="about_text">Cascade 3.1.0. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
     <string name="notification_filter_name">Cascade notification filter</string>
     <string name="focus">Focus</string>
     <string name="focus_until">Focus until %1$s</string>
@@ -259,4 +259,11 @@
     <string name="winddown_start">From</string>
     <string name="winddown_end">Until</string>
     <string name="winddown_help">During wind-down, apps with a limit or pause always get the breathing pause first, and the screen-time counter is hidden.</string>
+    <!-- 3.1 measuring -->
+    <string name="perf_title">Speed measurement</string>
+    <string name="perf_overlay">Show frame measurement</string>
+    <string name="perf_help">Shows how many frames stutter, live in the top-right corner. Switch it on, do one thing for about 10 seconds (scroll all apps, swipe between pages, drag the A–Z rail), then share the report. Off by default; nothing leaves your phone unless you share it.</string>
+    <string name="perf_startup">Start since process start: Application %1$d ms · first frame %2$d ms · apps shown %3$d ms</string>
+    <string name="perf_reset">Reset</string>
+    <string name="perf_share">Share report</string>
 </resources>

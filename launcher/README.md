@@ -69,6 +69,9 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
   (tomorrow's frog + important tasks land in Today at midnight)
 - **Quick capture** from search: *Add as task* or *Focus 25 min* for whatever you typed; a *Later* inbox
 - **Wind-down** time: calm banner, no screen-time numbers, distracting apps always get the breathing pause
+- **Speed measurement** (Settings → About): live frame read-out (share of stuttering frames, median / 99 %
+  frame time) and start-up times, measured on the phone itself with Android's `FrameMetrics`; a shareable
+  text report. Off by default, nothing leaves the phone unless you share it
 - Speed: baseline profile installed with the APK, icon memory cache, fewer recompositions while swiping
 - **Focus mode** (home page): for 30 min, 1 h or 2 h every app on *Allow* also goes to the
   summary (favorites, calls and alarms still come through); when it ends, the summary is released
@@ -191,6 +194,7 @@ keyPassword=...
       use it 15 min → opening it from Cascade shows the stop screen
 - [ ] Long-press an app → New folder → pick 3 apps → folder appears; tap → small window opens
 - [ ] Drag along the A–Z rail → letters wave; switch the rail to the left side
+- [ ] Settings → About → Show frame measurement: numbers appear top-right; Share report opens the share sheet
 - [ ] Device with no screen lock: hidden apps can't be revealed (toast explains why)
 
 ## Project layout

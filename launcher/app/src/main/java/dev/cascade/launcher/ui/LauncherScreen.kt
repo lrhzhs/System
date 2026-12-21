@@ -213,6 +213,9 @@ fun LauncherScreen(
     widgets: WidgetController,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
+    // Start-up measurement: the launcher is usable once the app list is there.
+    val appsReady = state.apps.isNotEmpty()
+    LaunchedEffect(appsReady) { if (appsReady) dev.cascade.launcher.perf.PerfMonitor.onAppsLoaded() }
     val query by vm.query.collectAsStateWithLifecycle()
     val digestRequested by vm.digestRequested.collectAsStateWithLifecycle()
     val pagerState = rememberPagerState(initialPage = Pages.HOME) { Pages.COUNT }
@@ -640,6 +643,8 @@ private fun LauncherLayers(
                 )
             }
         }
+        // Live frame read-out (only visible when switched on in Settings → About).
+        PerfOverlay(Modifier.align(Alignment.TopEnd))
     }
     }
 }

@@ -91,6 +91,7 @@ class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        dev.cascade.launcher.perf.PerfMonitor.attach(this)
         widgetHost = AppWidgetHost(applicationContext, WIDGET_HOST_ID)
 
         // Tapjacking protection: drop touches that arrive while another app's window
