@@ -1,7 +1,7 @@
 # Android app (APK) for THE SYSTEM — Training
 
 A [Capacitor](https://capacitorjs.com) wrapper that bundles `../workout` (including all
-exercise photos) into an offline Android app. The ready-made APK is in `../apk/`.
+exercise photos) into an offline Android app. The ready-made APK is in `../apk/`. Native features used: haptics, local notifications (rest timer, reminders), keep-awake, filesystem + share (backup export), app (back button).
 
 ## Build
 

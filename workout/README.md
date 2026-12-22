@@ -1,39 +1,54 @@
-# THE SYSTEM — Training
+# THE SYSTEM — Training (v2.0)
 
-Workout tracker in THE SYSTEM style. Static files only, works offline once opened.
+All-in-one training app in THE SYSTEM style. Static files, works offline, also ships as an
+Android app (`apk/`, built from `android/`).
 
-## What it does
+## Tabs
 
-- **Body**: front and back anatomy with 17 muscle groups. Each muscle is coloured by
-  fatigue: green = ready, yellow = recovering, orange = tired, red = exhausted (rest).
-  Tap a muscle to see its fatigue, when it will have recovered, and its best exercises.
-- **Gallery**: 873 exercises with photos, instructions and primary/secondary muscles.
-  Filter by muscle, equipment and type, or show only exercises for recovered muscles.
-  **+ Own exercise** adds your own, with a photo and muscles picked on the body.
-- **Workouts**: build routines (sets × reps), see which muscles each one hits and how
-  ready they are. **Start** opens the live log: reps, weight and RPE per set, a rest timer,
-  and a live fatigue map.
-- **Log**: session history, sets per muscle over the last 7 days, settings and backup.
+- **Home** — hunter card (level, rank E→S, XP, week and day streaks), today's planned workout
+  with a readiness score, daily check-in (sleep, energy, soreness), daily quests, water /
+  protein / calorie tracking with quick-add foods, bodyweight log with trend.
+- **Body** — front and back anatomy with 17 muscle groups. Colour modes: recovery (green →
+  red), sets in the last 7 days, or plain map. Tap a muscle for fatigue, time to recover,
+  weekly sets and its best exercises.
+- **Train** — weekly plan (tap a day to assign a workout), ⚡ workout generator (smart mode
+  picks the most recovered split; or full body, upper, lower, push, pull, legs, core),
+  program builder from your profile, workout editor (sets × reps × rest), interval timer
+  (Tabata, EMOM, HIIT, custom), 1RM and plate calculators.
+  The live session shows last performance and a target for today (progressive overload),
+  flags personal records, adds warm-up sets, swaps exercises, keeps notes, runs a rest timer
+  with sound, vibration and a notification, and ends with a summary (XP, records, feel).
+- **Library** — 873 exercises with photos, instructions and muscle maps; filters for muscle,
+  equipment, type, your equipment, recovered muscles and favourites; your own exercises.
+- **Progress** — training calendar, weekly volume, strength curve per exercise, muscle
+  balance, XP per day, personal records, bodyweight chart with 7-day average,
+  measurements, progress photos with before/after compare, editable history, achievements.
+- **⚙ Settings** — profile and goal, equipment, units, rest, recovery speed, sounds,
+  vibration, keep screen on, training reminders (Android), nutrition targets, your own
+  daily quests, JSON backup, CSV export, import, reset.
 
-## How fatigue is calculated
+## Models
 
-Each ticked set adds fatigue to the muscles it works: 100 % of the load to primary muscles
-and 50 % to secondary ones. The load grows with effort (RPE 6–10), with reps, and a little
-with weight relative to your best on that exercise. Fatigue then wears off over time: about
-30 h for small muscles (forearms, calves, abs) and up to 72 h for big ones (quads,
-hamstrings, lower back). You can make recovery slower or faster in Settings.
+- **Fatigue**: each finished set adds load to its muscles (primary 100 %, secondary 50 %),
+  scaled by effort (RPE), reps and weight relative to your best; warm-ups count 30 %.
+  It wears off linearly: ~30 h for small muscles up to ~72 h for quads, hamstrings and lower
+  back, adjustable in Settings.
+- **Records**: heaviest weight and best estimated 1RM (Epley, reps capped at 12) per
+  exercise; longest hold or session for timed and cardio work.
+- **Next target**: if every working set last time reached the planned reps at RPE ≤ 8.5,
+  add one step (2.5 kg barbell/machine, 2 kg dumbbell; 5 lb); otherwise repeat or hold.
+- **XP**: working set 5–15 by effort, session 50, record 25, daily quests 10–60, every quest
+  in a day +50, achievement 100. Level L needs 60 × L^1.25 XP.
+- **Targets**: calories from Mifflin–St Jeor × activity (training days) ± goal; protein
+  1.6–2.2 g/kg by goal; water 35 ml/kg. Each can be overridden.
 
-## Putting it on your phone
+## Data
 
-Same as THE SYSTEM: upload this `workout` folder to the GitHub Pages repo, then open
-`https://<your-username>.github.io/<repo>/workout/` and choose *Add to Home Screen*.
-
-Or install the Android app: `apk/Training-v1.0.apk` (see `android/README.md`).
-
-Data is stored on the device (`localStorage`). Use **Log → Export backup** to keep a copy.
+Stored on the device (`localStorage`, key `system_training_v1`; progress photos in
+IndexedDB). v1 data is migrated automatically. Use **Settings → Data → Export backup**.
 
 ## Credits
 
 Exercise photos and instructions: [free-exercise-db](https://github.com/yuhonas/free-exercise-db),
-released into the public domain. A 480 px copy of every photo is bundled in `img/`, so the
-app works offline; a missing photo falls back to the original on GitHub.
+public domain. A 480 px copy of every photo is bundled in `img/`; a missing photo falls back
+to the original on GitHub. `capacitor.js` is Capacitor's MIT-licensed runtime.

@@ -5,5 +5,11 @@
   "android": {
     "adjustMarginsForEdgeToEdge": "force",
     "backgroundColor": "#04060e"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_training",
+      "iconColor": "#5EB8FF"
+    }
   }
 }

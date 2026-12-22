@@ -1,7 +1,9 @@
 /* THE SYSTEM — Training: offline shell + cache of exercise photos you have viewed */
-const CACHE = 'training-v2';
+const CACHE = 'training-v3';
 const IMGS = 'training-img-v1';
-const ASSETS = ['./', './index.html', './anatomy.js', './exercises.json', './manifest.webmanifest',
+const ASSETS = ['./', './index.html', './app.css', './capacitor.js', './anatomy.js', './exercises.json', './manifest.webmanifest',
+                './js/core.js', './js/native.js', './js/ui.js', './js/home.js', './js/body.js', './js/library.js',
+                './js/train.js', './js/progress.js', './js/settings.js', './js/main.js',
                 './icon-192.png', './icon-512.png', './icon-maskable.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

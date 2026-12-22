@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- White dumbbell used as the status-bar icon for reminders and the rest timer -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M2,9h2v6H2z M5,7h2.5v10H5z M8.5,11h7v2h-7z M16.5,7H19v10h-2.5z M20,9h2v6h-2z"/>
+</vector>
