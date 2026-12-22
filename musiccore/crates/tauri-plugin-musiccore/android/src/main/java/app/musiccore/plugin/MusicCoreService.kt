@@ -2,8 +2,13 @@ package app.musiccore.plugin
 
 import android.content.Intent
 import androidx.media3.common.AudioAttributes
+import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.mp3.Mp3Extractor
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
@@ -15,13 +20,20 @@ import androidx.media3.session.MediaSessionService
 class MusicCoreService : MediaSessionService() {
     private var session: MediaSession? = null
 
+    @OptIn(UnstableApi::class) // extractor flags for exact seeking
     override fun onCreate() {
         super.onCreate()
         val attrs = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
+        // Exact seeking: MP3s without a seek table (or with Xing's rough 100-step table) would
+        // otherwise land up to seconds away from the asked position, and lyrics would lag.
+        val extractors = DefaultExtractorsFactory()
+            .setMp3ExtractorFlags(Mp3Extractor.FLAG_ENABLE_INDEX_SEEKING)
+            .setConstantBitrateSeekingEnabled(true)
         val player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(this, extractors))
             .setAudioAttributes(attrs, /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(true) // headphones unplugged -> pause
             .setWakeMode(C.WAKE_MODE_LOCAL)

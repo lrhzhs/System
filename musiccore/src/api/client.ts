@@ -68,6 +68,8 @@ export class MusicCore {
   readonly apiVersion = MUSICCORE_API_VERSION;
   private handlers = new Map<keyof MusicCoreEvents, Set<Handler<never>>>();
   private unlisten: Promise<UnlistenFn[]> | null = null;
+  /** `positionAt` of the newest snapshot handed out, so an older one never replaces it. */
+  private lastStateAt = 0;
 
   // ------------------------------------------------------------- events
 
@@ -93,7 +95,10 @@ export class MusicCore {
   private ensureListening() {
     if (this.unlisten) return;
     this.unlisten = Promise.all([
-      listen<PlayerSnapshot>("musiccore://state", (e) => this.emit("state", e.payload)),
+      listen<PlayerSnapshot>("musiccore://state", (e) => {
+        this.lastStateAt = Math.max(this.lastStateAt, e.payload.positionAt);
+        this.emit("state", e.payload);
+      }),
       listen<PlayerEvent>("musiccore://event", (e) => {
         const p = e.payload;
         this.emit(p.type, p as never);
@@ -120,6 +125,18 @@ export class MusicCore {
   // ---------------------------------------------------------- transport
 
   info = () => call<ApiInfo>("api_info");
+  /**
+   * Measures the position again and hands the fresh snapshot to `state` listeners. Between
+   * snapshots the UI counts time itself; this corrects any difference (lyrics stay in step).
+   */
+  resyncState = async (): Promise<PlayerSnapshot> => {
+    const s = await this.getState();
+    if (s.positionAt >= this.lastStateAt) {
+      this.lastStateAt = s.positionAt;
+      this.emit("state", s);
+    }
+    return s;
+  };
   getState = () => call<PlayerSnapshot>("get_state");
   play = () => call<void>("play");
   pause = () => call<void>("pause");

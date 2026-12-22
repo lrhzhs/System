@@ -987,6 +987,10 @@ impl<R: Runtime> Player<R> {
                     self.publish(&st, Some(PlayerEvent::Ended));
                 }
             }
+            EngineEvent::Resync => {
+                // The position sent earlier was measured while the engine was still loading.
+                self.publish(&st, None);
+            }
             EngineEvent::External { playing } => {
                 let new = if playing { Status::Playing } else { Status::Paused };
                 if st.status != new {

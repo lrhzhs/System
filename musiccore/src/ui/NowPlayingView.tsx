@@ -10,7 +10,7 @@ import type { Playlist, PlayerSnapshot, Repeat, Track } from "../api/types";
 import type { TextKey } from "../i18n";
 import { tintStyle, useCoverTint } from "./color";
 import { useAction, useMc, useT } from "./context";
-import { useDebounced } from "./hooks";
+import { useDebounced, usePositionResync } from "./hooks";
 import { Icon, type IconName } from "./icons";
 import { useMenu } from "./Menu";
 import { SeekBar } from "./NowPlayingBar";
@@ -111,6 +111,7 @@ export function NowPlayingView({
 }) {
   const t = useT();
   const { mc, bumpLibrary } = useMc();
+  usePositionResync(mc, snap);
   const run = useAction();
   const openMenu = useMenu();
   const track = snap?.track ?? null;

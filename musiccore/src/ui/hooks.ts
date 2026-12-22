@@ -17,6 +17,28 @@ export function usePlayer(mc: MusicCore): PlayerSnapshot | null {
   return snap;
 }
 
+/**
+ * While playing and visible, asks the player for its real position now and then (soon after
+ * a song starts or a seek, then every 2 s), so a screen that must stay exactly in step
+ * (lyrics, seek bar) never drifts from the sound.
+ */
+export function usePositionResync(mc: MusicCore, s: PlayerSnapshot | null) {
+  const playing = s?.status === "playing";
+  const trackId = s?.track?.id;
+  useEffect(() => {
+    if (!playing) return;
+    const resync = () => {
+      if (document.visibilityState === "visible") mc.resyncState().catch(() => {});
+    };
+    const first = window.setTimeout(resync, 700);
+    const every = window.setInterval(resync, 2000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(every);
+    };
+  }, [mc, playing, trackId]);
+}
+
 /** Position that advances while playing. Ticks twice a second, and only while visible. */
 export function usePosition(s: PlayerSnapshot | null): number {
   const [, tick] = useReducer((x: number) => x + 1, 0);

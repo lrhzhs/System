@@ -43,6 +43,7 @@ enum KotlinEvent {
     Ended,
     Error { index: usize, message: String },
     External { playing: bool },
+    Resync,
 }
 
 pub struct AndroidEngine<R: Runtime> {
@@ -59,6 +60,7 @@ impl<R: Runtime> AndroidEngine<R> {
                         KotlinEvent::Ended => EngineEvent::Ended,
                         KotlinEvent::Error { index, message } => EngineEvent::Error { index, message },
                         KotlinEvent::External { playing } => EngineEvent::External { playing },
+                        KotlinEvent::Resync => EngineEvent::Resync,
                     });
                 }
             }

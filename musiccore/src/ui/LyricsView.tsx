@@ -3,6 +3,7 @@ import { coverUrl, currentPosition } from "../api/client";
 import type { LyricLine, Lyrics, LyricsSettingsView, LyricsSource, PlayerSnapshot, Track } from "../api/types";
 import type { TextKey } from "../i18n";
 import { useMc, useT } from "./context";
+import { usePositionResync } from "./hooks";
 import { Icon } from "./icons";
 import { safeThumb } from "./yt";
 import { IdentifyDialog } from "./IdentifyDialog";
@@ -62,6 +63,8 @@ type Busy = null | "load" | "search" | "transcribe";
 export function LyricsView({ snap, onClose }: { snap: PlayerSnapshot | null; onClose: () => void }) {
   const t = useT();
   const { mc, toast } = useMc();
+  // Lyrics must follow the sound exactly: check the real position regularly.
+  usePositionResync(mc, snap);
   const track = snap?.track ?? null;
   const [lyrics, setLyrics] = useState<Lyrics | null>(null);
   const [busy, setBusy] = useState<Busy>("load");

@@ -204,6 +204,10 @@ class MusicCorePlugin(private val activity: Activity) : Plugin(activity) {
                 if (announce) {
                     announce = false
                     send(JSObject().put("type", "started").put("index", c.currentMediaItemIndex))
+                } else {
+                    // Sound starts only now (after loading, buffering or a seek): the position
+                    // the app took when it asked to play was measured too early.
+                    send(JSObject().put("type", "resync"))
                 }
             }
         }

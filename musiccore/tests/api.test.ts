@@ -24,3 +24,23 @@ describe("currentPosition", () => {
     expect(currentPosition(snap("paused"), 12_000)).toBe(1000);
   });
 });
+
+describe("resyncState", () => {
+  it("hands out a fresh snapshot, never an older one", async () => {
+    const { MusicCore } = await import("../src/api/client");
+    const mc = new MusicCore();
+    const seen: number[] = [];
+    // No Tauri here: feed getState by hand and listen without the backend.
+    (mc as unknown as { ensureListening: () => void }).ensureListening = () => {};
+    mc.on("state", (s) => seen.push(s.positionMs));
+    let next = { positionMs: 1000, positionAt: 2000 };
+    (mc as unknown as { getState: () => Promise<unknown> }).getState = async () => ({ ...next, status: "playing" });
+    await mc.resyncState();
+    (mc as unknown as { lastStateAt: number }).lastStateAt = 5000; // a newer push arrived meanwhile
+    next = { positionMs: 1500, positionAt: 4000 };
+    await mc.resyncState();
+    next = { positionMs: 9000, positionAt: 6000 };
+    await mc.resyncState();
+    expect(seen).toEqual([1000, 9000]);
+  });
+});

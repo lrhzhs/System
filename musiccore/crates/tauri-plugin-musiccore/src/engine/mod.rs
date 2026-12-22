@@ -32,6 +32,9 @@ pub enum EngineEvent {
     /// Play/pause changed outside the app (Android notification, headset button).
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     External { playing: bool },
+    /// Sound really started (after loading, buffering or a seek): measure the position again.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    Resync,
 }
 
 pub type EventSink = Box<dyn Fn(EngineEvent) + Send + Sync>;
