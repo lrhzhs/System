@@ -1,0 +1,13 @@
+target/
+node_modules/
+dist/
+*.apk
+.env
+.env.*
+gen/android/app/build/
+gen/android/.gradle/
+gen/android/build/
+gen/android/buildSrc/build/
+gen/android/buildSrc/.gradle/
+gen/schemas/
+src-tauri/gen/

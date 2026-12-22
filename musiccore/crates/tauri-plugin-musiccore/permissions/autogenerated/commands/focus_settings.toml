@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-focus-settings"
+description = "Enables the focus_settings command without any pre-configured scope."
+commands.allow = ["focus_settings"]
+
+[[permission]]
+identifier = "deny-focus-settings"
+description = "Denies the focus_settings command without any pre-configured scope."
+commands.deny = ["focus_settings"]

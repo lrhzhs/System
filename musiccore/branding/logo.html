@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MusicCore logo</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #04110d; overflow: hidden; }
+  #stage { position: relative; width: 100vmin; height: 100vmin; margin: 0 auto; }
+  #stage canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+  #word {
+    position: absolute; left: 0; right: 0; bottom: 5%; text-align: center;
+    font: 700 8.4vmin/1 "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif; letter-spacing: .02em;
+    color: #e9fff4; text-shadow: 0 .4vmin 1.6vmin rgba(0,0,0,.65), 0 0 3vmin rgba(98,232,170,.35);
+  }
+  #word b { font-weight: 800; color: #6ff0b4; }
+  .noword #word { display: none; }
+</style>
+<script type="importmap">{ "imports": { "three": "../node_modules/three/build/three.module.min.js" } }</script>
+</head>
+<body>
+<div id="stage"><div id="word">Music<b>Core</b></div></div>
+<script type="module" src="./logo.js"></script>
+</body>
+</html>

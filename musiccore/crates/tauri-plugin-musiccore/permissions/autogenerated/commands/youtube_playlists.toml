@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-youtube-playlists"
+description = "Enables the youtube_playlists command without any pre-configured scope."
+commands.allow = ["youtube_playlists"]
+
+[[permission]]
+identifier = "deny-youtube-playlists"
+description = "Denies the youtube_playlists command without any pre-configured scope."
+commands.deny = ["youtube_playlists"]

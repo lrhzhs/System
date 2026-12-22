@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-identify-track"
+description = "Enables the identify_track command without any pre-configured scope."
+commands.allow = ["identify_track"]
+
+[[permission]]
+identifier = "deny-identify-track"
+description = "Denies the identify_track command without any pre-configured scope."
+commands.deny = ["identify_track"]

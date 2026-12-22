@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-focus-session-pause"
+description = "Enables the focus_session_pause command without any pre-configured scope."
+commands.allow = ["focus_session_pause"]
+
+[[permission]]
+identifier = "deny-focus-session-pause"
+description = "Denies the focus_session_pause command without any pre-configured scope."
+commands.deny = ["focus_session_pause"]

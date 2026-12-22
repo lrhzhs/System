@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-youtube-set-ready"
+description = "Enables the youtube_set_ready command without any pre-configured scope."
+commands.allow = ["youtube_set_ready"]
+
+[[permission]]
+identifier = "deny-youtube-set-ready"
+description = "Denies the youtube_set_ready command without any pre-configured scope."
+commands.deny = ["youtube_set_ready"]

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-get-lyrics-settings"
+description = "Enables the get_lyrics_settings command without any pre-configured scope."
+commands.allow = ["get_lyrics_settings"]
+
+[[permission]]
+identifier = "deny-get-lyrics-settings"
+description = "Denies the get_lyrics_settings command without any pre-configured scope."
+commands.deny = ["get_lyrics_settings"]
