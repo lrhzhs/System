@@ -251,6 +251,22 @@ pub(crate) async fn list_artists<R: Runtime>(app: AppHandle<R>, search: Option<S
     Ok(r)
 }
 
+/// The Start tab: recent, added, most played, mixes and listening stats.
+#[tauri::command]
+pub(crate) async fn home<R: Runtime>(app: AppHandle<R>, tz_offset_min: Option<i32>) -> Result<musiccore_core::home::Home> {
+    let mc = app.state::<MusicCore<R>>();
+    let r = lib(&mc.lib).home(musiccore_core::now_ms(), tz_offset_min.unwrap_or(0))?;
+    Ok(r)
+}
+
+/// The songs of a mix from `home`, in play order.
+#[tauri::command]
+pub(crate) async fn mix_tracks<R: Runtime>(app: AppHandle<R>, id: String, tz_offset_min: Option<i32>) -> Result<Vec<i64>> {
+    let mc = app.state::<MusicCore<R>>();
+    let r = lib(&mc.lib).mix_ids(&id, musiccore_core::now_ms(), tz_offset_min.unwrap_or(0))?;
+    Ok(r)
+}
+
 #[tauri::command]
 pub(crate) async fn set_favorite<R: Runtime>(app: AppHandle<R>, track_id: i64, favorite: bool) -> Result<()> {
     let mc = app.state::<MusicCore<R>>();

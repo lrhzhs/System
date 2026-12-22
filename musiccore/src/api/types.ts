@@ -68,6 +68,61 @@ export interface AlbumRow {
   coverTrackId: number;
 }
 
+/** A mix on the Start tab. Play it with `playMix(id)` (its songs: `mixTracks(id)`). */
+export interface Mix {
+  /** "daily", "favorites", "discover", "artist:<name>", "genre:<name>" or "decade:<year>". */
+  id: string;
+  kind: "daily" | "favorites" | "discover" | "artist" | "genre" | "decade";
+  /** Artist or genre name, or the decade's first year ("1990"); empty for the others. */
+  name: string;
+  tracks: number;
+  /** Up to four songs from different albums, for a cover collage. */
+  coverIds: number[];
+}
+
+export interface DayStat {
+  /** Start of the local day (epoch ms). */
+  start: number;
+  ms: number;
+  plays: number;
+}
+
+export interface ArtistStat {
+  artist: string;
+  plays: number;
+  ms: number;
+  coverId: number;
+}
+
+/** Listening on this device, from the plays counted since version 0.13. */
+export interface ListenStats {
+  /** Last 7 days including today. */
+  weekMs: number;
+  weekPlays: number;
+  /** The 7 days before. */
+  prevWeekMs: number;
+  /** Seven days, oldest first, today last. */
+  days: DayStat[];
+  /** Most played artists of the last 30 days (up to 5). */
+  topArtists: ArtistStat[];
+  /** Days in a row with at least one play. */
+  streakDays: number;
+  /** All plays ever counted, all devices. */
+  totalPlays: number;
+}
+
+/** Everything the Start tab shows. Mixes keep their order for the whole (local) day. */
+export interface Home {
+  totalTracks: number;
+  recent: Track[];
+  added: Track[];
+  top: Track[];
+  /** Favourites and much-played songs not heard for 30 days. */
+  rediscover: Track[];
+  mixes: Mix[];
+  stats: ListenStats;
+}
+
 export interface ArtistRow {
   artist: string;
   tracks: number;

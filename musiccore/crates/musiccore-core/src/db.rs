@@ -50,6 +50,13 @@ CREATE INDEX IF NOT EXISTS tracks_folder ON tracks(folder_id);
 CREATE INDEX IF NOT EXISTS tracks_artist ON tracks(artist COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS tracks_album ON tracks(album COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS tracks_title ON tracks(title COLLATE NOCASE);
+-- One row per counted play (local songs), for the Start tab's listening stats. Kept 400 days.
+CREATE TABLE IF NOT EXISTS play_log(
+  at INTEGER NOT NULL,
+  uid TEXT NOT NULL,
+  ms INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS play_log_at ON play_log(at);
 CREATE TABLE IF NOT EXISTS stats(
   uid TEXT PRIMARY KEY,
   play_count INTEGER NOT NULL DEFAULT 0,
@@ -185,14 +192,14 @@ CREATE TABLE IF NOT EXISTS overrides(
 "#;
 
 /// "Album artist, else artist": how albums are grouped.
-const AA: &str = "COALESCE(NULLIF(t.album_artist,''), t.artist)";
+pub(crate) const AA: &str = "COALESCE(NULLIF(t.album_artist,''), t.artist)";
 
-const TRACK_COLS: &str = "t.id, t.uid, t.path, t.title, t.artist, t.album, t.album_artist, t.track_no, t.disc_no, \
+pub(crate) const TRACK_COLS: &str = "t.id, t.uid, t.path, t.title, t.artist, t.album, t.album_artist, t.track_no, t.disc_no, \
      t.year, t.genre, t.duration_ms, t.codec, \
      (t.has_lyrics OR EXISTS(SELECT 1 FROM lyrics l WHERE l.uid=t.uid AND l.missing=0 AND l.instrumental=0)), \
      COALESCE(s.favorite,0), COALESCE(s.play_count,0)";
 
-fn track_from_row(r: &Row) -> rusqlite::Result<Track> {
+pub(crate) fn track_from_row(r: &Row) -> rusqlite::Result<Track> {
     Ok(Track {
         id: r.get(0)?,
         uid: r.get(1)?,
@@ -724,6 +731,11 @@ impl Library {
              ON CONFLICT(uid,device) DO UPDATE SET count=count+1, last_played=?3",
             params![uid, me, now],
         )?;
+        self.conn.execute(
+            "INSERT INTO play_log(at, uid, ms) SELECT ?1, ?2, COALESCE((SELECT duration_ms FROM tracks WHERE uid=?2 LIMIT 1), 0)",
+            params![now, uid],
+        )?;
+        self.conn.execute("DELETE FROM play_log WHERE at < ?1", [now - 400 * 86_400_000])?;
         Ok(())
     }
 

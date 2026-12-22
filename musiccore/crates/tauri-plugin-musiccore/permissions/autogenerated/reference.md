@@ -23,6 +23,8 @@ Everything the MusicCore UI needs: library, playlists, queue, playback control, 
 - `allow-get-tracks`
 - `allow-list-albums`
 - `allow-list-artists`
+- `allow-home`
+- `allow-mix-tracks`
 - `allow-set-favorite`
 - `allow-list-playlists`
 - `allow-create-playlist`
@@ -631,6 +633,32 @@ Denies the get_tracks command without any pre-configured scope.
 <tr>
 <td>
 
+`musiccore:allow-home`
+
+</td>
+<td>
+
+Enables the home command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-home`
+
+</td>
+<td>
+
+Denies the home command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `musiccore:allow-identify-track`
 
 </td>
@@ -780,6 +808,32 @@ Enables the list_playlists command without any pre-configured scope.
 <td>
 
 Denies the list_playlists command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-mix-tracks`
+
+</td>
+<td>
+
+Enables the mix_tracks command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-mix-tracks`
+
+</td>
+<td>
+
+Denies the mix_tracks command without any pre-configured scope.
 
 </td>
 </tr>

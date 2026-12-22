@@ -18,6 +18,8 @@ const COMMANDS: &[&str] = &[
     "get_tracks",
     "list_albums",
     "list_artists",
+    "home",
+    "mix_tracks",
     "set_favorite",
     "list_playlists",
     "create_playlist",

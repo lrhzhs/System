@@ -7,6 +7,7 @@ import type {
   EqSettings,
   FocusSettings,
   FocusStatus,
+  Home,
   Folder,
   Insets,
   RemoteCommand,
@@ -188,6 +189,18 @@ export class MusicCore {
   getTracks = (ids: number[]) => call<Track[]>("get_tracks", { ids });
   listAlbums = (search = "") => call<AlbumRow[]>("list_albums", { search });
   listArtists = (search = "") => call<ArtistRow[]>("list_artists", { search });
+  // ---------------------------------------------------------- start tab
+  /** Start tab data. Mixes and "today" follow the device's time zone. */
+  home = () => call<Home>("home", { tzOffsetMin: -new Date().getTimezoneOffset() });
+  /** A mix's songs in play order (the same all day). */
+  mixTracks = (id: string) => call<number[]>("mix_tracks", { id, tzOffsetMin: -new Date().getTimezoneOffset() });
+  /** Plays a mix from the start; `shuffle` as in `playTracks`. */
+  playMix = async (id: string, o: PlayOptions = {}) => {
+    const ids = await this.mixTracks(id);
+    if (ids.length) await this.playTracks(ids, o);
+    return ids.length;
+  };
+
   setFavorite = (trackId: number, favorite: boolean) => call<void>("set_favorite", { trackId, favorite });
 
   // ---------------------------------------------------------- playlists

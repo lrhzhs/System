@@ -4,6 +4,7 @@
 //! * [`scan`]          incremental folder scanner (mp3/flac/m4a/ogg/wav)
 //! * [`tags`]          tag + cover reading via `lofty`
 //! * [`art`]           lazy, cached album-art thumbnails
+//! * [`home`]          Start tab: recently played, mixes, listening stats
 //! * [`queue::Queue`]  play queue with shuffle / repeat
 //! * [`eq`]            10-band peaking equalizer (RBJ biquads)
 //! * [`lyrics`]        LRC / SRT parsing, lyrics sources and choice
@@ -24,6 +25,7 @@ pub mod error;
 #[cfg(any(test, feature = "fake-dav"))]
 pub mod fakedav;
 pub mod fingerprint;
+pub mod home;
 pub mod lyrics;
 pub mod model;
 pub mod net;

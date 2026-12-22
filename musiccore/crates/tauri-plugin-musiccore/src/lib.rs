@@ -217,6 +217,8 @@ impl Builder {
                 commands::get_tracks,
                 commands::list_albums,
                 commands::list_artists,
+                commands::home,
+                commands::mix_tracks,
                 commands::set_favorite,
                 commands::list_playlists,
                 commands::create_playlist,

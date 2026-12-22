@@ -22,6 +22,8 @@ permissions = [
   "allow-get-tracks",
   "allow-list-albums",
   "allow-list-artists",
+  "allow-home",
+  "allow-mix-tracks",
   "allow-set-favorite",
   "allow-list-playlists",
   "allow-create-playlist",
