@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -100,8 +101,8 @@ internal fun DigestSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { actions.launchPackage(pkg) }
-                                .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp),
-                            style = TextStyle(color = Ink, fontSize = 19.sp),
+                                .padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 6.dp),
+                            style = TextStyle(color = Ink, fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
                         )
                     }
                 }
@@ -134,9 +135,11 @@ internal fun DigestSheet(
 private fun NotificationLine(item: DigestItem, full: Boolean, onClick: () -> Unit) {
     Column(
         Modifier
+            .padding(horizontal = 16.dp, vertical = 3.dp)
             .fillMaxWidth()
+            .glass(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 6.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -176,7 +179,7 @@ private fun Swipeable(onDismiss: () -> Unit, content: @Composable () -> Unit) {
         state = state,
         backgroundContent = {
             Box(
-                Modifier.fillMaxSize().background(Ink.copy(alpha = 0.08f)).padding(horizontal = 24.dp),
+                Modifier.fillMaxSize().padding(horizontal = 32.dp),
                 contentAlignment = if (state.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
                     Alignment.CenterEnd
                 } else {

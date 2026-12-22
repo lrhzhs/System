@@ -127,25 +127,30 @@ private fun UsageList(
 ) {
     LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 40.dp)) {
         item(key = "total") {
-            Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp)) {
-                Text(stringResource(R.string.usage_today), style = TextStyle(color = Dim, fontSize = 14.sp))
-                Text(
-                    formatDuration(totalMinutes),
-                    style = TextStyle(color = Ink, fontSize = 44.sp, fontWeight = FontWeight.Light),
-                )
-            }
-        }
-        if (state.usageWeek.size >= 2) {
-            item(key = "week") { WeekChart(state.usageWeek) }
-        }
-        val opens = state.usageOpens.values.sum()
-        if (opens > 0) {
-            item(key = "opens") {
-                BodyText(stringResource(R.string.usage_opens_total, opens), Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp))
+            val opens = state.usageOpens.values.sum()
+            SheetGroup {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.usage_today), style = TextStyle(color = Dim, fontSize = 14.sp))
+                        Text(
+                            formatDuration(totalMinutes),
+                            style = TextStyle(color = Ink, fontSize = 40.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1.2).sp),
+                        )
+                    }
+                    if (opens > 0) {
+                        Text(
+                            stringResource(R.string.usage_opens_total, opens),
+                            modifier = Modifier.widthIn(max = 120.dp).padding(bottom = 8.dp),
+                            textAlign = TextAlign.End,
+                            style = TextStyle(color = Dim, fontSize = 13.sp, lineHeight = 17.sp),
+                        )
+                    }
+                }
+                if (state.usageWeek.size >= 2) WeekChart(state.usageWeek)
             }
         }
         item(key = "help") {
-            BodyText(stringResource(R.string.usage_help), Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp))
+            BodyText(stringResource(R.string.usage_help), Modifier.padding(start = 24.dp, end = 24.dp, bottom = 10.dp))
         }
         if (rows.isEmpty()) {
             item(key = "empty") { BodyText(stringResource(R.string.usage_empty), Modifier.padding(24.dp)) }
@@ -188,9 +193,11 @@ private fun UsageRow(
     val limitMark = limit?.let { (it * 60_000f / maxMs).takeIf { f -> f <= 1f } }
     Column(
         Modifier
+            .padding(horizontal = 16.dp, vertical = 4.dp)
             .fillMaxWidth()
+            .glass(RoundedCornerShape(22.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -258,7 +265,7 @@ private fun WeekChart(days: List<Long>) {
     val other = Ink.copy(alpha = 0.28f)
     val locale = java.util.Locale.getDefault()
     val todayDate = java.time.LocalDate.parse(todayIso())
-    Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp)) {
+    Column {
         Row(
             Modifier.fillMaxWidth().height(96.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -269,7 +276,7 @@ private fun WeekChart(days: List<Long>) {
                     Modifier
                         .weight(1f)
                         .fillMaxHeight((ms.toFloat() / maxMs).coerceIn(0.03f, 1f))
-                        .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                        .clip(RoundedCornerShape(9.dp))
                         .background(if (i == days.lastIndex) accent else other),
                 )
             }
@@ -317,7 +324,7 @@ internal fun LimitReachedScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.9f))
+            .pauseBackdrop()
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
         contentAlignment = Alignment.Center,
     ) {
@@ -327,7 +334,7 @@ internal fun LimitReachedScreen(
             Text(
                 stringResource(R.string.limit_title, app.label),
                 textAlign = TextAlign.Center,
-                style = TextStyle(color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Light),
+                style = TextStyle(color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.SemiBold),
             )
             Spacer(Modifier.height(8.dp))
             Text(

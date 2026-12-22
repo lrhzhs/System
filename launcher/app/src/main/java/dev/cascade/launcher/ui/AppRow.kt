@@ -31,6 +31,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -79,6 +82,8 @@ class AppMenu(
     /** Small text next to the name, e.g. "12 min left". */
     val note: String? = null,
     val noteWarning: Boolean = false,
+    /** A notification is waiting. */
+    val dot: Boolean = false,
 )
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -148,6 +153,7 @@ fun AppRow(
                     shadow = LabelShadow,
                 ),
             )
+            NotificationDot(menu.dot)
             menu.note?.let { note ->
                 Spacer(Modifier.width(10.dp))
                 Text(
@@ -201,4 +207,27 @@ fun AppRow(
 @Composable
 private fun MenuItem(label: Int, icon: ImageVector, danger: Boolean = false, onClick: () -> Unit) {
     GlassMenuItem(stringResource(label), icon, danger, onClick)
+}
+
+/** Small dot in the accent color behind an app's name: something new is waiting. */
+@Composable
+internal fun NotificationDot(visible: Boolean) {
+    androidx.compose.animation.AnimatedVisibility(
+        visible,
+        enter = androidx.compose.animation.scaleIn(Motion.grow) + androidx.compose.animation.fadeIn(),
+        exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut(),
+    ) {
+        val accent = Accent
+        val description = stringResource(R.string.dots_new)
+        Spacer(
+            Modifier
+                .padding(start = 10.dp)
+                .size(9.dp)
+                .drawBehind {
+                    drawCircle(accent.copy(alpha = 0.28f), size.minDimension * 0.95f)
+                    drawCircle(accent)
+                }
+                .semantics { contentDescription = description },
+        )
+    }
 }

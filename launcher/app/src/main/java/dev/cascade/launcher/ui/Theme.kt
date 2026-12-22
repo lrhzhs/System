@@ -95,6 +95,10 @@ fun sceneAccent(scene: Scene): Color? = when (scene) {
     Scene.AUTUMN -> Color(0xFFFFB06A)
     Scene.LAVENDER -> Color(0xFFCDB5FF)
     Scene.UNDERWATER -> Color(0xFF7EE6E2)
+    Scene.CABIN -> Color(0xFFFFD08A)
+    Scene.CAMPFIRE -> Color(0xFFFFB673)
+    Scene.WINDOW -> Color(0xFFFFCB8E)
+    Scene.LANTERNS -> Color(0xFFFFBE7A)
 }
 
 fun paletteFor(theme: AppTheme): Palette = when (theme) {

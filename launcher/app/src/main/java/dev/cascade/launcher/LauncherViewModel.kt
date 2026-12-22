@@ -29,15 +29,28 @@ import dev.cascade.launcher.data.SettingsStore
 import dev.cascade.launcher.data.normalize
 import dev.cascade.launcher.notifications.DigestScheduler
 import dev.cascade.launcher.notifications.FocusScheduler
+import dev.cascade.launcher.notifications.NotificationDots
 import dev.cascade.launcher.data.FocusPreset
 import dev.cascade.launcher.data.FocusSession
 import dev.cascade.launcher.data.FocusPhase
+import dev.cascade.launcher.data.Habit
+import dev.cascade.launcher.data.addHabit
+import dev.cascade.launcher.data.editInbox
+import dev.cascade.launcher.data.editTask
+import dev.cascade.launcher.data.makeFrog
+import dev.cascade.launcher.data.postponeTask
+import dev.cascade.launcher.data.removeHabit
+import dev.cascade.launcher.data.restoreHabit
+import dev.cascade.launcher.data.restoreInbox
+import dev.cascade.launcher.data.restoreTask
+import dev.cascade.launcher.data.rollOver
+import dev.cascade.launcher.data.toggleHabit
+import dev.cascade.launcher.data.toggleTask
 import dev.cascade.launcher.data.addToInbox
 import dev.cascade.launcher.data.addToPlan
 import dev.cascade.launcher.data.captureTask
 import dev.cascade.launcher.data.carryOverUndone
 import dev.cascade.launcher.data.endFocusSession
-import dev.cascade.launcher.data.withFrogDone
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -86,6 +99,8 @@ data class UiState(
     val usageOpens: Map<String, Int> = emptyMap(),
     /** Total screen time per day for the last 7 days, oldest first; empty until loaded. */
     val usageWeek: List<Long> = emptyList(),
+    /** Packages with a notification waiting (for the dots); empty when dots are off. */
+    val dots: Set<String> = emptySet(),
 ) {
     fun usedMinutes(pkg: String): Int = ((usage[pkg] ?: 0L) / 60_000L).toInt()
 
@@ -154,7 +169,8 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             )
         },
         access,
-    ) { ui, a ->
+        NotificationDots.packages,
+    ) { ui, a, waiting ->
         val launchable = (ui.apps + ui.hiddenApps).mapTo(HashSet()) { it.component.packageName } - app.packageName
         ui.copy(
             notificationAccess = a.listener,
@@ -162,6 +178,7 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             usageAccess = a.usage,
             usage = a.usageToday.time.filterKeys { it in launchable },
             usageOpens = a.usageToday.opens.filterKeys { it in launchable },
+            dots = if (a.listener && ui.settings.notificationDots) waiting else emptySet(),
             usageWeek = a.usageHistory.map { day -> day.filterKeys { it in launchable }.values.sum() },
         )
     }
@@ -349,29 +366,44 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     private fun today() = java.time.LocalDate.now().toString()
 
     /** Adds the frog (only one) or an important task (at most [MAX_IMPORTANT]). */
-    fun addGoal(text: String, frog: Boolean) = edit { s ->
-        val t = today()
-        val current = s.goalsFor(t)
-        val full = if (frog) current.any { it.frog } else current.count { !it.frog } >= MAX_IMPORTANT
-        if (text.isBlank() || full) s
-        else s.copy(goals = current + Goal(text.trim().take(80), frog = frog), goalsDate = t)
+    fun addGoal(text: String, frog: Boolean) = edit { old ->
+        val s = old.rollOver(today())
+        val full = if (frog) s.goals.any { it.frog } else s.goals.count { !it.frog } >= MAX_IMPORTANT
+        if (text.isBlank() || full) s else s.copy(goals = s.goals + Goal(text.trim().take(80), frog = frog))
     }
 
-    fun toggleGoal(index: Int) = edit { s ->
-        val t = today()
-        val current = s.goalsFor(t).toMutableList()
-        if (index !in current.indices) return@edit s
-        val g = current[index].copy(done = !current[index].done)
-        current[index] = g
-        val next = s.copy(goals = current, goalsDate = t)
-        if (g.frog) next.withFrogDone(t, g.done) else next
+    fun toggleGoal(index: Int) = edit { it.toggleTask(index, today()) }
+
+    fun removeGoal(index: Int) = edit { old ->
+        val s = old.rollOver(today())
+        s.copy(goals = s.goals.filterIndexed { i, _ -> i != index })
     }
 
-    fun removeGoal(index: Int) = edit { s ->
-        val t = today()
-        val current = s.goalsFor(t)
-        if (index !in current.indices) s else s.copy(goals = current.filterIndexed { i, _ -> i != index }, goalsDate = t)
-    }
+    fun editGoal(index: Int, text: String) = edit { it.editTask(index, text, today()) }
+
+    fun makeFrog(index: Int) = edit { it.makeFrog(index, today()) }
+
+    fun postponeGoal(index: Int) = edit { it.postponeTask(index, today()) }
+
+    fun restoreGoal(index: Int, goal: Goal) = edit { it.restoreTask(index, goal, today(), MAX_IMPORTANT) }
+
+    fun editInbox(index: Int, text: String) = edit { it.editInbox(index, text) }
+
+    fun restoreInbox(index: Int, text: String) = edit { it.restoreInbox(index, text) }
+
+    // ---- routines -------------------------------------------------------------------
+
+    fun addHabit(name: String) = edit { it.addHabit(java.util.UUID.randomUUID().toString().take(8), name) }
+
+    fun toggleHabit(id: String) = edit { it.toggleHabit(id, today()) }
+
+    fun removeHabit(id: String) = edit { it.removeHabit(id) }
+
+    fun restoreHabit(index: Int, habit: Habit) = edit { it.restoreHabit(index, habit) }
+
+    fun setSceneDaylight(on: Boolean) = edit { it.copy(sceneDaylight = on) }
+
+    fun setNotificationDots(on: Boolean) = edit { it.copy(notificationDots = on) }
 
     fun setShowGoals(show: Boolean) = edit { it.copy(showGoals = show) }
 
@@ -407,6 +439,8 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
         access.update { it.copy(listener = listener, post = post) }
         refreshUsage()
         settleFocus()
+        // First look at the phone on a new day: unfinished tasks move to "Später".
+        edit { it.rollOver(today()) }
     }
 
     // ---- screen time / limits --------------------------------------------------------
@@ -505,13 +539,11 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     fun removeInbox(index: Int) = edit { s -> s.copy(inbox = s.inbox.filterIndexed { i, _ -> i != index }) }
 
     /** Moves an inbox item into today (frog or important) if there is room. */
-    fun promoteInbox(index: Int, frog: Boolean) = edit { s ->
-        val text = s.inbox.getOrNull(index) ?: return@edit s
-        val t = today()
-        val current = s.goalsFor(t)
-        val full = if (frog) current.any { it.frog } else current.count { !it.frog } >= MAX_IMPORTANT
-        if (full) s
-        else s.copy(goals = current + Goal(text, frog = frog), goalsDate = t, inbox = s.inbox.filterIndexed { i, _ -> i != index })
+    fun promoteInbox(index: Int, frog: Boolean) = edit { old ->
+        val text = old.inbox.getOrNull(index) ?: return@edit old
+        val s = old.rollOver(today())
+        val full = if (frog) s.goals.any { it.frog } else s.goals.count { !it.frog } >= MAX_IMPORTANT
+        if (full) s else s.copy(goals = s.goals + Goal(text, frog = frog), inbox = s.inbox - text)
     }
 
     private fun tomorrow() = java.time.LocalDate.now().plusDays(1).toString()

@@ -66,7 +66,7 @@
     <string name="mode_summary">Summary</string>
     <string name="mode_block">Block</string>
     <string name="app_notification_settings">Android notification settings for this app</string>
-    <string name="about_text">Cascade 3.1.1. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
+    <string name="about_text">Cascade 4.0.0. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
     <string name="notification_filter_name">Cascade notification filter</string>
     <string name="focus">Focus</string>
     <string name="focus_until">Focus until %1$s</string>
@@ -107,8 +107,6 @@
     <string name="live_wallpaper_description">Animated landscapes (forest, night sky, sea, aurora, winter, blossom, desert, city, space) from the Cascade launcher.</string>
     <string name="settings_productivity">Productivity</string>
     <string name="today_title">Today</string>
-    <string name="today_done">All done. Well done! 🌿</string>
-    <string name="today_progress">%1$d of %2$d done</string>
     <string name="show_goals">Show the \"Today\" card on home</string>
     <string name="mindful_title">Take a breath</string>
     <string name="mindful_text">Do you really want to open %1$s now?</string>
@@ -121,10 +119,7 @@
     <string name="mindful_help">Long-press an app → \"Pause before opening\": it then waits 5 seconds with a breathing circle, so you open it on purpose and not out of habit.</string>
     <string name="mindful_apps">Apps with a pause: %1$d</string>
     <string name="today_frog_hint">Your frog: the hardest task, do it first</string>
-    <string name="today_frog_label">Frog · do it first</string>
-    <string name="today_frog_done">Frog eaten! 🐸 The rest is easy now.</string>
     <string name="today_important_hint">Add an important task…</string>
-    <string name="today_focus">▶ Focus 30 min</string>
     <string name="today_source">Today card shows</string>
     <string name="today_source_own">Frog + 2 important</string>
     <string name="today_source_widget">Widget (e.g. ForestTask)</string>
@@ -220,8 +215,7 @@
     <string name="capture_focus">Focus %1$d min: %2$s</string>
     <string name="inbox_title">Later</string>
     <string name="inbox_hint">Idea or task for later…</string>
-    <string name="inbox_help">Everything that isn\'t for today lands here. 🐸 or ★ moves it to Today.</string>
-    <string name="inbox_empty">Nothing here yet. Type a task into the search and choose \"Add as task\".</string>
+    <string name="inbox_help">Everything that isn\'t for today lands here. “Today” puts it on the list. Tasks you didn\'t finish yesterday wait here too.</string>
     <string name="review_card_title">🌙 Daily review</string>
     <string name="review_card_text">How did today go? Plan tomorrow in a minute.</string>
     <string name="review_title">Daily review</string>
@@ -266,4 +260,39 @@
     <string name="perf_startup">Start since process start: Application %1$d ms · first frame %2$d ms · apps shown %3$d ms</string>
     <string name="perf_reset">Reset</string>
     <string name="perf_share">Share report</string>
+
+    <!-- 4.0 -->
+    <string name="tasks_title">Tasks</string>
+    <string name="tasks_all">All tasks</string>
+    <string name="tasks_head_empty">What matters today?</string>
+    <string name="tasks_head_frog">The frog comes first.</string>
+    <string name="tasks_head_rest">Frog eaten 🐸 The rest is easy.</string>
+    <string name="tasks_head_open">One step at a time.</string>
+    <string name="tasks_head_all">All done. Enjoy your evening 🌿</string>
+    <string name="tasks_week">%1$d done in 7 days</string>
+    <string name="tasks_week_none">Finished tasks show up here.</string>
+    <string name="tasks_toggle">Done / not done</string>
+    <string name="tasks_make_frog">Make it the frog</string>
+    <string name="tasks_as_frog">Today as the frog</string>
+    <string name="tasks_to_later">Move to Later</string>
+    <string name="tasks_to_today">Today</string>
+    <string name="tasks_more">More</string>
+    <string name="tasks_removed">“%1$s” removed</string>
+    <string name="undo">Undo</string>
+    <string name="habits_title">Routines</string>
+    <string name="habits_help">Small things you want to do every day. Start with one:</string>
+    <string name="habits_hint">New routine, e.g. 🎸 Guitar</string>
+    <string name="habit_water">💧 Drink water</string>
+    <string name="habit_read">📖 10 pages</string>
+    <string name="habit_walk">🚶 A walk</string>
+    <string name="habit_breathe">🧘 5 quiet minutes</string>
+    <string name="scene_cabin">Snow cabin</string>
+    <string name="scene_campfire">Campfire</string>
+    <string name="scene_window">Rainy window</string>
+    <string name="scene_lanterns">Lanterns</string>
+    <string name="scene_daylight">Light follows the time of day</string>
+    <string name="scene_daylight_help">Warm in the morning, darker and calmer at night.</string>
+    <string name="dots">Dots for new notifications</string>
+    <string name="dots_help">A small dot behind an app\'s name. Needs notification access.</string>
+    <string name="dots_new">New notification</string>
 </resources>

@@ -24,6 +24,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.cascade.launcher.data.Scene
+import dev.cascade.launcher.ui.LocalClock
 import kotlinx.coroutines.delay
 
 /** A nice moment of each scene, used when animation is off and for thumbnails. */
@@ -47,20 +48,23 @@ fun SceneBackground(
     modifier: Modifier = Modifier,
     /** Fixed moment instead of the clock (screenshots, preview frames). */
     fixedTime: Float? = null,
+    /** Light follows the time of day, see [Daylight]. */
+    daylight: Boolean = false,
 ) {
     if (fixedTime != null || LocalInspectionMode.current) {
-        CanvasScene(scene, animate, parallax, modifier, fixedTime)
+        CanvasScene(scene, animate, parallax, modifier, fixedTime, daylight)
     } else {
-        ThreadedScene(scene, animate, parallax, modifier)
+        ThreadedScene(scene, animate, parallax, modifier, daylight)
     }
 }
 
 @Composable
-private fun ThreadedScene(scene: Scene, animate: Boolean, parallax: () -> Float, modifier: Modifier) {
+private fun ThreadedScene(scene: Scene, animate: Boolean, parallax: () -> Float, modifier: Modifier, daylight: Boolean) {
     val loop = remember { SceneLoop() }
     DisposableEffect(loop) { onDispose { loop.release() } }
 
     LaunchedEffect(scene) { loop.renderer = Scenes.create(scene) }
+    LaunchedEffect(daylight) { loop.daylight = daylight }
 
     // Feed the page offset to the render thread; reading it here never recomposes anything.
     val currentParallax by rememberUpdatedState(parallax)
@@ -124,7 +128,8 @@ private class SceneSurfaceListener(private val loop: SceneLoop) : TextureView.Su
 
 /** Main-thread canvas version: previews, screenshot tests and preview frames. */
 @Composable
-private fun CanvasScene(scene: Scene, animate: Boolean, parallax: () -> Float, modifier: Modifier, fixedTime: Float?) {
+private fun CanvasScene(scene: Scene, animate: Boolean, parallax: () -> Float, modifier: Modifier, fixedTime: Float?, daylight: Boolean) {
+    val tint = if (daylight) Daylight.tintAt(LocalClock.current()) else 0
     val renderer = remember(scene) { Scenes.create(scene) } ?: return
     var time by remember { mutableFloatStateOf(STILL_TIME) }
     if (animate && fixedTime == null) {
@@ -141,6 +146,7 @@ private fun CanvasScene(scene: Scene, animate: Boolean, parallax: () -> Float, m
         val t = fixedTime ?: time
         val p = parallax()
         drawIntoCanvas { renderer.draw(it.nativeCanvas, size.width.toInt(), size.height.toInt(), t, p) }
+        if (tint ushr 24 != 0) drawRect(androidx.compose.ui.graphics.Color(tint))
     }
 }
 

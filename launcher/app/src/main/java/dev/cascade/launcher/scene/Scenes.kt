@@ -40,6 +40,10 @@ object Scenes {
         Scene.AUTUMN -> AutumnScene()
         Scene.LAVENDER -> LavenderScene()
         Scene.UNDERWATER -> UnderwaterScene()
+        Scene.CABIN -> CabinScene()
+        Scene.CAMPFIRE -> CampfireScene()
+        Scene.WINDOW -> WindowScene()
+        Scene.LANTERNS -> LanternScene()
     }
 }
 
@@ -47,7 +51,11 @@ object Scenes {
 
 internal fun fill(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.FILL }
 
-private const val TAU = (2 * PI).toFloat()
+/** The moon stands beside the clock, not behind it. */
+private const val MOON_X = 0.86f
+private const val MOON_Y = 0.105f
+
+internal const val TAU = (2 * PI).toFloat()
 
 internal abstract class BaseScene : SceneRenderer {
     protected var w = 0f
@@ -195,7 +203,8 @@ internal class PineRow(
     }
 
     private fun pine(p: Path, x: Float, base: Float, th: Float, tw: Float, sway: Float) {
-        p.addRect(x - tw * 0.05f, base - th * 0.14f, x + tw * 0.05f, base, Path.Direction.CW)
+        // Same winding as the branches below, or the overlap would be punched out.
+        p.addRect(x - tw * 0.05f, base - th * 0.14f, x + tw * 0.05f, base, Path.Direction.CCW)
         for (i in 0 until 3) {
             val bottomY = base - th * (0.1f + 0.28f * i)
             val topY = base - th * (0.5f + 0.25f * i)
@@ -344,7 +353,7 @@ internal class NightScene : BaseScene() {
     private val trees = PineRow(44, hill1, 11, 0.12f, 0.22f, 0xFF03060F.toInt())
     private val treesBack = PineRow(45, hill2, 18, 0.05f, 0.09f, 0xFF0A1430.toInt())
     private lateinit var sky: Paint
-    private lateinit var milky: Paint
+    private val milky = SoftLight(0xFFC3CCFF.toInt())
     private lateinit var moonGlow: Paint
     private lateinit var moon: Path
     private val moonPaint = fill(0xFFF4EFD8.toInt())
@@ -360,11 +369,7 @@ internal class NightScene : BaseScene() {
     override fun layout() {
         density = w / 400f
         sky = vertical(0f to 0xFF040817.toInt(), 0.45f to 0xFF0B1838.toInt(), 0.8f to 0xFF27386A.toInt(), 1f to 0xFF27386A.toInt())
-        milky = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, h * 0.05f, w, h * 0.45f,
-                intArrayOf(0, 0x22B9C8FF, 0x33DCD4FF, 0x22B9C8FF, 0), floatArrayOf(0f, 0.3f, 0.5f, 0.7f, 1f), Shader.TileMode.CLAMP)
-        }
-        val mx = w * 0.74f; val my = h * 0.2f; val r = w * 0.075f
+        val mx = w * MOON_X; val my = h * MOON_Y; val r = w * 0.062f
         moonGlow = glow(mx, my, r * 5f, 0xFFE8EEFF.toInt(), 0x50)
         moon = Path().apply {
             addCircle(mx, my, r, Path.Direction.CW)
@@ -379,13 +384,17 @@ internal class NightScene : BaseScene() {
     override fun render(canvas: Canvas, t: Float, p: Float) {
         canvas.drawRect(0f, 0f, w, h, sky)
         canvas.shift(p, 0.01f)
-        canvas.drawRect(-w * 0.1f, 0f, w * 1.1f, h * 0.6f, milky)
+        canvas.save()
+        canvas.rotate(-32f, w * 0.5f, h * 0.36f)
+        milky.draw(canvas, w * 0.5f, h * 0.36f, w * 1.0f, h * 0.085f, 58)
+        milky.draw(canvas, w * 0.62f, h * 0.36f, w * 0.45f, h * 0.035f, 50)
+        canvas.restore()
         stars.draw(canvas, w, h * 0.75f, t, density)
         shootingStar(canvas, t)
         canvas.restore()
 
         canvas.shift(p, 0.02f)
-        canvas.drawCircle(w * 0.74f, h * 0.2f, w * 0.075f * 5f, moonGlow)
+        canvas.drawCircle(w * MOON_X, h * MOON_Y, w * 0.062f * 5f, moonGlow)
         canvas.drawPath(moon, moonPaint)
         canvas.restore()
 
@@ -684,14 +693,17 @@ internal class SnowScene : BaseScene() {
     private lateinit var hill2Path: Path
     private lateinit var hill1Path: Path
     private val farPaint = fill(0xFF5F7E9E.toInt())
-    private val hill2Paint = fill(0xFFC9D8EA.toInt())
-    private val hill1Paint = fill(0xFFE8F0FA.toInt())
+    private lateinit var hill2Paint: Paint
+    private lateinit var hill1Paint: Paint
     private var density = 1f
 
     override fun layout() {
         density = w / 400f
         sky = vertical(0f to 0xFF0B1630.toInt(), 0.5f to 0xFF1F3A63.toInt(), 0.75f to 0xFF557AA6.toInt(), 1f to 0xFF557AA6.toInt())
-        moonGlow = glow(w * 0.25f, h * 0.18f, w * 0.4f, 0xFFDDE8FF.toInt(), 0x60)
+        moonGlow = glow(w * MOON_X, h * MOON_Y, w * 0.4f, 0xFFDDE8FF.toInt(), 0x60)
+        // Moonlit snow is blue, not white; darker towards the edge so labels stay readable.
+        hill2Paint = vertical(0f to 0xFF9DB6D8.toInt(), 1f to 0xFF6D8BB8.toInt(), from = h * 0.74f, to = h * 0.9f)
+        hill1Paint = vertical(0f to 0xFF86A2CB.toInt(), 1f to 0xFF2F4872.toInt(), from = h * 0.86f, to = h)
         farPath = far.path(w, h)
         hill2Path = hill2.path(w, h)
         hill1Path = hill1.path(w, h)
@@ -702,8 +714,8 @@ internal class SnowScene : BaseScene() {
         canvas.drawRect(0f, 0f, w, h, sky)
         canvas.shift(p, 0.01f)
         stars.draw(canvas, w, h * 0.5f, t, density, brightness = 0.7f)
-        canvas.drawCircle(w * 0.25f, h * 0.18f, w * 0.4f, moonGlow)
-        canvas.drawCircle(w * 0.25f, h * 0.18f, w * 0.055f, moon)
+        canvas.drawCircle(w * MOON_X, h * MOON_Y, w * 0.4f, moonGlow)
+        canvas.drawCircle(w * MOON_X, h * MOON_Y, w * 0.05f, moon)
         canvas.restore()
         canvas.shift(p, 0.025f); canvas.drawPath(farPath, farPaint); canvas.restore()
         snow.drawDots(canvas, w, h * 0.8f, t * 0.6f, density * 0.6f, 120)
@@ -716,7 +728,7 @@ internal class SnowScene : BaseScene() {
         trees1.draw(canvas, w, h, t, wind = 0.4f)
         canvas.restore()
         snow.drawDots(canvas, w, h, t, density, 230)
-        scrims(canvas, top = 0x30, bottom = 0x90)
+        scrims(canvas, top = 0x30, bottom = 0x48)
     }
 }
 

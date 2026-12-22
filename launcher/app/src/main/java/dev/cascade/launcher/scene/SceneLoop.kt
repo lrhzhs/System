@@ -27,8 +27,29 @@ internal class SceneLoop(
     /** Posts the frame drawn on a canvas from [Lock]. */
     fun interface Unlock { fun unlock(canvas: Canvas) }
 
+    /** Setting another scene blends over to it instead of cutting. */
     @Volatile var renderer: SceneRenderer? = null
-        set(value) { field = value; requestDraw() }
+        set(value) {
+            if (field === value) return
+            previous = field
+            fadeFrom = System.nanoTime()
+            field = value
+            requestDraw()
+        }
+
+    @Volatile private var previous: SceneRenderer? = null
+    @Volatile private var fadeFrom = 0L
+
+    /** Light follows the time of day, see [Daylight]. */
+    @Volatile var daylight: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            tintUntil = 0L
+            requestDraw()
+        }
+    private var tint = 0
+    private var tintUntil = 0L
 
     @Volatile var parallax: Float = 0f
         set(value) {
@@ -152,7 +173,28 @@ internal class SceneLoop(
                 null
             } ?: return
             try {
-                r.draw(canvas, width, height, t, parallax)
+                val old = previous
+                val fade = (System.nanoTime() - fadeFrom) / FADE_NANOS.toFloat()
+                if (old != null && fade < 1f) {
+                    old.draw(canvas, width, height, t, parallax)
+                    val eased = fade * fade * (3f - 2f * fade)
+                    val layer = canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), (255 * eased).toInt())
+                    r.draw(canvas, width, height, t, parallax)
+                    canvas.restoreToCount(layer)
+                    // A still picture has no frame clock, so it asks for the next step itself.
+                    if (!running) handler.postDelayed({ if (!released && !running) draw(offset) }, 16)
+                } else {
+                    previous = null
+                    r.draw(canvas, width, height, t, parallax)
+                }
+                if (daylight) {
+                    val now = System.currentTimeMillis()
+                    if (now >= tintUntil) {
+                        tint = Daylight.tintAt(now)
+                        tintUntil = now + 60_000L
+                    }
+                    if (tint ushr 24 != 0) canvas.drawColor(tint)
+                }
             } finally {
                 try {
                     u.unlock(canvas)
@@ -161,5 +203,9 @@ internal class SceneLoop(
                 }
             }
         }
+    }
+
+    private companion object {
+        const val FADE_NANOS = 900_000_000L
     }
 }

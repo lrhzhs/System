@@ -120,7 +120,9 @@ internal fun HomePage(
                             modifier = cardModifier,
                             frogStreak = frogStreak(state),
                             inboxCount = state.settings.inbox.size,
-                            onOpenInbox = { onOpen(Overlay.Inbox) },
+                            onOpenTasks = { onOpen(Overlay.Tasks()) },
+                            onOpenLater = { onOpen(Overlay.Tasks(later = true)) },
+                            habits = state.settings.habits,
                             focusMinutes = state.settings.focusPreset.focusMin,
                         )
                     }
@@ -155,6 +157,7 @@ internal fun HomePage(
                         onMoveUp = if (index > 0) ({ edits.moveHomeItem(item.key, -1) }) else null,
                         onMoveDown = if (index < state.homeItems.lastIndex) ({ edits.moveHomeItem(item.key, +1) }) else null,
                         onDissolve = { edits.deleteFolder(item.folder.id) },
+                        dot = item.apps.any { it.component.packageName in state.dots },
                         modifier = Modifier.entrance(3 + index),
                     )
                 }

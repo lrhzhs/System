@@ -60,6 +60,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.width
@@ -161,7 +164,7 @@ fun ClockHeader(battery: BatteryInfo?, onClick: () -> Unit, onLongClick: () -> U
         RollingText(
             time,
             TextStyle(
-                color = Ink, fontSize = 76.sp, fontWeight = FontWeight.Thin, letterSpacing = (-1.5).sp,
+                color = Ink, fontSize = 76.sp, fontWeight = FontWeight.Light, letterSpacing = (-3).sp,
                 fontFeatureSettings = "tnum", shadow = LabelShadow,
             ),
             Modifier.padding(top = 2.dp),
@@ -227,9 +230,9 @@ internal fun greetingFor(hour: Int): Int = when (hour) {
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier) {
     Text(
-        text = text.uppercase(),
-        modifier = modifier.padding(start = 24.dp, top = 28.dp, bottom = 8.dp),
-        style = TextStyle(color = Dim, fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.5.sp),
+        text = text,
+        modifier = modifier.padding(start = 24.dp, top = 20.dp, bottom = 8.dp),
+        style = TextStyle(color = Ink.copy(alpha = 0.75f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, shadow = LabelShadow),
     )
 }
 
@@ -268,42 +271,6 @@ fun Pill(
 @Composable
 fun BodyText(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier = modifier, style = TextStyle(color = Dim, fontSize = 14.sp, lineHeight = 20.sp))
-}
-
-/** Full-screen layer with a title row, an optional back arrow and a round close button. */
-@Composable
-fun FullScreenOverlay(
-    title: String,
-    onClose: () -> Unit,
-    onBack: (() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(OverlayColor)
-            // Swallow touches so the page underneath doesn't react.
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-            .systemBarsPadding(),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = if (onBack != null) 8.dp else 24.dp, end = 16.dp, top = 20.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (onBack != null) {
-                RoundIconButton("‹", stringResource(R.string.back), onBack)
-                Spacer(Modifier.width(8.dp))
-            }
-            Text(
-                title,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                style = TextStyle(color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Light, letterSpacing = (-0.6).sp),
-            )
-            RoundIconButton("✕", stringResource(R.string.close), onClose)
-        }
-        content()
-    }
 }
 
 /** 40 dp round button with a single glyph. */
@@ -407,4 +374,24 @@ fun GlassMenuItem(label: String, icon: ImageVector? = null, danger: Boolean = fa
         onClick = onClick,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 2.dp),
     )
+}
+
+/** Blurring what lies behind a popup needs Android 12; not used in screenshots. */
+@Composable
+internal fun canBlurBehind(): Boolean = !LocalStill.current && android.os.Build.VERSION.SDK_INT >= 31
+
+/**
+ * Behind the calm full-screen pauses (breathing, limit, focus): the blurred home screen under
+ * a dark veil with a breath of the accent color in the middle, instead of plain black.
+ */
+@Composable
+internal fun Modifier.pauseBackdrop(): Modifier {
+    val accent = LocalPalette.current.accent
+    val veil = lerp(Color(0xFF07090C), accent, 0.07f)
+    // Without blur the labels behind would stay readable and distract: cover them more.
+    val strength = if (canBlurBehind()) 0.80f else 0.955f
+    return drawBehind {
+        drawRect(veil.copy(alpha = strength))
+        drawRect(Brush.radialGradient(listOf(accent.copy(alpha = 0.16f), Color.Transparent), Offset(size.width / 2, size.height * 0.46f), size.width * 0.95f))
+    }
 }

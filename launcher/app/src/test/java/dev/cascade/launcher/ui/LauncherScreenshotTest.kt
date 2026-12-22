@@ -11,6 +11,7 @@ import dev.cascade.launcher.data.IconStyle
 import dev.cascade.launcher.data.TextSize
 import dev.cascade.launcher.data.Scene
 import dev.cascade.launcher.data.Goal
+import dev.cascade.launcher.data.Habit
 import dev.cascade.launcher.data.FocusPreset
 import dev.cascade.launcher.data.FocusSession
 import dev.cascade.launcher.data.WidgetSlot
@@ -204,6 +205,18 @@ class LauncherScreenshotTest {
         override fun addGoal(text: String, frog: Boolean) {}
         override fun toggleGoal(index: Int) {}
         override fun removeGoal(index: Int) {}
+        override fun editGoal(index: Int, text: String) {}
+        override fun makeFrog(index: Int) {}
+        override fun postponeGoal(index: Int) {}
+        override fun restoreGoal(index: Int, goal: Goal) {}
+        override fun editInbox(index: Int, text: String) {}
+        override fun restoreInbox(index: Int, text: String) {}
+        override fun addHabit(name: String) {}
+        override fun toggleHabit(id: String) {}
+        override fun removeHabit(id: String) {}
+        override fun restoreHabit(index: Int, habit: Habit) {}
+        override fun setSceneDaylight(on: Boolean) {}
+        override fun setNotificationDots(on: Boolean) {}
         override fun setShowGoals(show: Boolean) {}
         override fun toggleMindful(packageName: String) {}
         override fun recordResisted() {}
@@ -647,11 +660,54 @@ class LauncherScreenshotTest {
     @Test
     fun searchCapture() = shot(fullState.copy(results = emptyList()), page = Pages.ALL_APPS, query = "buy birthday gift for Leo")
 
+    // 4.0: tasks window, routines, cosy scenes, dots
+
+    private fun tasksState(scene: Scene = Scene.CABIN): UiState = productiveState().let {
+        it.copy(
+            dots = setOf("com.example.messages"),
+            settings = it.settings.copy(
+                scene = scene,
+                inbox = listOf("Book dentist", "Gift for Leo", "Read the climbing article"),
+                taskLog = mapOf("2026-12-03" to 2, "2026-12-04" to 3, "2026-12-05" to 1, "2026-12-07" to 3, today to 1),
+                habits = listOf(
+                    Habit("a", "💧 Drink water", setOf(today, "2026-12-07", "2026-12-06", "2026-12-05")),
+                    Habit("b", "📖 10 pages", setOf("2026-12-07", "2026-12-06", "2026-12-04")),
+                    Habit("c", "Guitar", setOf("2026-12-03")),
+                ),
+            ),
+        )
+    }
+
     @Test
-    fun inbox() = shot(
-        productiveState().let { it.copy(settings = it.settings.copy(inbox = listOf("Book dentist", "Gift for Leo", "Read the climbing article", "Renew passport"))) },
-        overlay = Overlay.Inbox,
-    )
+    fun tasks() = shot(tasksState(), overlay = Overlay.Tasks())
+
+    @Test
+    fun tasksEmpty() = shot(sceneState(Scene.CAMPFIRE, withGoals = false), overlay = Overlay.Tasks())
+
+    @Test
+    fun tasksSand() = shot(tasksState(Scene.NONE).let { it.copy(settings = it.settings.copy(theme = AppTheme.SAND)) }, overlay = Overlay.Tasks())
+
+    @Test
+    fun sceneCabin() = shot(tasksState())
+
+    @Test
+    fun sceneCampfire() = shot(sceneState(Scene.CAMPFIRE, withGoals = false))
+
+    @Test
+    fun sceneWindow() = shot(folderState(Scene.WINDOW))
+
+    @Test
+    fun sceneLanterns() = shot(folderState(Scene.LANTERNS))
+
+    /** Midnight: the light over the scene is darker and bluer. */
+    @Test
+    fun sceneCabinNight() = shot(tasksState(), clock = at(23, 50))
+
+    @Test
+    fun notificationSettings() = shot(fullState, overlay = Overlay.Settings(SettingsPage.NOTIFICATIONS))
+
+    @Test
+    fun widgetSettings() = shot(fullState, overlay = Overlay.Settings(SettingsPage.WIDGETS))
 
     @Test
     fun windDownHome() = shot(

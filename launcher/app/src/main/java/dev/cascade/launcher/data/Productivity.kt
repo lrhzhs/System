@@ -153,11 +153,11 @@ fun LauncherSettings.withFrogDone(today: String, done: Boolean): LauncherSetting
 fun LauncherSettings.captureTask(text: String, today: String, maxImportant: Int): Pair<LauncherSettings, CaptureTarget> {
     val t = text.trim().take(80)
     if (t.isEmpty()) return this to CaptureTarget.NONE
-    val current = goalsFor(today)
+    val s = rollOver(today)
     return when {
-        current.none { it.frog } -> copy(goals = current + Goal(t, frog = true), goalsDate = today) to CaptureTarget.FROG
-        current.count { !it.frog } < maxImportant -> copy(goals = current + Goal(t), goalsDate = today) to CaptureTarget.IMPORTANT
-        else -> addToInbox(t) to CaptureTarget.INBOX
+        s.goals.none { it.frog } -> s.copy(goals = s.goals + Goal(t, frog = true)) to CaptureTarget.FROG
+        s.goals.count { !it.frog } < maxImportant -> s.copy(goals = s.goals + Goal(t)) to CaptureTarget.IMPORTANT
+        else -> s.addToInbox(t) to CaptureTarget.INBOX
     }
 }
 

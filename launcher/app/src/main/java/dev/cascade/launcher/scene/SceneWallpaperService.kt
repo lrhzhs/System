@@ -26,6 +26,7 @@ class SceneWallpaperService : WallpaperService() {
         // Drawn on its own thread, so the wallpaper never holds up the main thread.
         private val loop = SceneLoop(minFrameNanos = FRAME_NANOS, name = "cascade-wallpaper")
         private var animate = true
+        private var shown = Scene.FOREST
         private var visible = false
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
@@ -34,10 +35,12 @@ class SceneWallpaperService : WallpaperService() {
             loop.renderer = Scenes.create(Scene.FOREST)
             scope.launch {
                 SettingsStore(applicationContext).data
-                    .map { (if (it.scene == Scene.NONE) Scene.FOREST else it.scene) to it.animateScene }
+                    .map { Triple(if (it.scene == Scene.NONE) Scene.FOREST else it.scene, it.animateScene, it.sceneDaylight) }
                     .distinctUntilChanged()
-                    .collect { (scene, anim) ->
-                        loop.renderer = Scenes.create(scene) ?: loop.renderer
+                    .collect { (scene, anim, daylight) ->
+                        if (scene != shown) loop.renderer = Scenes.create(scene) ?: loop.renderer
+                        shown = scene
+                        loop.daylight = daylight
                         animate = anim
                         updateRunning()
                     }

@@ -7,6 +7,15 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.graphicsLayer
+import dev.cascade.launcher.data.Goal
+import dev.cascade.launcher.data.Habit
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -117,6 +126,21 @@ interface LauncherEdits {
     fun addGoal(text: String, frog: Boolean)
     fun toggleGoal(index: Int)
     fun removeGoal(index: Int)
+    fun editGoal(index: Int, text: String)
+    /** This task becomes the frog; the old frog an important task. */
+    fun makeFrog(index: Int)
+    /** Today → "Später". */
+    fun postponeGoal(index: Int)
+    /** Undo of [removeGoal]. */
+    fun restoreGoal(index: Int, goal: Goal)
+    fun editInbox(index: Int, text: String)
+    fun restoreInbox(index: Int, text: String)
+    fun addHabit(name: String)
+    fun toggleHabit(id: String)
+    fun removeHabit(id: String)
+    fun restoreHabit(index: Int, habit: Habit)
+    fun setSceneDaylight(on: Boolean)
+    fun setNotificationDots(on: Boolean)
     fun setShowGoals(show: Boolean)
     fun setRailLeft(left: Boolean)
     fun setSceneAccent(on: Boolean)
@@ -193,9 +217,17 @@ sealed interface Overlay {
     data class FocusBlock(val app: AppEntry) : Overlay
     /** "Tagesrückblick" with "Morgen planen". */
     data object Review : Overlay
-    /** "Später": the inbox of captured tasks. */
-    data object Inbox : Overlay
+    /** "Aufgaben": today, routines and "Später"; [later] opens it at the later list. */
+    data class Tasks(val later: Boolean = false) : Overlay
 }
+
+/** Shown as a window ([FullScreenOverlay]); the others are popups or full-screen pauses. */
+internal val Overlay?.isSheet: Boolean
+    get() = when (this) {
+        is Overlay.Settings, is Overlay.WidgetPicker, Overlay.Digest, is Overlay.Usage,
+        is Overlay.FolderEdit, Overlay.Review, is Overlay.Tasks -> true
+        else -> false
+    }
 
 /** Swipe right from Home = Widgets (left page); swipe left from Home = All apps. */
 object Pages {
@@ -252,6 +284,18 @@ fun LauncherScreen(
             override fun addGoal(text: String, frog: Boolean) = vm.addGoal(text, frog)
             override fun toggleGoal(index: Int) = vm.toggleGoal(index)
             override fun removeGoal(index: Int) = vm.removeGoal(index)
+            override fun editGoal(index: Int, text: String) = vm.editGoal(index, text)
+            override fun makeFrog(index: Int) = vm.makeFrog(index)
+            override fun postponeGoal(index: Int) = vm.postponeGoal(index)
+            override fun restoreGoal(index: Int, goal: Goal) = vm.restoreGoal(index, goal)
+            override fun editInbox(index: Int, text: String) = vm.editInbox(index, text)
+            override fun restoreInbox(index: Int, text: String) = vm.restoreInbox(index, text)
+            override fun addHabit(name: String) = vm.addHabit(name)
+            override fun toggleHabit(id: String) = vm.toggleHabit(id)
+            override fun removeHabit(id: String) = vm.removeHabit(id)
+            override fun restoreHabit(index: Int, habit: Habit) = vm.restoreHabit(index, habit)
+            override fun setSceneDaylight(on: Boolean) = vm.setSceneDaylight(on)
+            override fun setNotificationDots(on: Boolean) = vm.setNotificationDots(on)
             override fun setShowGoals(show: Boolean) = vm.setShowGoals(show)
             override fun setRailLeft(left: Boolean) = vm.setRailLeft(left)
             override fun setSceneAccent(on: Boolean) = vm.setSceneAccent(on)
@@ -421,6 +465,7 @@ private fun LauncherLayers(
             note = state.minutesLeft(app.component.packageName, today)?.let { left ->
                 if (left == 0) limitDoneText else minLeftText.format(left)
             },
+            dot = app.component.packageName in state.dots,
             noteWarning = state.minutesLeft(app.component.packageName, today)?.let { it <= 5 } == true,
         )
     } }
@@ -431,7 +476,15 @@ private fun LauncherLayers(
     val scene = state.settings.scene
     // -1 (widgets) .. 0 (home) .. +1 (all apps), follows the finger while swiping.
     val pageOffset = { (pagerState.currentPage - Pages.HOME) + pagerState.currentPageOffsetFraction }
-    val sceneCovered = overlay != null && overlay !is Overlay.QuickWidget && overlay !is Overlay.Mindful
+    // Under any layer the picture holds still: nobody watches it, and blurring a moving one costs.
+    val sceneCovered = overlay != null
+    // A window pushes the home screen back a little; a popup puts it out of focus.
+    val canBlur = canBlurBehind()
+    val sheetDrag = remember { mutableFloatStateOf(0f) }
+    val behindSheet = animateFloatAsState(
+        if (overlay.isSheet) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 380f), label = "behindSheet",
+    )
+    val behindPopup = animateFloatAsState(if (overlay != null && !overlay.isSheet) 1f else 0f, tween(260), label = "behindPopup")
 
     // Home items stagger in when the home page comes back into view (swiping back, or
     // returning from an app with the Home button).
@@ -454,19 +507,44 @@ private fun LauncherLayers(
     }
     val folderOrigins = remember { FolderOrigins() }
 
-    CompositionLocalProvider(LocalEntrance provides entrance, LocalFolderOrigins provides folderOrigins) {
+    CompositionLocalProvider(LocalEntrance provides entrance, LocalFolderOrigins provides folderOrigins, LocalSheetDrag provides sheetDrag) {
     Box(
         Modifier
             .fillMaxSize()
             // Pure black: OLED pixels switch off completely, which saves battery.
             .background(Paper),
     ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val b = behindSheet.value * (1f - sheetDrag.floatValue)
+                    if (b > 0.001f) {
+                        val s = 1f - 0.075f * b
+                        scaleX = s
+                        scaleY = s
+                        translationY = -size.height * 0.026f * b
+                        shape = RoundedCornerShape(36.dp * b)
+                        clip = true
+                    }
+                    val blur = behindPopup.value * 24.dp.toPx()
+                    if (canBlur && blur > 1f) {
+                        renderEffect = BlurEffect(blur, blur, TileMode.Clamp)
+                    }
+                }
+                .drawWithContent {
+                    drawContent()
+                    val b = behindSheet.value * (1f - sheetDrag.floatValue)
+                    if (b > 0.001f) drawRect(Color.Black.copy(alpha = 0.5f * b))
+                },
+        ) {
         if (scene != Scene.NONE) {
             SceneBackground(
                 scene = scene,
                 animate = state.settings.animateScene && !sceneCovered,
                 parallax = pageOffset,
                 fixedTime = sceneTime,
+                daylight = state.settings.sceneDaylight,
             )
             // The side pages are busier (lists, widgets): dim the scene there.
             Box(
@@ -541,18 +619,16 @@ private fun LauncherLayers(
 
         PageDots(
             position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
-            modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp),
+            modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp)
+                // Out of the way of the window's handle.
+                .graphicsLayer { alpha = (1f - 2f * behindSheet.value * (1f - sheetDrag.floatValue)).coerceIn(0f, 1f) },
         )
+        }
 
         AnimatedContent(
             targetState = overlay,
             contentKey = { it?.let { o -> o::class } },
-            transitionSpec = {
-                // Popups that grow out of something on their own only fade in from here.
-                val self = targetState is Overlay.Folder || initialState is Overlay.Folder ||
-                    targetState == null && initialState is Overlay.QuickWidget
-                with(Motion) { overlay(selfAnimated = self) }
-            },
+            transitionSpec = { with(Motion) { overlay(initialState, targetState) } },
             label = "overlay",
         ) { o ->
             when (o) {
@@ -639,7 +715,13 @@ private fun LauncherLayers(
                     onOpen = { onOverlayChange(null); actions.launch(o.app) },
                 )
                 Overlay.Review -> ReviewScreen(state = state, edits = edits, onClose = { onOverlayChange(null) })
-                Overlay.Inbox -> InboxScreen(state = state, edits = edits, onClose = { onOverlayChange(null) })
+                is Overlay.Tasks -> TasksScreen(
+                    state = state,
+                    edits = edits,
+                    startAtLater = o.later,
+                    onPlan = { onOverlayChange(Overlay.Review) },
+                    onClose = { onOverlayChange(null) },
+                )
                 is Overlay.Mindful -> MindfulPause(
                     app = o.app,
                     resistedToday = state.settings.resistedFor(todayIso()),

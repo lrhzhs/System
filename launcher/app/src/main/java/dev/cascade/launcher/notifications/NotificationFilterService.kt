@@ -13,7 +13,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+
+/** Packages with a waiting notification. In memory only, never stored. */
+object NotificationDots {
+    val packages = MutableStateFlow<Set<String>>(emptySet())
+}
 
 /**
  * Removes notifications from apps set to SUMMARY or BLOCK. SUMMARY ones are stored (encrypted,
@@ -39,6 +45,7 @@ class NotificationFilterService : NotificationListenerService() {
                 settings = it
                 // Apply the (possibly changed) rules to what is already in the shade.
                 runCatching { activeNotifications }.getOrNull()?.forEach(::handle)
+                updateDots()
             }
         }
         s.launch(Dispatchers.Default) { DigestScheduler.reschedule(this@NotificationFilterService) }
@@ -48,6 +55,7 @@ class NotificationFilterService : NotificationListenerService() {
         scope?.cancel()
         scope = null
         settings = null
+        NotificationDots.packages.value = emptySet()
     }
 
     override fun onDestroy() {
@@ -55,7 +63,22 @@ class NotificationFilterService : NotificationListenerService() {
         super.onDestroy()
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification) = handle(sbn)
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        handle(sbn)
+        updateDots()
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) = updateDots()
+
+    /** Which apps have something new; ongoing ones (music, navigation) don't count. */
+    private fun updateDots() {
+        val s = settings
+        NotificationDots.packages.value = runCatching { activeNotifications }.getOrNull().orEmpty()
+            .filter { it.isClearable && !it.isOngoing && it.packageName != packageName }
+            // Held-back apps are being cleared right now; they show up in the summary instead.
+            .filter { s == null || s.effectiveMode(it.packageName) == NotificationMode.ALLOW }
+            .mapTo(HashSet()) { it.packageName }
+    }
 
     private fun handle(sbn: StatusBarNotification) {
         val s = settings ?: return

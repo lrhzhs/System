@@ -33,20 +33,26 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
   Calls, alarms, media, navigation and ongoing notifications are never touched.
 - **Themes**: Black (AMOLED), Graphite, Midnight, Forest, Sand (light) and Wallpaper; icons in
   one color, full color or none; small / normal / large text
-- **Animated backgrounds**: *Forest* (pines swaying, fog, fireflies at dusk), *Starry night*
+- **Animated backgrounds**: four cosy ones, *Snow cabin* (lit windows, chimney smoke, fairy lights,
+  snowfall), *Campfire* (flames, rising sparks, glowing tent), *Rainy window* (drops running down the
+  glass, town lights, candle, sleeping cat) and *Lanterns* (paper lanterns over a lake); plus *Forest* (pines swaying, fog, fireflies at dusk), *Starry night*
   (twinkling stars, moon, shooting stars, a cabin light), *Sea* (sunset, waves, birds) and
   *Aurora* (northern lights reflected in a lake), *Winter forest* (snowfall), *Blossom*
   (cherry petals in front of a mountain), *Desert* (dunes, heat shimmer), *Rainy city* (lit windows,
   rain), *Space* (nebula, planet), *Autumn* (falling leaves), *Lavender* (field at sunset, butterflies)
   and *Underwater* (light rays, fish, bubbles). The landscape is drawn on its own render thread
-  (~60 fps), so it never slows down scrolling. Buttons can take their accent colour from the scene. Hand-drawn in code, ~30 fps, with parallax
+  (~60 fps), so it never slows down scrolling. Buttons can take their accent colour from the scene. Drawn in code, with parallax
   when you swipe between pages; they stop while the launcher isn't visible. Animation can be
-  turned off (still picture).
+  turned off (still picture). Scenes cross-fade when you change them, and with *Light follows the time
+  of day* they turn golden in the evening and darker at night.
 - **Live wallpaper**: the same scenes as the phone's real wallpaper (home + lock screen);
   Settings → *Use as phone wallpaper*
-- **Today** card on home: your **frog** (the hardest, most important task, done first) plus
-  up to 2 **important** tasks, with a progress line; tap = done, long-press = remove,
-  *▶ Focus 30 min* on the frog starts focus mode; resets at midnight.
+- **Today** card on home: your **frog** (the hardest, most important task, done first) plus up to
+  2 **important** tasks, with a progress ring; *▶* on the frog starts a focus session. Unfinished
+  tasks move to *Later* at midnight instead of disappearing.
+- **Tasks window** (tap the card's title): the week at a glance, today, routines and *Later*. Swipe right =
+  done, swipe left = remove (with undo), tap the text = edit, ⋮ = make it the frog or move it to later.
+- **Routines**: up to 6 small daily habits, ticked off on the Today card, with a 7-day line and a streak
   Or let the card show another app's widget instead (e.g. ForestTask's task list):
   Settings → Productivity → *Today card shows* — in the widget's own setup screen (always shown for the
   Today card) pick the list or filter with only your important tasks; *Filter* on the card
@@ -59,6 +65,9 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
   *5 more minutes* unlocks after a 10-second wait. Needs Android's *Usage access*. The screen-time page
   also shows the last 7 days as a bar chart with your daily average, and how often you
   opened each app today
+- **Windows** are rounded sheets: they slide up while home steps back, and close by dragging down
+  or with Android's back gesture (with preview)
+- **Notification dots** behind app names (Settings → Notifications; needs notification access)
 - Modern glass look for cards, chips and menus; rolling clock digits; favorites slide in one after
   another; page indicator stretches with your swipe; menus and folders grow from where you tapped
 - **Focus sessions**: 25 | 5, 50 | 10 or 90 | 15 rounds with a live ring on home (pause / stop); during
@@ -67,7 +76,7 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
   on the ⏱ chip (amber at 80 %, red above)
 - **Evening review** from 19:00: tasks, focus, screen time vs. average, top apps — then *Plan tomorrow*
   (tomorrow's frog + important tasks land in Today at midnight)
-- **Quick capture** from search: *Add as task* or *Focus 25 min* for whatever you typed; a *Later* inbox
+- **Quick capture** from search: *Add as task* or *Focus 25 min* for whatever you typed
 - **Wind-down** time: calm banner, no screen-time numbers, distracting apps always get the breathing pause
 - **Speed measurement** (Settings → About): live frame read-out (share of stuttering frames, median / 99 %
   frame time) and start-up times, measured on the phone itself with Android's `FrameMetrics`; a shareable
@@ -106,6 +115,7 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
 | `filterTouchesWhenObscured` against tapjacking overlays | `MainActivity` |
 | Release: R8 minify + resource shrinking, not debuggable, **all `Log` calls stripped** | `app/build.gradle.kts`, `proguard-rules.pro` |
 | Screen time reads only today's per-app minutes (usage access), kept in memory, never stored or sent | `data/UsageRepository.kt` |
+| Notification dots: only which apps have one, in memory, never stored | `NotificationFilterService.kt` |
 | Live wallpaper service is exported only behind `BIND_WALLPAPER` (system only); it just draws | `AndroidManifest.xml` |
 | Notification filter service and summary receiver are **not exported**; only the system can bind the listener | `AndroidManifest.xml` |
 | Held-back notification texts are **truncated, encrypted** (same Keystore key) and deleted when you clear the summary | `data/DigestStore.kt` |
@@ -193,7 +203,8 @@ keyPassword=...
       and appear in the summary at the next summary time; Block → they vanish for good
 - [ ] Settings → Background → Forest: the scene moves; swipe pages → parallax; Animation off → still
 - [ ] "Use as phone wallpaper" opens the system preview; lock screen shows the scene
-- [ ] Add a frog + 2 important tasks; tick them → "All done"; next day they are gone
+- [ ] Add a frog + 2 important tasks; tick one; next day the open ones are under *Later*
+- [ ] Tasks window: swipe right / left, Undo, edit, add a routine; drag the window down to close it
 - [ ] Settings → Today card shows → Widget → pick ForestTask → its widget appears on home
 - [ ] Long-press an app → Pause before opening → tapping it shows the 5 s breathing pause
 - [ ] Screen time → Allow usage access → minutes appear; set a 15 min limit on an app,
@@ -225,8 +236,13 @@ app/src/main/java/dev/cascade/launcher/
   ui/AlphabetRail.kt       A–Z scrubber with wave animation
   ui/Folders.kt            folder row, folder window, folder editor
   ui/AppRow.kt             row + long-press menu
-  ui/Productivity.kt       Today goals card, mindful breathing pause
+  ui/Productivity.kt       Today card, mindful breathing pause
+  ui/TasksScreen.kt        tasks window: week, today, routines, later
+  ui/Sheet.kt              the window all overlays share
+  data/Tasks.kt            task + routine rules (pure functions)
   scene/Scenes.kt          the animated landscapes (plain android.graphics)
+  scene/CozyScenes.kt      cabin, campfire, rainy window, lanterns
+  scene/Daylight.kt        light over the scene by time of day
   scene/SceneBackground.kt scene behind the launcher, settings thumbnails
   scene/SceneWallpaperService.kt  live wallpaper using the same scenes
 ```

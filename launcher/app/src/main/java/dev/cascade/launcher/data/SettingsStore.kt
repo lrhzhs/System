@@ -27,7 +27,7 @@ enum class IconStyle { MONOCHROME, COLOR, NONE }
 enum class TextSize(val scale: Float) { SMALL(0.9f), NORMAL(1f), LARGE(1.15f) }
 
 /** Animated background scenes (in the launcher and as live wallpaper); see scene/. */
-enum class Scene { NONE, FOREST, NIGHT, OCEAN, AURORA, SNOW, SAKURA, DESERT, CITY, NEBULA, AUTUMN, LAVENDER, UNDERWATER }
+enum class Scene { NONE, FOREST, NIGHT, OCEAN, AURORA, SNOW, SAKURA, DESERT, CITY, NEBULA, AUTUMN, LAVENDER, UNDERWATER, CABIN, CAMPFIRE, WINDOW, LANTERNS }
 
 /**
  * One of today's tasks: one "frog" (the hardest, most important task, done first; from
@@ -114,6 +114,15 @@ data class LauncherSettings(
     val windDownEnd: Int = 6 * 60,
     /** Evening card (from 19:00) that opens the day's review. */
     val eveningReview: Boolean = true,
+    // ---- 4.0 tasks and comfort ----
+    /** Daily routines, shown under the tasks. */
+    val habits: List<Habit> = emptyList(),
+    /** Finished tasks per day (ISO date), last 14 days. */
+    val taskLog: Map<String, Int> = emptyMap(),
+    /** The scene's light follows the time of day (warm mornings, darker nights). */
+    val sceneDaylight: Boolean = true,
+    /** Small dot on apps with a new notification (needs notification access). */
+    val notificationDots: Boolean = true,
 ) {
     /** Today's goals; on a new day, the plan made for it the evening before. */
     fun planFor(date: String): List<Goal> = if (planDate == date) plan else emptyList()
@@ -202,6 +211,10 @@ private fun encode(s: LauncherSettings): JSONObject = JSONObject()
     .put("windDownStart", s.windDownStart)
     .put("windDownEnd", s.windDownEnd)
     .put("eveningReview", s.eveningReview)
+    .put("habits", JSONArray(s.habits.map { JSONObject().put("id", it.id).put("n", it.name).put("d", JSONArray(it.days.toList())) }))
+    .put("taskLog", JSONObject().apply { s.taskLog.forEach { (d, n) -> put(d, n) } })
+    .put("sceneDaylight", s.sceneDaylight)
+    .put("notificationDots", s.notificationDots)
 
 private fun decode(o: JSONObject): LauncherSettings {
     val heights = o.optJSONObject("widgetHeights")
@@ -269,6 +282,12 @@ private fun decode(o: JSONObject): LauncherSettings {
         windDownStart = o.optInt("windDownStart", -1),
         windDownEnd = o.optInt("windDownEnd", 6 * 60),
         eveningReview = o.optBoolean("eveningReview", true),
+        habits = o.optJSONArray("habits")?.let { a ->
+            List(a.length()) { i -> a.getJSONObject(i).let { Habit(it.optString("id"), it.optString("n"), it.optJSONArray("d").strings().toSet()) } }
+        }.orEmpty(),
+        taskLog = o.optJSONObject("taskLog").intMap(),
+        sceneDaylight = o.optBoolean("sceneDaylight", true),
+        notificationDots = o.optBoolean("notificationDots", true),
     )
 }
 

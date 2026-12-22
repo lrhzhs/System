@@ -23,6 +23,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -58,8 +62,22 @@ object Motion {
     val plainEnter: EnterTransition = fadeIn(tween(120))
     val plainExit: ExitTransition = fadeOut(tween(140))
 
-    fun <S> AnimatedContentTransitionScope<S>.overlay(selfAnimated: Boolean): ContentTransform =
-        if (selfAnimated) plainEnter togetherWith plainExit else overlayEnter togetherWith overlayExit
+    /** Windows glide up from the bottom edge and back down. */
+    private val sheetEnter: EnterTransition =
+        slideInVertically(spring(dampingRatio = 0.9f, stiffness = 380f, visibilityThreshold = IntOffset(1, 1))) { it }
+    private val sheetExit: ExitTransition = slideOutVertically(tween(260, easing = FastOutSlowInEasing)) { it }
+
+    fun <S> AnimatedContentTransitionScope<S>.overlay(from: Overlay?, to: Overlay?): ContentTransform {
+        // Popups that grow out of something on their own only fade in from here.
+        val self = to is Overlay.Folder || from is Overlay.Folder && to == null || to == null && from is Overlay.QuickWidget
+        return when {
+            to.isSheet && from.isSheet -> sheetEnter togetherWith fadeOut(tween(220, delayMillis = 60)) using null
+            to.isSheet -> sheetEnter togetherWith plainExit using null
+            from.isSheet && to == null -> EnterTransition.None togetherWith sheetExit using null
+            self -> plainEnter togetherWith plainExit using null
+            else -> overlayEnter togetherWith overlayExit using null
+        }
+    }
 }
 
 /** True in screenshot tests: everything shows its final, settled state. */

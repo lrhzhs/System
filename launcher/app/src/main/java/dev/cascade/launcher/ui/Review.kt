@@ -76,8 +76,7 @@ internal fun EveningCard(onOpen: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(Ink.copy(alpha = if (LocalPalette.current.shadowed) 0.12f else 0.07f))
+            .glass(RoundedCornerShape(26.dp))
             .clickable(onClick = onOpen)
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -184,29 +183,28 @@ internal fun ReviewScreen(state: UiState, edits: LauncherEdits, onClose: () -> U
                 }
             }
             if (topApps.isNotEmpty()) {
-                item { SectionHeader(stringResource(R.string.review_top_apps)) }
-                itemsIndexed(topApps) { _, (label, minutes) ->
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Ink, fontSize = 17.sp))
-                        Text(formatDuration(minutes), style = TextStyle(color = Dim, fontSize = 15.sp))
+                item {
+                    SheetGroup(stringResource(R.string.review_top_apps), Modifier.padding(top = 24.dp)) {
+                        topApps.forEach { (label, minutes) ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(label, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Ink, fontSize = 16.sp))
+                                Text(formatDuration(minutes), style = TextStyle(color = Dim, fontSize = 15.sp))
+                            }
+                        }
                     }
                 }
             }
 
             // ---- tomorrow ----
-            item { SectionHeader(stringResource(R.string.review_plan)) }
             item {
-                TodayFrame(Modifier.padding(horizontal = 16.dp)) {
+                SheetGroup(stringResource(R.string.review_plan), Modifier.padding(top = if (topApps.isEmpty()) 24.dp else 0.dp)) {
+                    Column {
                     plan.forEachIndexed { i, g ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             GoalCheck(if (g.frog) GoalMarker.FROG else GoalMarker.IMPORTANT, done = false)
                             Spacer(Modifier.width(12.dp))
                             Text(g.text, modifier = Modifier.weight(1f), style = TextStyle(color = Ink, fontSize = 17.sp))
-                            Text(
-                                "✕",
-                                modifier = Modifier.clip(RoundedCornerShape(50)).clickable { edits.removePlan(i) }.padding(10.dp),
-                                style = TextStyle(color = Dim, fontSize = 14.sp),
-                            )
+                            RoundMini("✕", stringResource(R.string.remove)) { edits.removePlan(i) }
                         }
                     }
                     if (plan.none { it.frog }) {
@@ -215,18 +213,11 @@ internal fun ReviewScreen(state: UiState, edits: LauncherEdits, onClose: () -> U
                     if (plan.count { !it.frog } < MAX_IMPORTANT) {
                         AddGoalField(GoalMarker.IMPORTANT, stringResource(R.string.review_plan_important_hint)) { edits.addPlan(it, frog = false) }
                     }
+                    }
+                    if (undone > 0) Pill(stringResource(R.string.review_carry_over, undone), onClick = edits::carryOverUndone)
+                    BodyText(stringResource(R.string.review_plan_help))
                 }
             }
-            if (undone > 0) {
-                item {
-                    Pill(
-                        stringResource(R.string.review_carry_over, undone),
-                        modifier = Modifier.padding(top = 12.dp, start = 20.dp),
-                        onClick = edits::carryOverUndone,
-                    )
-                }
-            }
-            item { BodyText(stringResource(R.string.review_plan_help), Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp)) }
         }
     }
 }
@@ -235,124 +226,77 @@ internal fun ReviewScreen(state: UiState, edits: LauncherEdits, onClose: () -> U
 private fun StatTile(label: String, value: String, sub: String, modifier: Modifier = Modifier, valueColor: Color? = null) {
     Column(
         modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(Ink.copy(alpha = if (LocalPalette.current.shadowed) 0.12f else 0.07f))
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .glass(RoundedCornerShape(26.dp))
+            .padding(horizontal = 16.dp, vertical = 15.dp),
     ) {
-        Text(label.uppercase(), maxLines = 1, style = TextStyle(color = Dim, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp))
+        Text(label, maxLines = 1, style = TextStyle(color = Dim, fontSize = 13.sp, fontWeight = FontWeight.Medium))
         Text(
             value,
             maxLines = 1,
             modifier = Modifier.padding(top = 4.dp),
-            style = TextStyle(color = valueColor ?: Ink, fontSize = 26.sp, fontWeight = FontWeight.Light),
+            style = TextStyle(color = valueColor ?: Ink, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.6).sp),
         )
         Text(sub, maxLines = 2, style = TextStyle(color = Dim, fontSize = 13.sp, lineHeight = 17.sp))
     }
 }
 
-/**
- * "Später": ideas and tasks that are not for today (from search or typed here). 🐸 / ★ moves
- * one onto Today when there is room.
- */
-@Composable
-internal fun InboxScreen(state: UiState, edits: LauncherEdits, onClose: () -> Unit) {
-    val s = state.settings
-    val goals = s.goalsFor(todayIso())
-    val frogFree = goals.none { it.frog }
-    val importantFree = goals.count { !it.frog } < MAX_IMPORTANT
-    FullScreenOverlay(title = stringResource(R.string.inbox_title), onClose = onClose) {
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp)) {
-            item {
-                TodayFrame(Modifier) {
-                    AddGoalField(GoalMarker.IMPORTANT, stringResource(R.string.inbox_hint), edits::addToInbox)
-                }
-            }
-            item { BodyText(stringResource(R.string.inbox_help), Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)) }
-            if (s.inbox.isEmpty()) {
-                item { BodyText(stringResource(R.string.inbox_empty), Modifier.padding(horizontal = 8.dp, vertical = 16.dp)) }
-            }
-            itemsIndexed(s.inbox, key = { i, t -> "$i:$t" }) { i, text ->
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(16.dp))
-                        .background(Ink.copy(alpha = 0.05f)).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(text, modifier = Modifier.weight(1f), style = TextStyle(color = Ink, fontSize = 17.sp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Pill("🐸", enabled = frogFree) { edits.promoteInbox(i, frog = true) }
-                        Pill("★", enabled = importantFree) { edits.promoteInbox(i, frog = false) }
-                        Pill("✕") { edits.removeInbox(i) }
-                    }
-                }
-            }
-        }
-    }
-}
-
 // ---- settings (Einstellungen → Produktivität) -------------------------------------------
 
-internal fun LazyListScope.focusSettingsItems(state: UiState, edits: LauncherEdits) {
-    item { SectionHeader(stringResource(R.string.focus_settings)) }
-    item {
+@Composable
+internal fun FocusSettings(state: UiState, edits: LauncherEdits) {
+    SheetGroup(stringResource(R.string.focus_settings)) {
         OptionRow(stringResource(R.string.focus_length)) {
             FocusPreset.entries.forEach { p ->
                 Pill("${p.focusMin} | ${p.breakMin} min", selected = state.settings.focusPreset == p) { edits.setFocusPreset(p) }
             }
         }
-    }
-    item {
+        GroupDivider()
         OptionRow(stringResource(R.string.focus_rounds)) {
             listOf(2, 3, 4, 6).forEach { r ->
                 Pill("$r", selected = state.settings.focusRounds == r) { edits.setFocusRounds(r) }
             }
         }
+        BodyText(stringResource(R.string.focus_help))
     }
-    item { BodyText(stringResource(R.string.focus_help), Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp)) }
 }
 
-internal fun LazyListScope.screenGoalItems(state: UiState, edits: LauncherEdits) {
-    item {
-        OptionRow(stringResource(R.string.screen_goal)) {
-            listOf(0, 60, 90, 120, 180, 240).forEach { m ->
-                Pill(if (m == 0) stringResource(R.string.off) else formatDuration(m), selected = state.settings.screenGoal == m) {
-                    edits.setScreenGoal(m)
-                }
+@Composable
+internal fun ScreenGoalOptions(state: UiState, edits: LauncherEdits) {
+    OptionRow(stringResource(R.string.screen_goal)) {
+        listOf(0, 60, 90, 120, 180, 240).forEach { m ->
+            Pill(if (m == 0) stringResource(R.string.off) else formatDuration(m), selected = state.settings.screenGoal == m) {
+                edits.setScreenGoal(m)
             }
         }
     }
-    item { BodyText(stringResource(R.string.screen_goal_help), Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp)) }
+    BodyText(stringResource(R.string.screen_goal_help))
 }
 
-internal fun LazyListScope.reviewSettingsItems(state: UiState, edits: LauncherEdits, onOpenReview: () -> Unit) {
-    item { SectionHeader(stringResource(R.string.review_title)) }
-    item {
-        Column(Modifier.padding(horizontal = 24.dp)) {
-            SwitchRow(stringResource(R.string.review_settings_switch), state.settings.eveningReview, edits::setEveningReview)
-            Pill(stringResource(R.string.review_open_now), modifier = Modifier.padding(top = 4.dp), onClick = onOpenReview)
-        }
+@Composable
+internal fun ReviewSettings(state: UiState, edits: LauncherEdits, onOpenReview: () -> Unit) {
+    SheetGroup(stringResource(R.string.review_title)) {
+        SwitchRow(stringResource(R.string.review_settings_switch), state.settings.eveningReview, edits::setEveningReview)
+        Pill(stringResource(R.string.review_open_now), onClick = onOpenReview)
     }
 }
 
-internal fun LazyListScope.windDownItems(state: UiState, edits: LauncherEdits) {
+@Composable
+internal fun WindDownSettings(state: UiState, edits: LauncherEdits) {
     val s = state.settings
-    item { SectionHeader(stringResource(R.string.winddown)) }
-    item {
+    SheetGroup(stringResource(R.string.winddown)) {
         OptionRow(stringResource(R.string.winddown_start)) {
             Pill(stringResource(R.string.off), selected = s.windDownStart < 0) { edits.setWindDown(-1, s.windDownEnd) }
             listOf(21 * 60 + 30, 22 * 60, 22 * 60 + 30, 23 * 60, 23 * 60 + 30).forEach { m ->
                 Pill(formatMinuteOfDay(m), selected = s.windDownStart == m) { edits.setWindDown(m, s.windDownEnd) }
             }
         }
-    }
-    if (s.windDownStart >= 0) {
-        item {
+        if (s.windDownStart >= 0) {
             OptionRow(stringResource(R.string.winddown_end)) {
                 listOf(5 * 60 + 30, 6 * 60, 6 * 60 + 30, 7 * 60, 7 * 60 + 30, 8 * 60).forEach { m ->
                     Pill(formatMinuteOfDay(m), selected = s.windDownEnd == m) { edits.setWindDown(s.windDownStart, m) }
                 }
             }
         }
+        BodyText(stringResource(R.string.winddown_help))
     }
-    item { BodyText(stringResource(R.string.winddown_help), Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp)) }
-    item { Spacer(Modifier.height(4.dp)) }
 }

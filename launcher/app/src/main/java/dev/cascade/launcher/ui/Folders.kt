@@ -113,6 +113,8 @@ internal fun FolderRow(
     onMoveDown: (() -> Unit)?,
     onDissolve: () -> Unit,
     modifier: Modifier = Modifier,
+    /** One of its apps has a notification waiting. */
+    dot: Boolean = false,
 ) {
     val haptics = LocalHapticFeedback.current
     var menuOpen by remember { mutableStateOf(false) }
@@ -150,6 +152,7 @@ internal fun FolderRow(
             )
             Spacer(Modifier.width(10.dp))
             Text("${apps.size}", style = TextStyle(color = Dim, fontSize = 14.sp, shadow = LabelShadow))
+            NotificationDot(dot)
         }
         GlassMenu(expanded = menuOpen, onDismiss = { menuOpen = false }) {
             GlassMenuItem(stringResource(R.string.folder_edit), Icons.Default.Edit) { menuOpen = false; onEdit() }
@@ -203,7 +206,7 @@ internal fun FolderPopup(
     Box(
         Modifier
             .fillMaxSize()
-            .drawBehind { drawRect(Color.Black.copy(alpha = 0.55f * grow.value.coerceIn(0f, 1f))) }
+            .drawBehind { drawRect(Color.Black.copy(alpha = 0.42f * grow.value.coerceIn(0f, 1f))) }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)
             .systemBarsPadding()
             .padding(20.dp),
@@ -304,8 +307,7 @@ internal fun FolderEditScreen(
             Modifier
                 .padding(horizontal = 24.dp, vertical = 8.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(Ink.copy(alpha = 0.08f))
+                .glass(RoundedCornerShape(20.dp))
                 .padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
             if (name.isEmpty()) Text(stringResource(R.string.folder_name_hint), style = TextStyle(color = Dim, fontSize = 18.sp))

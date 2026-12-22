@@ -58,6 +58,9 @@ import dev.cascade.launcher.data.Scene
 import androidx.compose.foundation.shape.RoundedCornerShape
 import dev.cascade.launcher.scene.SceneThumbnail
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.text.font.FontWeight
 import dev.cascade.launcher.data.IconStyle
 import dev.cascade.launcher.data.TextSize
 import androidx.compose.foundation.background
@@ -107,7 +110,7 @@ internal fun SettingsScreen(
         ) { p ->
             when (p) {
                 null -> SettingsHome(state, widgets) { page = it }
-                else -> LazyColumn(contentPadding = PaddingValues(bottom = 40.dp)) {
+                else -> LazyColumn(contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp)) {
                     when (p) {
                         SettingsPage.APPEARANCE -> appearanceItems(state, edits)
                         SettingsPage.BACKGROUND -> backgroundItems(state, actions, edits)
@@ -123,13 +126,13 @@ internal fun SettingsScreen(
 }
 
 /** The pages of the settings; the start page shows one card per page. */
-enum class SettingsPage(val titleRes: Int, val icon: ImageVector) {
-    APPEARANCE(R.string.settings_appearance, Icons.Default.Create),
-    BACKGROUND(R.string.settings_background, Icons.Default.Home),
-    PRODUCTIVITY(R.string.settings_productivity, Icons.Default.CheckCircle),
-    NOTIFICATIONS(R.string.settings_notifications, Icons.Default.Notifications),
-    WIDGETS(R.string.settings_widgets, Icons.Default.List),
-    ABOUT(R.string.about, Icons.Default.Info),
+enum class SettingsPage(val titleRes: Int, val icon: ImageVector, val tone: Color) {
+    APPEARANCE(R.string.settings_appearance, Icons.Default.Create, Color(0xFF8E7BE0)),
+    BACKGROUND(R.string.settings_background, Icons.Default.Home, Color(0xFF3E9C8F)),
+    PRODUCTIVITY(R.string.settings_productivity, Icons.Default.CheckCircle, Color(0xFF55A868)),
+    NOTIFICATIONS(R.string.settings_notifications, Icons.Default.Notifications, Color(0xFFD98A4B)),
+    WIDGETS(R.string.settings_widgets, Icons.Default.List, Color(0xFF4F86D9)),
+    ABOUT(R.string.about, Icons.Default.Info, Color(0xFF7C8794)),
 }
 
 /** BackHandler that is skipped where there is no back dispatcher (screenshot tests). */
@@ -159,62 +162,71 @@ private fun SettingsHome(state: UiState, widgets: WidgetController, onOpen: (Set
             SettingsPage.ABOUT -> stringResource(R.string.about_summary)
         }
     }
-    LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        items(SettingsPage.entries) { page ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .glass(RoundedCornerShape(22.dp))
-                    .clickable { onOpen(page) }
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier.size(42.dp).clip(CircleShape).background(Accent.copy(alpha = 0.16f)),
-                    contentAlignment = Alignment.Center,
+    LazyColumn(contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp)) {
+        SETTINGS_GROUPS.forEach { group ->
+            item {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 14.dp).glass(RoundedCornerShape(28.dp)).padding(vertical = 6.dp),
                 ) {
-                    Icon(page.icon, contentDescription = null, tint = Accent, modifier = Modifier.size(22.dp))
+                    group.forEachIndexed { i, page ->
+                        if (i > 0) GroupDivider(inset = 76.dp)
+                        SettingsHomeRow(page, summary(page)) { onOpen(page) }
+                    }
                 }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(page.titleRes), style = TextStyle(color = Ink, fontSize = 18.sp))
-                    Text(
-                        summary(page),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(color = Dim, fontSize = 13.sp),
-                    )
-                }
-                Text("›", style = TextStyle(color = Dim, fontSize = 26.sp))
             }
         }
     }
 }
 
+private val SETTINGS_GROUPS = listOf(
+    listOf(SettingsPage.BACKGROUND, SettingsPage.APPEARANCE),
+    listOf(SettingsPage.PRODUCTIVITY, SettingsPage.NOTIFICATIONS, SettingsPage.WIDGETS),
+    listOf(SettingsPage.ABOUT),
+)
+
+@Composable
+private fun SettingsHomeRow(page: SettingsPage, summary: String, onOpen: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(44.dp).clip(RoundedCornerShape(15.dp)).background(
+                Brush.linearGradient(listOf(page.tone.copy(alpha = 0.95f), page.tone.copy(alpha = 0.55f))),
+            ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(page.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(page.titleRes), style = TextStyle(color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Medium))
+            Text(summary, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Dim, fontSize = 13.sp))
+        }
+        Text("›", style = TextStyle(color = Dim, fontSize = 24.sp))
+    }
+}
+
 private fun LazyListScope.appearanceItems(state: UiState, edits: LauncherEdits) {
-    item { SectionHeader(stringResource(R.string.theme)) }
-    item { ThemePicker(state.settings.theme, edits::setTheme) }
+    item { SheetGroup(stringResource(R.string.theme)) { ThemePicker(state.settings.theme, edits::setTheme) } }
     item {
-        OptionRow(stringResource(R.string.icons)) {
-            IconStyle.entries.forEach { style ->
-                Pill(stringResource(style.labelRes()), selected = state.settings.iconStyle == style) { edits.setIconStyle(style) }
+        SheetGroup {
+            OptionRow(stringResource(R.string.icons)) {
+                IconStyle.entries.forEach { style ->
+                    Pill(stringResource(style.labelRes()), selected = state.settings.iconStyle == style) { edits.setIconStyle(style) }
+                }
             }
-        }
-    }
-    item {
-        OptionRow(stringResource(R.string.text_size)) {
-            TextSize.entries.forEach { size ->
-                Pill(stringResource(size.labelRes()), selected = state.settings.textSize == size) { edits.setTextSize(size) }
+            GroupDivider()
+            OptionRow(stringResource(R.string.text_size)) {
+                TextSize.entries.forEach { size ->
+                    Pill(stringResource(size.labelRes()), selected = state.settings.textSize == size) { edits.setTextSize(size) }
+                }
             }
-        }
-    }
-    item {
-        OptionRow(stringResource(R.string.rail_side)) {
-            Pill(stringResource(R.string.rail_right), selected = !state.settings.railLeft) { edits.setRailLeft(false) }
-            Pill(stringResource(R.string.rail_left), selected = state.settings.railLeft) { edits.setRailLeft(true) }
+            GroupDivider()
+            OptionRow(stringResource(R.string.rail_side)) {
+                Pill(stringResource(R.string.rail_right), selected = !state.settings.railLeft) { edits.setRailLeft(false) }
+                Pill(stringResource(R.string.rail_left), selected = state.settings.railLeft) { edits.setRailLeft(true) }
+            }
         }
     }
 }
@@ -222,18 +234,17 @@ private fun LazyListScope.appearanceItems(state: UiState, edits: LauncherEdits) 
 private fun LazyListScope.backgroundItems(state: UiState, actions: LauncherActions, edits: LauncherEdits) {
     item { ScenePicker(state.settings.scene, edits::setScene) }
     item {
-        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp)) {
-            SwitchRow(stringResource(R.string.scene_animate), state.settings.animateScene, edits::setAnimateScene, enabled = state.settings.scene != Scene.NONE)
-            BodyText(stringResource(R.string.scene_help), Modifier.padding(top = 4.dp))
-            Spacer(Modifier.height(10.dp))
-            SwitchRow(stringResource(R.string.scene_accent), state.settings.sceneAccent, edits::setSceneAccent, enabled = state.settings.scene != Scene.NONE)
-            BodyText(stringResource(R.string.scene_accent_help), Modifier.padding(top = 4.dp))
-            Pill(
-                stringResource(R.string.set_live_wallpaper),
-                modifier = Modifier.padding(top = 12.dp),
-                onClick = actions::setLiveWallpaper,
-            )
+        val hasScene = state.settings.scene != Scene.NONE
+        SheetGroup(modifier = Modifier.padding(top = 20.dp)) {
+            SwitchRow(stringResource(R.string.scene_animate), state.settings.animateScene, edits::setAnimateScene, hasScene, stringResource(R.string.scene_help))
+            GroupDivider()
+            SwitchRow(stringResource(R.string.scene_daylight), state.settings.sceneDaylight, edits::setSceneDaylight, hasScene, stringResource(R.string.scene_daylight_help))
+            GroupDivider()
+            SwitchRow(stringResource(R.string.scene_accent), state.settings.sceneAccent, edits::setSceneAccent, hasScene, stringResource(R.string.scene_accent_help))
         }
+    }
+    item {
+        Pill(stringResource(R.string.set_live_wallpaper), selected = true, modifier = Modifier.padding(start = 24.dp), onClick = actions::setLiveWallpaper)
     }
 }
 
@@ -245,48 +256,46 @@ private fun LazyListScope.productivityItems(
     onOpenUsage: () -> Unit,
     onOpenReview: () -> Unit,
 ) {
-    item { SectionHeader(stringResource(R.string.today_title)) }
     item {
-        Column(Modifier.padding(horizontal = 24.dp)) {
+        SheetGroup(stringResource(R.string.today_title)) {
             SwitchRow(stringResource(R.string.show_goals), state.settings.showGoals, edits::setShowGoals)
-        }
-    }
-    item {
-        OptionRow(stringResource(R.string.today_source)) {
-            val todayWidget = state.settings.todayWidget
-            Pill(stringResource(R.string.today_source_own), selected = todayWidget == 0) {
-                if (todayWidget != 0) widgets.remove(todayWidget)
+            GroupDivider()
+            OptionRow(stringResource(R.string.today_source)) {
+                val todayWidget = state.settings.todayWidget
+                Pill(stringResource(R.string.today_source_own), selected = todayWidget == 0) {
+                    if (todayWidget != 0) widgets.remove(todayWidget)
+                }
+                Pill(
+                    todayWidget.takeIf { it != 0 }?.let(widgets::label) ?: stringResource(R.string.today_source_widget),
+                    selected = todayWidget != 0,
+                    onClick = onPickTodayWidget,
+                )
             }
-            Pill(
-                todayWidget.takeIf { it != 0 }?.let(widgets::label) ?: stringResource(R.string.today_source_widget),
-                selected = todayWidget != 0,
-                onClick = onPickTodayWidget,
-            )
+            BodyText(stringResource(R.string.today_source_help))
         }
     }
-    item { BodyText(stringResource(R.string.today_source_help), Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp)) }
-    item { SectionHeader(stringResource(R.string.usage_title)) }
     item {
-        Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+        SheetGroup(stringResource(R.string.usage_title)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (state.usageAccess) stringResource(R.string.usage_limits_count, state.settings.usageLimits.size)
                     else stringResource(R.string.usage_access_off),
-                    style = TextStyle(color = Ink, fontSize = 17.sp),
+                    modifier = Modifier.weight(1f),
+                    style = TextStyle(color = Ink, fontSize = 16.sp),
                 )
+                Pill(stringResource(R.string.open), selected = !state.usageAccess, onClick = onOpenUsage)
             }
-            Pill(stringResource(R.string.open), selected = !state.usageAccess, onClick = onOpenUsage)
+            GroupDivider()
+            ScreenGoalOptions(state, edits)
         }
     }
-    screenGoalItems(state, edits)
-    focusSettingsItems(state, edits)
-    reviewSettingsItems(state, edits, onOpenReview)
-    windDownItems(state, edits)
-    item { SectionHeader(stringResource(R.string.mindful_title)) }
+    item { FocusSettings(state, edits) }
+    item { ReviewSettings(state, edits, onOpenReview) }
+    item { WindDownSettings(state, edits) }
     item {
-        Column(Modifier.padding(horizontal = 24.dp)) {
-            Text(stringResource(R.string.mindful_apps, state.settings.mindfulApps.size), style = TextStyle(color = Ink, fontSize = 17.sp))
-            BodyText(stringResource(R.string.mindful_help), Modifier.padding(top = 4.dp))
+        SheetGroup(stringResource(R.string.mindful_title)) {
+            Text(stringResource(R.string.mindful_apps, state.settings.mindfulApps.size), style = TextStyle(color = Ink, fontSize = 16.sp))
+            BodyText(stringResource(R.string.mindful_help))
         }
     }
 }
@@ -298,12 +307,12 @@ private fun LazyListScope.notificationItems(
     edits: LauncherEdits,
 ) {
     item {
-        Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
+        SheetGroup {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(if (state.notificationAccess) R.string.filter_on else R.string.filter_off),
                     modifier = Modifier.weight(1f),
-                    style = TextStyle(color = Ink, fontSize = 17.sp),
+                    style = TextStyle(color = Ink, fontSize = 16.sp),
                 )
                 Pill(
                     stringResource(if (state.notificationAccess) R.string.filter_manage else R.string.filter_turn_on),
@@ -311,36 +320,35 @@ private fun LazyListScope.notificationItems(
                     onClick = actions::openNotificationAccess,
                 )
             }
-            if (!state.notificationAccess) {
-                BodyText(stringResource(R.string.filter_restricted_hint), Modifier.padding(top = 8.dp))
-            }
+            if (!state.notificationAccess) BodyText(stringResource(R.string.filter_restricted_hint))
             if (!state.canPostNotifications) {
-                Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     BodyText(stringResource(R.string.post_permission_hint), Modifier.weight(1f))
                     Pill(stringResource(R.string.allow), selected = true, onClick = actions::requestPostNotifications)
                 }
             }
+            GroupDivider()
+            SwitchRow(
+                stringResource(R.string.dots), state.settings.notificationDots, edits::setNotificationDots,
+                enabled = state.notificationAccess, help = stringResource(R.string.dots_help),
+            )
         }
     }
-    item { SectionHeader(stringResource(R.string.summary_times)) }
     item {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            state.settings.digestTimes.forEach { minute ->
-                Pill(formatMinuteOfDay(minute) + "  ✕") { edits.removeDigestTime(minute) }
+        SheetGroup(stringResource(R.string.summary_times)) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                state.settings.digestTimes.forEach { minute ->
+                    Pill(formatMinuteOfDay(minute) + "  ✕") { edits.removeDigestTime(minute) }
+                }
+                Pill("+  " + stringResource(R.string.add_time), onClick = actions::pickDigestTime)
             }
-            Pill("+  " + stringResource(R.string.add_time), onClick = actions::pickDigestTime)
+            BodyText(stringResource(R.string.modes_help))
         }
     }
-    item {
-        BodyText(stringResource(R.string.modes_help), Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp))
-    }
-    item { SectionHeader(stringResource(R.string.settings_apps)) }
+    item { SectionHeader(stringResource(R.string.settings_apps), Modifier.padding(top = 0.dp)) }
     items(apps, key = { it.component.packageName }) { app ->
         val pkg = app.component.packageName
         NotificationModeRow(
@@ -354,22 +362,43 @@ private fun LazyListScope.notificationItems(
 
 private fun LazyListScope.widgetItems(state: UiState, widgets: WidgetController, onChangeQuick: () -> Unit) {
     item {
-        Row(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.quick_widget_title), style = TextStyle(color = Ink, fontSize = 17.sp))
-                BodyText(state.settings.quickWidget.takeIf { it != 0 }?.let(widgets::label) ?: stringResource(R.string.none))
+        SheetGroup {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.quick_widget_title), style = TextStyle(color = Ink, fontSize = 16.sp))
+                    BodyText(state.settings.quickWidget.takeIf { it != 0 }?.let(widgets::label) ?: stringResource(R.string.none))
+                }
+                Pill(stringResource(R.string.change), onClick = onChangeQuick)
             }
-            Pill(stringResource(R.string.change), onClick = onChangeQuick)
+            GroupDivider()
+            BodyText(stringResource(R.string.widgets_help))
         }
     }
-    item { BodyText(stringResource(R.string.widgets_help), Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) }
 }
 
+/** A setting with a switch; the whole row can be tapped. [help] explains it in small print. */
 @Composable
-internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, modifier = Modifier.weight(1f), style = TextStyle(color = Ink, fontSize = 17.sp))
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true, help: String? = null) {
+    Row(
+        Modifier.fillMaxWidth().clickable(
+            interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled,
+        ) { onChange(!checked) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 14.dp)) {
+            Text(label, style = TextStyle(color = if (enabled) Ink else Dim, fontSize = 16.sp))
+            if (help != null) Text(help, Modifier.padding(top = 2.dp), style = TextStyle(color = Dim, fontSize = 13.sp, lineHeight = 18.sp))
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            enabled = enabled,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = OnAccent, checkedTrackColor = Accent,
+                uncheckedThumbColor = Ink.copy(alpha = 0.7f), uncheckedTrackColor = Ink.copy(alpha = 0.10f),
+                uncheckedBorderColor = Color.Transparent,
+            ),
+        )
     }
 }
 
@@ -398,8 +427,8 @@ private fun TextSize.labelRes() = when (this) {
 @Composable
 private fun ThemePicker(current: AppTheme, onPick: (AppTheme) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         AppTheme.entries.forEach { theme ->
             val p = paletteFor(theme)
@@ -435,16 +464,20 @@ private fun ThemePicker(current: AppTheme, onPick: (AppTheme) -> Unit) {
     }
 }
 
+/** The cosy ones first. */
+private val SCENE_ORDER: List<Scene> =
+    (listOf(Scene.NONE, Scene.CABIN, Scene.CAMPFIRE, Scene.WINDOW, Scene.LANTERNS) + Scene.entries).distinct()
+
 /** Each scene drawn small by its own renderer, so the preview is exactly what you get. */
 @Composable
 private fun ScenePicker(current: Scene, onPick: (Scene) -> Unit) {
-    // Grid, four per row: every scene visible at once.
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Scene.entries.chunked(4).forEach { row ->
-       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Grid, three per row: every scene visible at once.
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      SCENE_ORDER.chunked(3).forEach { row ->
+       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         row.forEach { scene ->
             val selected = scene == current
-            val shape = RoundedCornerShape(16.dp)
+            val shape = RoundedCornerShape(22.dp)
             Column(
                 Modifier.weight(1f).clip(shape).clickable { onPick(scene) }.padding(4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -452,7 +485,7 @@ private fun ScenePicker(current: Scene, onPick: (Scene) -> Unit) {
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .aspectRatio(0.62f)
+                        .aspectRatio(0.72f)
                         .clip(shape)
                         .background(Ink.copy(alpha = 0.08f))
                         .border(if (selected) 3.dp else 1.dp, if (selected) Accent else Ink.copy(alpha = 0.2f), shape),
@@ -473,7 +506,7 @@ private fun ScenePicker(current: Scene, onPick: (Scene) -> Unit) {
                 )
             }
         }
-        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
        }
       }
     }
@@ -493,14 +526,18 @@ private fun Scene.labelRes(): Int = when (this) {
     Scene.AUTUMN -> R.string.scene_autumn
     Scene.LAVENDER -> R.string.scene_lavender
     Scene.UNDERWATER -> R.string.scene_underwater
+    Scene.CABIN -> R.string.scene_cabin
+    Scene.CAMPFIRE -> R.string.scene_campfire
+    Scene.WINDOW -> R.string.scene_window
+    Scene.LANTERNS -> R.string.scene_lanterns
 }
 
 @Composable
 internal fun OptionRow(label: String, options: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 14.dp)) {
-        Text(label, style = TextStyle(color = Ink, fontSize = 17.sp))
+    Column(Modifier.fillMaxWidth()) {
+        Text(label, style = TextStyle(color = Ink, fontSize = 16.sp))
         Row(
-            Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()),
+            Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) { options() }
     }
@@ -513,7 +550,10 @@ private fun NotificationModeRow(
     onMode: (NotificationMode) -> Unit,
     onSystemSettings: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 6.dp, bottom = 10.dp)) {
+    Column(
+        Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().glass(RoundedCornerShape(22.dp))
+            .padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 14.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 label,
@@ -541,18 +581,13 @@ private fun NotificationModeRow(
 
 /** Version and privacy text, plus the on-device speed measurement (for tuning the launcher). */
 private fun LazyListScope.aboutItems(state: UiState) {
-    item { BodyText(stringResource(R.string.about_text), Modifier.padding(24.dp)) }
-    item { SectionHeader(stringResource(R.string.perf_title)) }
-    item {
-        Column(Modifier.padding(horizontal = 24.dp)) {
-            SwitchRow(stringResource(R.string.perf_overlay), PerfMonitor.enabled, PerfMonitor::measure)
-        }
-    }
-    item { BodyText(stringResource(R.string.perf_help), Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp)) }
+    item { SheetGroup { BodyText(stringResource(R.string.about_text)) } }
     item {
         val context = androidx.compose.ui.platform.LocalContext.current
         val startup = PerfMonitor.startup
-        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SheetGroup(stringResource(R.string.perf_title)) {
+            SwitchRow(stringResource(R.string.perf_overlay), PerfMonitor.enabled, PerfMonitor::measure, help = stringResource(R.string.perf_help))
+            GroupDivider()
             BodyText(stringResource(R.string.perf_startup, startup.appCreatedMs, startup.firstFrameMs, startup.appsLoadedMs))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill(stringResource(R.string.perf_reset), enabled = PerfMonitor.enabled) { PerfMonitor.reset() }

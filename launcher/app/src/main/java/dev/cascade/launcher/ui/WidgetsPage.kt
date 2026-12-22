@@ -70,7 +70,7 @@ internal fun WidgetsPage(
             Text(
                 stringResource(R.string.page_widgets),
                 modifier = Modifier.weight(1f),
-                style = TextStyle(color = Ink, fontSize = 34.sp, fontWeight = FontWeight.Light),
+                style = TextStyle(color = Ink, fontSize = 32.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.8).sp),
             )
             if (settings.widgets.isNotEmpty()) {
                 Pill(stringResource(if (editing) R.string.done else R.string.edit), selected = editing) { editing = !editing }
@@ -157,7 +157,7 @@ internal fun QuickWidgetPopup(id: Int, widgets: WidgetController, onChange: () -
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.7f))
+            .background(Color.Black.copy(alpha = 0.55f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)
             .systemBarsPadding(),
     ) {
@@ -221,12 +221,14 @@ internal fun WidgetPickerScreen(widgets: WidgetController, slot: WidgetSlot, onC
                 items(entries, key = { it.key }) { entry ->
                     Column(
                         Modifier
+                            .padding(horizontal = 16.dp, vertical = 4.dp)
                             .fillMaxWidth()
+                            .glass(RoundedCornerShape(20.dp))
                             .clickable {
                                 widgets.add(entry, slot)
                                 onClose()
                             }
-                            .padding(horizontal = 24.dp, vertical = 12.dp),
+                            .padding(horizontal = 16.dp, vertical = 13.dp),
                     ) {
                         Text(entry.label, style = TextStyle(color = Ink, fontSize = 18.sp))
                         Text("${entry.widthDp} × ${entry.heightDp} dp", style = TextStyle(color = Dim, fontSize = 13.sp))

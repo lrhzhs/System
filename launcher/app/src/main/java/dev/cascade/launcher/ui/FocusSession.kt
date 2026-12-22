@@ -284,7 +284,7 @@ internal fun FocusBlockScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.9f))
+            .pauseBackdrop()
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
         contentAlignment = Alignment.Center,
     ) {
@@ -294,7 +294,7 @@ internal fun FocusBlockScreen(
             Text(
                 stringResource(R.string.focus_block_title),
                 textAlign = TextAlign.Center,
-                style = TextStyle(color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Light),
+                style = TextStyle(color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.SemiBold),
             )
             Spacer(Modifier.height(8.dp))
             Text(
