@@ -2390,3 +2390,130 @@
     transition: none;
   }
 }
+
+/* ------------------------------------------------ youtube setup & search */
+.mc-small {
+  font-size: 12.5px;
+}
+.mc-yt-setup h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 8px;
+  font-size: 18px;
+}
+.mc-yt-steps {
+  margin: 12px 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  line-height: 1.45;
+}
+.mc-yt-steps li::marker {
+  color: var(--mc-accent);
+  font-weight: 700;
+}
+.mc-yt-ids {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 10px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--mc-sunk);
+}
+.mc-yt-ids dt {
+  color: var(--mc-muted);
+  font-size: 13px;
+}
+.mc-yt-ids dd {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  min-width: 0;
+}
+.mc-yt-ids code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+}
+.mc-yt-client {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 520px;
+  margin-top: 8px;
+}
+.mc-yt-client label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--mc-muted);
+}
+.mc-yt-help {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--mc-border);
+}
+.mc-yt-help summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.mc-yt-search {
+  padding: 8px 16px 4px;
+}
+.mc-yt-results {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+}
+.mc-yt-result {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 6px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--mc-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mc-yt-result:hover {
+  background: color-mix(in srgb, var(--mc-text) 7%, transparent);
+}
+.mc-yt-result img,
+.mc-yt-result > span:first-child {
+  width: 96px;
+  height: 54px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--mc-sunk);
+}
+.mc-yt-result-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+}
+.mc-yt-result-title {
+  font-weight: 600;
+  font-size: 14px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.mc-yt-results-close {
+  align-self: flex-start;
+  margin-top: 4px;
+}

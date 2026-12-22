@@ -39,7 +39,7 @@ function saveRecent(link: YtLink): Recent[] {
  * when this view is left. MusicCore's own playback pauses when a link starts, and the link
  * pauses when MusicCore plays again.
  */
-export function YouTubeLinkPlayer() {
+export function YouTubeLinkPlayer({ request }: { request?: { video: string; nonce: number } | null } = {}) {
   const t = useT();
   const { mc, toast } = useMc();
   const snap = usePlayer(mc);
@@ -62,6 +62,11 @@ export function YouTubeLinkPlayer() {
     setRecent(saveRecent(l));
     setText("");
   };
+
+  // A search result was picked: play it here.
+  useEffect(() => {
+    if (request) play({ video: request.video, list: null, start: 0 });
+  }, [request?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <section className="mc-ytlink" aria-label={t("ytLinkTitle")}>

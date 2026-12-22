@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.audiofx.Equalizer
 import android.net.Uri
 import android.os.Build
@@ -12,6 +13,7 @@ import android.os.Looper
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.webkit.WebView
+import java.security.MessageDigest
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.activity.result.ActivityResult
@@ -576,6 +578,39 @@ class MusicCorePlugin(private val activity: Activity) : Plugin(activity) {
         Identity.getAuthorizationClient(activity)
             .clearToken(ClearTokenRequest.builder().setToken(args.token).build())
             .addOnCompleteListener { invoke.resolve() }
+    }
+
+    /**
+     * Package name and the SHA-1 of the certificate the app is signed with: what Google asks
+     * for when the user registers MusicCore for YouTube sign-in. Both are public.
+     */
+    @Command
+    fun appIdentity(invoke: Invoke) {
+        val pkg = activity.packageName
+        val pm = activity.packageManager
+        val certs: List<ByteArray> = try {
+            if (Build.VERSION.SDK_INT >= 28) {
+                val si = pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo
+                when {
+                    si == null -> emptyList()
+                    si.hasMultipleSigners() -> si.apkContentsSigners.map { it.toByteArray() }
+                    // History is oldest first: the last one signs the app now.
+                    else -> si.signingCertificateHistory.map { it.toByteArray() }
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES).signatures?.map { it.toByteArray() } ?: emptyList()
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+        val sha1 = certs.lastOrNull()?.let { c ->
+            MessageDigest.getInstance("SHA-1").digest(c).joinToString(":") { "%02X".format(it) }
+        } ?: ""
+        val r = JSObject()
+        r.put("package", pkg)
+        r.put("sha1", sha1)
+        invoke.resolve(r)
     }
 
     /** A YouTube or Google page in the browser or YouTube app (the Rust side checks the link). */

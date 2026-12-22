@@ -69,6 +69,9 @@ Everything the MusicCore UI needs: library, playlists, queue, playback control, 
 - `allow-transcribe-lyrics`
 - `allow-cancel-transcription`
 - `allow-youtube-status`
+- `allow-youtube-set-client`
+- `allow-youtube-search`
+- `allow-youtube-app-identity`
 - `allow-youtube-sign-in`
 - `allow-youtube-cancel-sign-in`
 - `allow-youtube-sign-out`
@@ -2297,6 +2300,32 @@ Denies the transcribe_lyrics command without any pre-configured scope.
 <tr>
 <td>
 
+`musiccore:allow-youtube-app-identity`
+
+</td>
+<td>
+
+Enables the youtube_app_identity command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-youtube-app-identity`
+
+</td>
+<td>
+
+Denies the youtube_app_identity command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `musiccore:allow-youtube-auto-match`
 
 </td>
@@ -2446,6 +2475,58 @@ Enables the youtube_report command without any pre-configured scope.
 <td>
 
 Denies the youtube_report command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-youtube-search`
+
+</td>
+<td>
+
+Enables the youtube_search command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-youtube-search`
+
+</td>
+<td>
+
+Denies the youtube_search command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-youtube-set-client`
+
+</td>
+<td>
+
+Enables the youtube_set_client command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-youtube-set-client`
+
+</td>
+<td>
+
+Denies the youtube_set_client command without any pre-configured scope.
 
 </td>
 </tr>

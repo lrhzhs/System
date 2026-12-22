@@ -76,13 +76,25 @@ fn focus_mode_follows_the_timer() {
     app.listen_any("musiccore://focus", move |e| ev2.lock().unwrap().push(serde_json::from_str(e.payload()).unwrap()));
 
     let info = ok("api_info", json!({}));
-    assert_eq!(info["apiVersion"], json!("1.6.0"));
+    assert_eq!(info["apiVersion"], json!("1.7.0"));
     assert!(info["capabilities"].as_array().unwrap().contains(&json!("focus")));
 
     ok("add_folder", json!({ "path": music.to_string_lossy() }));
     ok("scan", json!({}));
     wait("scan", &|| ok("query_tracks", json!({ "query": {} }))["total"] == json!(3));
     let tracks = ok("query_tracks", json!({ "query": { "sort": "title" } }))["items"].clone();
+
+    // Start tab and the new YouTube calls are allowed through the app's permissions.
+    let home = ok("home", json!({ "tzOffsetMin": 60 }));
+    assert_eq!(home["totalTracks"], json!(3));
+    assert_eq!(home["stats"]["days"].as_array().unwrap().len(), 7);
+    let discover = ok("mix_tracks", json!({ "id": "discover", "tzOffsetMin": 60 }));
+    assert_eq!(discover.as_array().unwrap().len(), 3);
+    assert!(ok("youtube_app_identity", json!({}))["package"].is_null());
+    let yt = ok("youtube_status", json!({}));
+    assert_eq!(yt["canSetClient"], json!(true));
+    assert!(call("youtube_set_client", json!({ "clientId": "nope" })).unwrap_err().to_string().contains("badClientId"));
+    assert!(call("youtube_search", json!({ "query": "x" })).is_err(), "search needs the sign-in");
     let id_of = |title: &str| tracks.as_array().unwrap().iter().find(|t| t["title"] == json!(title)).unwrap()["id"].clone();
     let deep = ok("create_playlist", json!({ "name": "Deep Work" }))["id"].clone();
     ok("add_to_playlist", json!({ "id": deep, "trackIds": [id_of("Blue Hour"), id_of("Slow Rise")] }));

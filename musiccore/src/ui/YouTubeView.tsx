@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { Track, YtPlaylistRow, YtStatus } from "../api/types";
+import type { Track, YtPlaylistRow, YtStatus, YtVideo } from "../api/types";
 import { locale } from "../i18n";
 import { useAction, useMc, useT } from "./context";
 import { Icon } from "./icons";
 import { TrackRow } from "./TrackRow";
 import { VirtualList } from "./VirtualList";
 import { YouTubeLinkPlayer } from "./YouTubeLink";
+import { YtClientForm, YtGuide, YtSearch, YtSetup } from "./YouTubeSetup";
 import { errorText, GOOGLE_PERMISSIONS, GOOGLE_PRIVACY, isPlayable, safeThumb, YT_TERMS } from "./yt";
 
 const ROW = 52;
@@ -16,6 +17,9 @@ export function YouTubeView({ currentTrackId }: { currentTrackId: number | null 
   const { mc, toast } = useMc();
   const [status, setStatus] = useState<YtStatus | null>(null);
   const [open, setOpen] = useState<YtPlaylistRow | null>(null);
+  // A search result to play in the link player.
+  const [request, setRequest] = useState<{ video: string; nonce: number } | null>(null);
+  const playVideo = useCallback((v: YtVideo) => setRequest({ video: v.videoId, nonce: Date.now() }), []);
 
   const reload = useCallback(() => mc.youtubeStatus().then(setStatus, (e) => toast(String(e))), [mc, toast]);
   useEffect(() => {
@@ -27,15 +31,21 @@ export function YouTubeView({ currentTrackId }: { currentTrackId: number | null 
   // Playing a pasted link needs no sign-in; the account part (own playlists) comes below it.
   return (
     <div className="mc-view">
-      <YouTubeLinkPlayer />
+      <YouTubeLinkPlayer request={request} />
       {!status ? null : !status.configured ? (
-        <div className="mc-pad">
-          <p className="mc-note">{t("ytNotConfigured")}</p>
-        </div>
+        status.canSetClient ? (
+          <div className="mc-scroll">
+            <YtSetup status={status} onStatus={setStatus} />
+          </div>
+        ) : (
+          <div className="mc-pad">
+            <p className="mc-note">{t("ytNotConfigured")}</p>
+          </div>
+        )
       ) : !status.signedIn ? (
         <Connect status={status} onStatus={setStatus} />
       ) : (
-        <Account status={status} onStatus={setStatus} onOpen={setOpen} />
+        <Account status={status} onStatus={setStatus} onOpen={setOpen} onPlayVideo={playVideo} />
       )}
     </div>
   );
@@ -117,12 +127,28 @@ function Connect({ status, onStatus }: { status: YtStatus; onStatus: (s: YtStatu
           </button>
         )}
         <p className="mc-muted">{t(status.secureStorage ? "ytSecure" : "ytNotSecure")}</p>
+        <details className="mc-yt-help">
+          <summary>{t(status.canSetClient ? "ytSetupChange" : "ytSetupHelp")}</summary>
+          <p className="mc-muted">{t(status.canSetClient ? "ytSetupIntro" : "ytSetupIntroAndroid")}</p>
+          <YtGuide android={!status.canSetClient} />
+          {status.canSetClient && <YtClientForm status={status} onStatus={onStatus} />}
+        </details>
       </div>
     </div>
   );
 }
 
-function Account({ status, onStatus, onOpen }: { status: YtStatus; onStatus: (s: YtStatus) => void; onOpen: (p: YtPlaylistRow) => void }) {
+function Account({
+  status,
+  onStatus,
+  onOpen,
+  onPlayVideo,
+}: {
+  status: YtStatus;
+  onStatus: (s: YtStatus) => void;
+  onOpen: (p: YtPlaylistRow) => void;
+  onPlayVideo: (v: YtVideo) => void;
+}) {
   const t = useT();
   const { mc, lang, toast } = useMc();
   const [lists, setLists] = useState<YtPlaylistRow[] | null>(null);
@@ -179,8 +205,9 @@ function Account({ status, onStatus, onOpen }: { status: YtStatus; onStatus: (s:
         </button>
       </div>
       {status.expired && <p className="mc-error mc-pad">{t("ytExpired")}</p>}
-      {lists?.length === 0 && <p className="mc-empty">{syncing ? "…" : t("ytNoPlaylists")}</p>}
       <div className="mc-scroll">
+        <YtSearch onPlay={onPlayVideo} />
+        {lists?.length === 0 && <p className="mc-empty">{syncing ? "…" : t("ytNoPlaylists")}</p>}
         {lists?.map((p) => (
           <div key={p.id} className="mc-row mc-row-btn" onClick={() => onOpen(p)}>
             <YtThumb url={safeThumb(p.thumb)} />

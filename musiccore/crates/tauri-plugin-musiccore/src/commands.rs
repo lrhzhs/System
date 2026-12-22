@@ -673,6 +673,51 @@ pub(crate) async fn youtube_status<R: Runtime>(app: AppHandle<R>) -> Result<crat
     Ok(mc.yt.status(&mc.lib))
 }
 
+/// Desktop: use the user's own Google client (from their Google Cloud project), or go back
+/// to the built-in one with `clientId: null`. Ends the sign-in if the client changes.
+#[tauri::command]
+pub(crate) async fn youtube_set_client<R: Runtime>(
+    app: AppHandle<R>,
+    client_id: Option<String>,
+    client_secret: Option<String>,
+) -> Result<crate::youtube::YtStatus> {
+    blocking(app, move |mc| {
+        mc.yt.set_client(&mc.lib, client_id.map(|id| (id, client_secret)))?;
+        Ok(mc.yt.status(&mc.lib))
+    })
+    .await
+}
+
+/// Search YouTube (signed in). Results play in YouTube's embedded player.
+#[tauri::command]
+pub(crate) async fn youtube_search<R: Runtime>(app: AppHandle<R>, query: String) -> Result<Vec<musiccore_core::youtube::YtVideo>> {
+    blocking(app, move |mc| mc.yt.search(&mc.lib, &query)).await
+}
+
+/// What Google asks for when registering the app for YouTube sign-in: on Android the
+/// package name and the signing certificate's SHA-1; on desktop nothing (`null` fields).
+#[derive(Debug, Clone, Default, Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct AppIdentity {
+    pub package: Option<String>,
+    pub sha1: Option<String>,
+}
+
+#[tauri::command]
+pub(crate) async fn youtube_app_identity<R: Runtime>(app: AppHandle<R>) -> Result<AppIdentity> {
+    #[cfg(target_os = "android")]
+    {
+        let mc = app.state::<MusicCore<R>>();
+        let r: AppIdentity = mc.mobile.run_mobile_plugin("appIdentity", serde_json::json!({}))?;
+        Ok(r)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Ok(AppIdentity::default())
+    }
+}
+
 /// Opens Google's sign-in (system browser on desktop, Google Play services on Android) and
 /// waits for it. Then call `youtube_sync`.
 #[tauri::command]

@@ -44,7 +44,7 @@ pub use player::{PlayerEvent, Snapshot, Status, PLAYER_EVENT, STATE_EVENT};
 
 /// Version of the public interface (commands, events, TS client). Semantic versioning:
 /// additions bump the minor, anything that could break a caller bumps the major.
-pub const API_VERSION: &str = "1.6.0";
+pub const API_VERSION: &str = "1.7.0";
 
 /// Requests from system media controls, handled on the pump thread.
 #[derive(Debug, Clone, Copy)]
@@ -263,6 +263,9 @@ impl Builder {
                 commands::transcribe_lyrics,
                 commands::cancel_transcription,
                 commands::youtube_status,
+                commands::youtube_set_client,
+                commands::youtube_search,
+                commands::youtube_app_identity,
                 commands::youtube_sign_in,
                 commands::youtube_cancel_sign_in,
                 commands::youtube_sign_out,
@@ -337,6 +340,7 @@ impl Builder {
                     let secret = youtube::env_setting("MUSICCORE_GOOGLE_CLIENT_SECRET", option_env!("MUSICCORE_GOOGLE_CLIENT_SECRET"));
                     Box::new(youtube::loopback::LoopbackAuth {
                         oauth: id.map(|id| musiccore_core::youtube::OAuth::new(yt_ep.clone(), &id, secret.as_deref())),
+                        user: Default::default(),
                         opener: if test_url("MUSICCORE_GOOGLE_URL").is_some() {
                             // Debug builds against a test server: its sign-in page answers at once.
                             Box::new(|url: &str| {
@@ -358,6 +362,7 @@ impl Builder {
                 let yt_auth: Box<dyn youtube::Authorizer> = Box::new(youtube::Unsupported);
                 let yt = youtube::YouTubeSession::new(yt_ep, yt_auth, secrets::desktop_store(youtube::SECRET_KEY));
                 youtube::YouTubeSession::maintain(&lib);
+                yt.load_client(&lib);
 
                 #[cfg(target_os = "android")]
                 let sync_store: Box<dyn secrets::SecretStore> =

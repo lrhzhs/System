@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use musiccore_core::db::Library;
 use musiccore_core::now_ms;
-use musiccore_core::youtube::{Endpoints, Tokens, YouTube, MAX_AGE_MS, REFRESH_AFTER_MS};
+use musiccore_core::youtube::{Endpoints, OAuth, Tokens, YouTube, MAX_AGE_MS, REFRESH_AFTER_MS};
 use serde::{Deserialize, Serialize};
 
 use crate::{Error, Result};
@@ -24,6 +24,28 @@ use crate::{Error, Result};
 /// Playlist contents are loaded again when older than this (on opening the YouTube tab).
 const ITEMS_MAX_AGE_MS: i64 = 6 * 3600 * 1000;
 const SETTINGS_KEY: &str = "youtube";
+/// The Google client the user entered (desktop). Client ID and the "secret" of a desktop
+/// client are not confidential (Google says so for installed apps); kept in the local
+/// library only, never synced.
+const CLIENT_KEY: &str = "youtubeClient";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct UserClient {
+    id: String,
+    secret: Option<String>,
+}
+
+/// `<digits>-<letters/digits>.apps.googleusercontent.com`
+pub fn valid_client_id(id: &str) -> bool {
+    id.len() <= 200
+        && id.strip_suffix(".apps.googleusercontent.com").is_some_and(|head| {
+            !head.is_empty() && head.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        })
+}
+
+pub fn valid_client_secret(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 100 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -70,6 +92,16 @@ pub trait Authorizer: Send + Sync {
     fn platform_secure(&self) -> bool {
         false
     }
+    /// The user can bring their own Google client (desktop: client ID and secret).
+    fn accepts_client(&self) -> bool {
+        false
+    }
+    /// Use the user's own Google client; None goes back to the built-in one (if any).
+    fn set_client(&self, _oauth: Option<OAuth>) {}
+    /// A client the user entered is in use.
+    fn custom_client(&self) -> bool {
+        false
+    }
 }
 
 /// Hosts `open_external` may open: YouTube and Google's terms, privacy and account pages.
@@ -81,6 +113,8 @@ const EXTERNAL_HOSTS: &[&str] = &[
     "myaccount.google.com",
     "security.google.com",
     "support.google.com",
+    // The user's own Google Cloud project, for YouTube sign-in (setup guide).
+    "console.cloud.google.com",
 ];
 
 /// A plain https link to one of [`EXTERNAL_HOSTS`] (no user info, port, spaces or quotes).
@@ -110,7 +144,10 @@ pub mod loopback {
     pub type Opener = Box<dyn Fn(&str) -> Result<()> + Send + Sync>;
 
     pub struct LoopbackAuth {
+        /// Built into the app (environment at build or run time), if any.
         pub oauth: Option<OAuth>,
+        /// Entered by the user in the settings; wins over the built-in one.
+        pub user: std::sync::Mutex<Option<std::sync::Arc<OAuth>>>,
         pub opener: Opener,
         pub timeout: Duration,
     }
@@ -151,9 +188,27 @@ pub mod loopback {
         );
     }
 
+    impl LoopbackAuth {
+        fn user_client(&self) -> Option<std::sync::Arc<OAuth>> {
+            self.user.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        }
+    }
+
     impl Authorizer for LoopbackAuth {
         fn configured(&self) -> bool {
-            self.oauth.is_some()
+            self.oauth.is_some() || self.user_client().is_some()
+        }
+
+        fn accepts_client(&self) -> bool {
+            true
+        }
+
+        fn set_client(&self, oauth: Option<OAuth>) {
+            *self.user.lock().unwrap_or_else(|e| e.into_inner()) = oauth.map(std::sync::Arc::new);
+        }
+
+        fn custom_client(&self) -> bool {
+            self.user_client().is_some()
         }
 
         fn uses_refresh_token(&self) -> bool {
@@ -161,13 +216,15 @@ pub mod loopback {
         }
 
         fn silent(&self, refresh_token: Option<&str>) -> Result<Tokens> {
-            let oauth = self.oauth.as_ref().ok_or_else(|| Error::Other("youtubeNotConfigured".into()))?;
+            let user = self.user_client();
+            let oauth = user.as_deref().or(self.oauth.as_ref()).ok_or_else(|| Error::Other("youtubeNotConfigured".into()))?;
             let rt = refresh_token.ok_or_else(|| auth("signedOut"))?;
             Ok(oauth.refresh(rt)?)
         }
 
         fn sign_in(&self, cancel: &AtomicBool) -> Result<Tokens> {
-            let oauth = self.oauth.as_ref().ok_or_else(|| Error::Other("youtubeNotConfigured".into()))?;
+            let user = self.user_client();
+            let oauth = user.as_deref().or(self.oauth.as_ref()).ok_or_else(|| Error::Other("youtubeNotConfigured".into()))?;
             let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| Error::Other(e.to_string()))?;
             listener.set_nonblocking(true).map_err(|e| Error::Other(e.to_string()))?;
             let redirect = format!("http://127.0.0.1:{}", listener.local_addr().map_err(|e| Error::Other(e.to_string()))?.port());
@@ -329,6 +386,10 @@ pub struct YtStatus {
     /// The sign-in is kept by the system (Credential Manager / Google Play services).
     pub secure_storage: bool,
     pub signing_in: bool,
+    /// The user can enter their own Google client here (desktop).
+    pub can_set_client: bool,
+    /// A client the user entered is in use.
+    pub custom_client: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -379,6 +440,8 @@ impl YouTubeSession {
             last_sync: s.last_sync,
             secure_storage: self.store.secure() || self.auth.platform_secure(),
             signing_in: lock(&self.signing_in).is_some(),
+            can_set_client: self.auth.accepts_client(),
+            custom_client: self.auth.custom_client(),
         }
     }
 
@@ -520,6 +583,53 @@ impl YouTubeSession {
 
     /// Disconnect: revoke the grant at Google and delete everything YouTube from the library
     /// (the YouTube API policies ask for both). Local songs and playlists are kept.
+    /// At start: use the Google client the user entered earlier, if any.
+    pub fn load_client(&self, lib: &Mutex<Library>) {
+        if let Some(c) = lock(lib).get_setting::<UserClient>(CLIENT_KEY) {
+            self.auth.set_client(Some(OAuth::new(self.ep.clone(), &c.id, c.secret.as_deref())));
+        }
+    }
+
+    /// Uses the user's own Google client (desktop), or forgets it with `None`. Changing the
+    /// client ends the current sign-in: its tokens belong to the old client.
+    pub fn set_client(&self, lib: &Mutex<Library>, client: Option<(String, Option<String>)>) -> Result<()> {
+        if !self.auth.accepts_client() {
+            return Err(Error::Other("notSupported".into()));
+        }
+        let new = match client {
+            Some((id, secret)) => {
+                let id = id.trim().to_string();
+                let secret = secret.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+                if !valid_client_id(&id) {
+                    return Err(Error::Other("badClientId".into()));
+                }
+                if secret.as_deref().is_some_and(|s| !valid_client_secret(s)) {
+                    return Err(Error::Other("badClientSecret".into()));
+                }
+                Some(UserClient { id, secret })
+            }
+            None => None,
+        };
+        let old = lock(lib).get_setting::<UserClient>(CLIENT_KEY);
+        if old.as_ref().map(|c| &c.id) != new.as_ref().map(|c| &c.id) && Self::saved(lib).signed_in {
+            self.sign_out(lib)?;
+        }
+        lock(lib).set_setting(CLIENT_KEY, &new)?;
+        self.auth.set_client(new.map(|c| OAuth::new(self.ep.clone(), &c.id, c.secret.as_deref())));
+        Ok(())
+    }
+
+    /// Videos on YouTube for a search (needs the sign-in; costs 101 of the 10 000 daily
+    /// quota units of the user's Google project).
+    pub fn search(&self, lib: &Mutex<Library>, query: &str) -> Result<Vec<musiccore_core::youtube::YtVideo>> {
+        let q = query.trim();
+        if q.is_empty() {
+            return Ok(Vec::new());
+        }
+        let api = musiccore_core::youtube::YouTube::new(&self.ep);
+        self.call(lib, |tok| api.search(tok, q, 20))
+    }
+
     pub fn sign_out(&self, lib: &Mutex<Library>) -> Result<()> {
         self.cancel_sign_in();
         let tokens = lock(&self.tokens).take();
@@ -644,6 +754,9 @@ mod tests {
                             "contentDetails":{"videoId":"aaaaaaaaaaa"},"status":{"privacyStatus":"public"}}]}"#
                             .into(),
                     )
+                } else if path.starts_with("/youtube/v3/search") {
+                    // The second video no longer exists: `videos` will not list it.
+                    (200, r#"{"items":[{"id":{"videoId":"aaaaaaaaaaa"}},{"id":{"videoId":"bbbbbbbbbbb"}},{"id":{"kind":"channel"}}]}"#.into())
                 } else if path.starts_with("/youtube/v3/videos") {
                     (
                         200,
@@ -689,10 +802,42 @@ mod tests {
         let ep = Endpoints::local(base);
         let auth = LoopbackAuth {
             oauth: Some(OAuth::new(ep.clone(), "cid", None)),
+            user: Default::default(),
             opener: fake_browser(answer),
             timeout: Duration::from_secs(10),
         };
         YouTubeSession::new(ep, Box::new(auth), Box::new(MemoryStore::default()))
+    }
+
+    #[test]
+    fn search_and_own_client() {
+        let (base, log) = fake_google();
+        let lib = Mutex::new(Library::open_in_memory().unwrap());
+        let s = session(&base, "code=c0de");
+        assert!(s.search(&lib, "aurora").is_err(), "needs the sign-in");
+        s.sign_in(&lib).unwrap();
+        assert!(s.search(&lib, "  ").unwrap().is_empty());
+        let found = s.search(&lib, "aurora fields").unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].video_id, "aaaaaaaaaaa");
+        assert_eq!(found[0].duration_ms, 170_000);
+        assert!(log.lock().unwrap().iter().any(|l| l.contains("/youtube/v3/search?") && l.contains("q=aurora%20fields")));
+
+        let st = s.status(&lib);
+        assert!(st.can_set_client && !st.custom_client);
+        assert_eq!(s.set_client(&lib, Some(("nope".into(), None))).unwrap_err().to_string(), "badClientId");
+        let id = "123-abc_DEF.apps.googleusercontent.com";
+        assert!(s.set_client(&lib, Some((id.into(), Some("bad secret".into())))).is_err());
+        // A new client ends the sign-in made with the old one.
+        s.set_client(&lib, Some((format!(" {id} "), Some("GOCSPX-x_1".into())))).unwrap();
+        let st = s.status(&lib);
+        assert!(st.custom_client && st.configured && !st.signed_in);
+        // Kept for the next start.
+        let s2 = session(&base, "code=c0de");
+        s2.load_client(&lib);
+        assert!(s2.status(&lib).custom_client);
+        s2.set_client(&lib, None).unwrap();
+        assert!(!s2.status(&lib).custom_client);
     }
 
     #[test]
@@ -750,6 +895,7 @@ mod tests {
             Endpoints::local(&base),
             Box::new(LoopbackAuth {
                 oauth: Some(OAuth::new(Endpoints::local(&base), "cid", None)),
+                user: Default::default(),
                 opener: Box::new(|_| Ok(())),
                 timeout: Duration::from_secs(30),
             }),
@@ -766,7 +912,7 @@ mod tests {
 
         let none = YouTubeSession::new(
             Endpoints::local(&base),
-            Box::new(LoopbackAuth { oauth: None, opener: Box::new(|_| Ok(())), timeout: Duration::from_secs(1) }),
+            Box::new(LoopbackAuth { oauth: None, user: Default::default(), opener: Box::new(|_| Ok(())), timeout: Duration::from_secs(1) }),
             Box::new(MemoryStore::default()),
         );
         assert!(!none.status(&lib).configured);

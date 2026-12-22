@@ -360,6 +360,26 @@ export interface YtStatus {
   /** The sign-in is kept by the system (Windows Credential Manager / Google Play services). */
   secureStorage: boolean;
   signingIn: boolean;
+  /** The user can enter their own Google client (desktop). */
+  canSetClient: boolean;
+  /** A client the user entered is in use. */
+  customClient: boolean;
+}
+
+/** A video from a YouTube search. Plays in YouTube's embedded player. */
+export interface YtVideo {
+  videoId: string;
+  title: string;
+  channel: string;
+  durationMs: number;
+  thumb: string;
+  embeddable: boolean;
+}
+
+/** What Google asks for when registering MusicCore for sign-in (Android; null on desktop). */
+export interface AppIdentity {
+  package: string | null;
+  sha1: string | null;
 }
 
 export interface SyncReport {

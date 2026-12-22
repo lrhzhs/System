@@ -1,4 +1,4 @@
-# MusicCore API reference (interface 1.6.0)
+# MusicCore API reference (interface 1.7.0)
 
 Everything a host app (FocusForest) uses comes from the package's entry point:
 
@@ -34,6 +34,7 @@ and report through events.
 | 1.2.0 | 4 | YouTube: sign-in, playlists, playback in the official player (`YouTubeDock`), matching to local files |
 | 1.3.0 | 5 | Nextcloud sync of playlists, favorites, play counts, settings; optional music-file upload/download |
 | 1.4.0 | 6 | Focus mode: session reports, rules per session type, `useFocusSession`, `focus` event |
+| 1.7.0 | – | Start tab: `home`, `mixTracks`, `playMix`; YouTube: `youtubeSearch`, `youtubeSetClient` (own Google client on desktop), `youtubeAppIdentity`; `YtStatus.canSetClient/customClient` |
 | 1.6.0 | – | Sync: copy all songs (`copyAll`, `fromOtherDevices`); other devices' players: `remoteDevices`, `remoteWatch`, `remoteCommand`, `remotePlayHere`, `remote` event |
 | 1.5.0 | – | Android: `importPhoneMusic`, `pickFolder` (system picker), `systemInsets`; phone layout; YouTube links without sign-in |
 
@@ -80,6 +81,16 @@ separately); `dispose()` stops listening.
 | `setFavorite(trackId, on)` | |
 | `coverUrl(trackId, large?)` | URL of the cached album art: a 256 px thumbnail, or up to 1000 px with `large` |
 
+### Start tab (1.7)
+
+| Method | Notes |
+|---|---|
+| `home(): Home` | Recently played, recently added (at most two per album), most played, `rediscover` (favourites and much-played songs not heard for 30 days), `mixes`, and `stats` for the last 7 days (time, plays, per day, streak, top artists of 30 days). Follows the device's time zone |
+| `mixTracks(id): number[]` | A mix's songs in play order: `daily`, `favorites`, `discover`, `artist:<name>` (with similar songs by genre), `genre:<name>`, `decade:<year>`. Random, but fixed for the local day |
+| `playMix(id, PlayOptions?)` | `mixTracks` + `playTracks`; resolves to the number of songs |
+
+Listening stats come from plays counted on this device since 0.13 (kept 400 days, never synced).
+
 ### Playlists
 
 `listPlaylists()`, `createPlaylist(name)`, `renamePlaylist(id, name)`, `deletePlaylist(id)`, `playlistItems(id)`
@@ -99,6 +110,10 @@ changed), `transcribeLyrics(trackId)` / `cancelTranscription()` (faster-whisper,
 data), `youtubeSync(force?)`, `youtubePlaylists()`, `youtubePlaylistTracks(id)`, `playYoutubePlaylist(id, startTrackId?,
 shuffle?)`, `youtubeMatchCandidates(trackId)`, `youtubeSetMatch(trackId, localTrackId | null)`,
 `youtubeAutoMatch(playlistId)`, `openExternal(url)` (YouTube and Google pages only).
+`youtubeSearch(query): YtVideo[]` (1.7, signed in; embeddable videos only; about 101 quota units),
+`youtubeSetClient(clientId | null, clientSecret?)` (1.7, desktop: the user's own Google client from their Cloud project,
+kept in the local library; changing it signs out), `youtubeAppIdentity()` (1.7, Android: package name and signing
+SHA-1 to register with Google).
 For the player host only: `youtubeReport`, `youtubeSetReady`. Scope: `youtube.readonly`. Videos play only in the official,
 visible embedded player.
 

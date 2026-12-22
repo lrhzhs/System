@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
+  AppIdentity,
   AlbumRow,
   ApiInfo,
   ArtistRow,
@@ -43,10 +44,11 @@ import type {
   YtPlaylistRow,
   YtReport,
   YtStatus,
+  YtVideo,
 } from "./types";
 
 /** Version of this interface. Major = breaking change; FocusForest checks it with `isCompatible`. */
-export const MUSICCORE_API_VERSION = "1.6.0";
+export const MUSICCORE_API_VERSION = "1.7.0";
 
 export function isCompatible(required: string, actual: string = MUSICCORE_API_VERSION): boolean {
   const [rMaj, rMin = 0] = required.split(".").map(Number);
@@ -299,6 +301,13 @@ export class MusicCore {
   // Videos play only in the official YouTube player (<YouTubeDock>); nothing is downloaded.
 
   youtubeStatus = () => call<YtStatus>("youtube_status");
+  /** Desktop: use your own Google client (Google Cloud project); `null` forgets it. */
+  youtubeSetClient = (clientId: string | null, clientSecret: string | null = null) =>
+    call<YtStatus>("youtube_set_client", { clientId, clientSecret });
+  /** Searches YouTube (signed in). About 1 % of the project's daily quota per search. */
+  youtubeSearch = (query: string) => call<YtVideo[]>("youtube_search", { query });
+  /** Android: package name and signing SHA-1 to register with Google. */
+  youtubeAppIdentity = () => call<AppIdentity>("youtube_app_identity");
   /** Opens Google's sign-in and waits for it (desktop: system browser, up to 5 minutes). */
   youtubeSignIn = () => call<YtStatus>("youtube_sign_in");
   youtubeCancelSignIn = () => call<void>("youtube_cancel_sign_in");

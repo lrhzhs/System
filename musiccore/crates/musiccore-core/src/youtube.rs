@@ -420,6 +420,25 @@ impl YouTube {
         Ok(out)
     }
 
+    /// Videos for a search, best match first. Only videos other sites may embed are kept
+    /// (MusicCore plays them in YouTube's embedded player).
+    pub fn search(&self, token: &str, query: &str, max: u32) -> Result<Vec<YtVideo>> {
+        let path = format!("search?part=snippet&type=video&videoEmbeddable=true&maxResults={}&q={}", max.clamp(1, 50), enc(query));
+        let v = self.get(token, &path)?;
+        let ids: Vec<String> = v["items"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|it| it["id"]["videoId"].as_str())
+            .filter(|id| is_video_id(id))
+            .map(str::to_string)
+            .collect();
+        let mut found = self.videos(token, &ids)?;
+        found.retain(|d| d.embeddable);
+        found.sort_by_key(|d| ids.iter().position(|i| *i == d.video_id).unwrap_or(usize::MAX));
+        Ok(found)
+    }
+
     /// Details (length, embeddable) for up to any number of videos, 50 per request.
     /// Videos that no longer exist are simply missing from the result.
     pub fn videos(&self, token: &str, ids: &[String]) -> Result<Vec<YtVideo>> {
