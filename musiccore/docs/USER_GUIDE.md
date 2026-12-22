@@ -15,6 +15,19 @@ German version: [BENUTZERHANDBUCH.md](BENUTZERHANDBUCH.md).
    **Scan now** (Settings → Music folders). Your files are never changed.
 3. Find your songs under **Songs**, **Albums** and **Artists**. The search box searches titles, artists and albums.
 
+## Home
+
+**Home** is the first page:
+
+- **Shuffle**, **Your daily mix** and the **Library** one tap away.
+- **Your mixes**, mixed fresh every day: *Your daily mix* (favourites, much-played and new songs; songs you just heard
+  less often), *Artist & similar* (the artist plus songs of the same genre), *Your favourites*, mixes by genre and decade
+  (e.g. "90s") and *Never played*. A mix stays the same for the whole day.
+- Rows **Recently played**, **Recently added**, **Most played** and **Rediscover** (favourites you haven't heard for
+  over a month). Tap to play; ⋮ (or right-click) opens the song menu.
+- **Your week**: listening time of the last 7 days compared with the week before, a bar per day (tap for the numbers),
+  how many days in a row you listened and your top artists. The stats count from version 0.13 on and stay on the device.
+
 ## Playing
 
 - Click a song to play it and the list around it. The bar at the bottom shows the song, playback position, shuffle, repeat and
@@ -69,13 +82,19 @@ Choosing one changes how MusicCore shows the song, not the file. It needs an Aco
 Share → Copy link) and tap **Play**. It plays in YouTube's official player, which stays visible; your music pauses.
 The last links are kept for 30 days.
 
-**Your own playlists** (sign-in):
+**Your own playlists and YouTube search** (sign-in):
 
+0. **Set up once** (about 10 minutes, free): Google only allows the sign-in through your own Google Cloud project. The
+   YouTube tab walks you through it (create a project, enable "YouTube Data API v3", publish the app, create a client).
+   On the PC you then enter the **client ID** and **client secret** in the YouTube tab. On the phone the guide (under
+   "Sign-in doesn't work?") shows the **package name** and the **SHA-1 fingerprint** to copy; nothing is entered in the app.
 1. **YouTube → Connect with Google** and sign in with Google. MusicCore asks only for read access to your YouTube account.
 2. Your playlists and liked videos appear. Videos play in YouTube's official player, which must stay visible
    (YouTube's rule). Nothing is downloaded.
 3. If you have a song as a file too, ⋯ → **Link to local file …** plays the file instead (better sound, works
    offline). **Find local files** does this for a whole playlist where the match is clear.
+4. **Search YouTube**: type, tap a result, and it plays in the YouTube player at the top. Each search uses about 1% of
+   your Google project's (free) daily quota.
 
 **Disconnect** revokes MusicCore's access at Google and deletes all YouTube data from the device. YouTube data
 that has not been used for 30 days is deleted automatically.
@@ -125,8 +144,8 @@ FocusForest plays its own relaxation sounds in breaks. Keep breaks on "Pause" if
 
 ## Phone layout
 
-On a phone (or a narrow window) the sections are at the bottom: Library (Songs, Albums, Artists), Playlists, YouTube and
-Queue; the gear at the top right opens Settings. MusicCore ignores Android's text size setting so the layout fits the
+On a phone (or a narrow window) the sections are at the bottom: Home, Library (Songs, Albums, Artists), Playlists,
+YouTube and Queue; the gear at the top right opens Settings. MusicCore ignores Android's text size setting so the layout fits the
 screen.
 
 ## Language and look
@@ -146,8 +165,9 @@ Keystore. Details: [PRIVACY.md](PRIVACY.md).
 | Songs missing after adding a folder | Wait for the scan to finish (progress in Settings), or press "Scan now". Only MP3, FLAC, M4A, OGG and WAV are read. |
 | Android finds no songs | Allow "Music and audio" access for the app in Android settings. |
 | No sound on Windows | Check the output device in Windows; MusicCore uses the default device. |
-| YouTube says "not set up in this build" or "not yet enabled for this app" | Sign-in needs the app registered with Google (see PACKAGING.md). Playing links works without it. |
-| YouTube asks to connect again after 7 days | The app is still in Google's test mode; the maintainer has to publish it. |
+| YouTube says "not yet enabled for this app" (phone) | The Android client in your Google project is missing or has a different package name/SHA-1 than the guide in the YouTube tab shows. Wait a few minutes after saving at Google. Playing links works without it. |
+| YouTube asks to connect again after 7 days | Your Google project is still in test mode: "Google Auth Platform → Audience" → "Publish app". |
+| Google shows "Google hasn't verified this app" | Normal for your own project: "Advanced" → "Go to MusicCore". |
 | Sync: "refused the user name or app password" | Create a new app password in Nextcloud; your normal password is not accepted. |
 | Sync: "Another device uses a newer MusicCore" | Update MusicCore on this device. |
 | Songs of the other device do not come | "Copy all songs" must be on on **both** devices; the other device uploads first (progress in its Settings → Sync). |
