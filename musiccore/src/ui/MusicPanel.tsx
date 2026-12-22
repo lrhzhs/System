@@ -7,6 +7,7 @@ import { MusicCtx, type Ctx } from "./context";
 import { usePlayer } from "./hooks";
 import { Icon, type IconName } from "./icons";
 import { DevicesView } from "./DevicesView";
+import { HomeView } from "./HomeView";
 import { IdentifyDialog } from "./IdentifyDialog";
 import { LibraryView, type LibraryMode } from "./LibraryView";
 import { LyricsView } from "./LyricsView";
@@ -34,7 +35,7 @@ export interface MusicPanelProps {
   youtubeDock?: boolean;
 }
 
-type Tab = LibraryMode | "playlists" | "youtube" | "queue" | "devices" | "settings";
+type Tab = "home" | LibraryMode | "playlists" | "youtube" | "queue" | "devices" | "settings";
 const LIB_TABS: { id: LibraryMode; key: TextKey }[] = [
   { id: "songs", key: "songs" },
   { id: "albums", key: "albums" },
@@ -42,10 +43,11 @@ const LIB_TABS: { id: LibraryMode; key: TextKey }[] = [
 ];
 /** Phone layout: bottom navigation. Settings sits in the top bar. */
 const PHONE_NAV: { id: Tab | "library"; key: TextKey; icon: IconName }[] = [
+  { id: "home", key: "home", icon: "home" },
   { id: "library", key: "library", icon: "library" },
   { id: "playlists", key: "playlists", icon: "playlist" },
   { id: "youtube", key: "youtube", icon: "youtube" },
-  { id: "queue", key: "queue", icon: "queue" },
+  { id: "queue", key: "navQueue", icon: "queue" },
 ];
 /** Below this width (px) the panel uses the phone layout. */
 const NARROW = 640;
@@ -66,6 +68,7 @@ function useNarrow(el: React.RefObject<HTMLElement | null>): boolean {
 const isLibTab = (t: Tab): t is LibraryMode => t === "songs" || t === "albums" || t === "artists";
 
 const TABS: { id: Tab; key: TextKey }[] = [
+  { id: "home", key: "home" },
   { id: "songs", key: "songs" },
   { id: "albums", key: "albums" },
   { id: "artists", key: "artists" },
@@ -84,7 +87,7 @@ export function MusicPanel({ client, lang: hostLang, className = "", youtubeDock
   const mc = useMemo(() => client ?? getMusicCore(), [client]);
   const [ownLang, setOwnLang] = useState<Lang>(getLanguage);
   const lang = hostLang ?? ownLang;
-  const [tab, setTab] = useState<Tab>("songs");
+  const [tab, setTab] = useState<Tab>("home");
   const [libTab, setLibTab] = useState<LibraryMode>("songs");
   const rootRef = useRef<HTMLDivElement>(null);
   const narrow = useNarrow(rootRef);
@@ -186,6 +189,7 @@ export function MusicPanel({ client, lang: hostLang, className = "", youtubeDock
                 </nav>
               )}
               <main className="mc-main">
+                {tab === "home" && <HomeView currentTrackId={currentId} onOpenLibrary={() => go(libTab)} />}
                 {(tab === "songs" || tab === "albums" || tab === "artists") && <LibraryView mode={tab} currentTrackId={currentId} />}
                 {tab === "playlists" && <PlaylistsView currentTrackId={currentId} />}
                 {tab === "youtube" && <YouTubeView currentTrackId={currentId} />}
