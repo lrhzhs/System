@@ -1594,6 +1594,11 @@
   background: linear-gradient(180deg, rgba(0, 0, 0, 0.3) 0%, rgba(0, 0, 0, 0.45) 55%, var(--mc-bg) 100%);
   pointer-events: none;
 }
+/* Cover colour: a wash of its hue behind everything (set by tintStyle). */
+.mc-np.tinted {
+  background: linear-gradient(180deg, var(--np-wash) 0%, var(--mc-bg) 85%);
+  transition: background 0.4s;
+}
 .mc-np-head,
 .mc-np-body {
   position: relative;

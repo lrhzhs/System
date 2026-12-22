@@ -8,6 +8,7 @@ import {
 import { coverUrl } from "../api/client";
 import type { Playlist, PlayerSnapshot, Repeat, Track } from "../api/types";
 import type { TextKey } from "../i18n";
+import { tintStyle, useCoverTint } from "./color";
 import { useAction, useMc, useT } from "./context";
 import { useDebounced } from "./hooks";
 import { Icon, type IconName } from "./icons";
@@ -194,6 +195,8 @@ export function NowPlayingView({
       ? safeThumb(track.youtube.thumb)
       : "";
   const sleep = useSleepLabel(snap);
+  // Buttons and background take the colour of the cover.
+  const tint = useCoverTint(track);
 
   const actions: Action[] = [
     {
@@ -267,16 +270,12 @@ export function NowPlayingView({
 
   return (
     <section
-      className="mc-np"
+      className={"mc-np" + (tint ? " tinted" : "")}
       aria-label={t("nowPlaying")}
-      style={
-        pull
-          ? {
-              transform: `translateY(${pull}px)`,
-              opacity: Math.max(0.4, 1 - pull / 500),
-            }
-          : undefined
-      }
+      style={{
+        ...tintStyle(tint),
+        ...(pull ? { transform: `translateY(${pull}px)`, opacity: Math.max(0.4, 1 - pull / 500) } : null),
+      }}
     >
       {bg && (
         <div
