@@ -33,7 +33,8 @@ German version: [BENUTZERHANDBUCH.md](BENUTZERHANDBUCH.md).
 - Click a song to play it and the list around it. The bar at the bottom shows the song, playback position, shuffle, repeat and
   volume.
 - **Now playing screen**: tap or click the song in the bar. It shows the cover large (if the file has one, or there is a
-  `cover.jpg` / `folder.jpg` in its folder), with previous, play/pause and next underneath, plus:
+  `cover.jpg` / `folder.jpg` in its folder), with **back 5 s**, previous, play/pause, next and **forward 5 s** underneath
+  (on the PC also the arrow keys ← →). At the top right, the **sleep timer** (moon; shows the time left). Plus:
   - **Repeat: Off / All songs / This song**. "All songs" starts the list or playlist again after the last song;
     "This song" plays the current one again and again.
   - buttons with a symbol and a word underneath: **Shuffle** (on/off), **Favorite**, **Playlist** (add the song to a
@@ -62,11 +63,12 @@ With sync on, a playlist can contain songs that are only on your other device; t
 ## Lyrics
 
 Open a song's lyrics from the ⋯ menu or the bar at the bottom. Synced lyrics scroll with the song; fullscreen
-mode is for reading along.
+mode is for reading along. At the top: **back 5 s**, play/pause and **forward 5 s**; tap a line to jump to it.
 
 Where they come from: the file itself, a `.lrc` file next to it, text you paste, and, if you allow it,
-**LRCLIB** (Settings → Lyrics → "Search lyrics online"; sends title, artist, album and length). If lyrics run early or late,
-use the offset buttons. Lyrics are copyrighted: MusicCore only shows them to you.
+**LRCLIB** (Settings → Lyrics → "Search lyrics online"; sends title, artist, album and length). If lyrics from the internet don't quite fit
+the recording (another version of the song), shift them with the **−** and **+** buttons at the bottom (0.25 s each);
+MusicCore remembers it for that song. Lyrics are copyrighted: MusicCore only shows them to you.
 
 On Windows, lyrics can also be **transcribed** from the audio with faster-whisper (install it separately and turn it on in
 Settings → Lyrics). It runs on your PC and takes a while.

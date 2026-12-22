@@ -44,3 +44,14 @@ describe("resyncState", () => {
     expect(seen).toEqual([1000, 9000]);
   });
 });
+
+describe("5-second jumps", () => {
+  it("land inside the song", async () => {
+    const { skipTarget } = await import("../src/ui/seek");
+    const s = { status: "paused", positionMs: 3000, positionAt: 0, track: { durationMs: 200000 } } as never;
+    expect(skipTarget(s, -5000, 0)).toBe(0);
+    expect(skipTarget(s, 5000, 0)).toBe(8000);
+    const end = { status: "playing", positionMs: 197000, positionAt: 1000, track: { durationMs: 200000 } } as never;
+    expect(skipTarget(end, 5000, 2000)).toBe(199500);
+  });
+});

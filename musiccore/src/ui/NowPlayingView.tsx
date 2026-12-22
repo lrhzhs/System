@@ -14,6 +14,7 @@ import { useDebounced, usePositionResync } from "./hooks";
 import { Icon, type IconName } from "./icons";
 import { useMenu } from "./Menu";
 import { SeekBar } from "./NowPlayingBar";
+import { arrowSkip, seekBy, SKIP_MS } from "./seek";
 import { EqSection, SleepSection } from "./SettingsView";
 import { swipeStyle, useSwipe, useSwipeEnabled } from "./swipe";
 import { SourceChips } from "./TrackRow";
@@ -161,6 +162,8 @@ export function NowPlayingView({
   const pull = Math.max(coverSwipe.y, infoSwipe.y, headSwipe.y, 0);
   const slide = { ...(track?.youtube ? infoSwipe : coverSwipe), y: 0 };
 
+  const snapRef = useRef(snap);
+  snapRef.current = snap;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // A menu or dialog on top handles its own keys.
@@ -171,6 +174,7 @@ export function NowPlayingView({
         else onClose();
         return;
       }
+      if (!sheet && arrowSkip(e, mc, snapRef.current)) return;
       const el = e.target as HTMLElement | null;
       if (
         e.key === " " &&
@@ -299,6 +303,15 @@ export function NowPlayingView({
         </button>
         <span className="mc-np-head-title">{t("nowPlaying")}</span>
         <button
+          className={"mc-icon-btn mc-np-sleep" + (snap?.sleep ? " on" : "")}
+          aria-label={t("sleepTimer")}
+          title={sleep ? `${t("sleepTimer")}: ${sleep}` : t("sleepTimer")}
+          onClick={() => setSheet("sleep")}
+        >
+          <Icon name="moon" size={22} />
+          {sleep && <span className="mc-np-sleep-left">{sleep}</span>}
+        </button>
+        <button
           className="mc-icon-btn"
           aria-label={t("devices")}
           title={t("devices")}
@@ -360,6 +373,15 @@ export function NowPlayingView({
 
           <div className="mc-np-controls">
             <button
+              className="mc-icon-btn mc-np-skip5"
+              aria-label={t("back5")}
+              title={t("back5")}
+              disabled={!track}
+              onClick={() => run(seekBy(mc, snap, -SKIP_MS))}
+            >
+              <Icon name="back5" size={28} />
+            </button>
+            <button
               className="mc-icon-btn mc-np-skip"
               aria-label={t("previous")}
               title={t("previous")}
@@ -385,6 +407,15 @@ export function NowPlayingView({
               onClick={() => run(mc.next())}
             >
               <Icon name="next" size={34} />
+            </button>
+            <button
+              className="mc-icon-btn mc-np-skip5"
+              aria-label={t("fwd5")}
+              title={t("fwd5")}
+              disabled={!track}
+              onClick={() => run(seekBy(mc, snap, SKIP_MS))}
+            >
+              <Icon name="fwd5" size={28} />
             </button>
           </div>
 

@@ -6,6 +6,7 @@ import { fmtTime } from "./format";
 import { useDebounced, usePosition } from "./hooks";
 import { Icon } from "./icons";
 import { swipeStyle, useSwipe, useSwipeEnabled } from "./swipe";
+import { seekBy, SKIP_MS } from "./seek";
 import { SourceChips } from "./TrackRow";
 
 const NEXT_REPEAT: Record<Repeat, Repeat> = { off: "all", all: "one", one: "off" };
@@ -98,6 +99,9 @@ export function NowPlayingBar({
           <button className={"mc-icon-btn" + (snap?.shuffle ? " on" : "")} aria-label={t("shuffle")} title={t("shuffle")} onClick={() => run(mc.setShuffle(!snap?.shuffle))}>
             <Icon name="shuffle" size={18} />
           </button>
+          <button className="mc-icon-btn mc-bar-skip5" aria-label={t("back5")} title={t("back5")} disabled={!track} onClick={() => run(seekBy(mc, snap, -SKIP_MS))}>
+            <Icon name="back5" size={20} />
+          </button>
           <button className="mc-icon-btn" aria-label={t("previous")} title={t("previous")} disabled={!snap?.queueLength} onClick={() => run(mc.previous())}>
             <Icon name="prev" />
           </button>
@@ -106,6 +110,9 @@ export function NowPlayingBar({
           </button>
           <button className="mc-icon-btn" aria-label={t("next")} title={t("next")} disabled={!snap?.queueLength} onClick={() => run(mc.next())}>
             <Icon name="next" />
+          </button>
+          <button className="mc-icon-btn mc-bar-skip5" aria-label={t("fwd5")} title={t("fwd5")} disabled={!track} onClick={() => run(seekBy(mc, snap, SKIP_MS))}>
+            <Icon name="fwd5" size={20} />
           </button>
           <button
             className={"mc-icon-btn" + (repeat !== "off" ? " on" : "")}

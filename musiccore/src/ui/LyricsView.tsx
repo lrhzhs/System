@@ -2,8 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, 
 import { coverUrl, currentPosition } from "../api/client";
 import type { LyricLine, Lyrics, LyricsSettingsView, LyricsSource, PlayerSnapshot, Track } from "../api/types";
 import type { TextKey } from "../i18n";
-import { useMc, useT } from "./context";
+import { useAction, useMc, useT } from "./context";
 import { usePositionResync } from "./hooks";
+import { arrowSkip, seekBy, SKIP_MS } from "./seek";
 import { Icon } from "./icons";
 import { safeThumb } from "./yt";
 import { IdentifyDialog } from "./IdentifyDialog";
@@ -65,6 +66,10 @@ export function LyricsView({ snap, onClose }: { snap: PlayerSnapshot | null; onC
   const { mc, toast } = useMc();
   // Lyrics must follow the sound exactly: check the real position regularly.
   usePositionResync(mc, snap);
+  const act = useAction();
+  const snapRef = useRef(snap);
+  snapRef.current = snap;
+  const playing = snap?.status === "playing";
   const track = snap?.track ?? null;
   const [lyrics, setLyrics] = useState<Lyrics | null>(null);
   const [busy, setBusy] = useState<Busy>("load");
@@ -131,6 +136,7 @@ export function LyricsView({ snap, onClose }: { snap: PlayerSnapshot | null; onC
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !document.fullscreenElement && !identify) onClose();
+      else if (!identify) arrowSkip(e, mc, snapRef.current);
     };
     const fs = () => setFull(!!document.fullscreenElement && document.fullscreenElement === root.current?.closest(".mc"));
     window.addEventListener("keydown", k);
@@ -206,6 +212,23 @@ export function LyricsView({ snap, onClose }: { snap: PlayerSnapshot | null; onC
         ) : (
           lyrics && <span className="mc-chip">{t(SOURCE_KEY[lyrics.source])}</span>
         )}
+        <div className="mc-lyrics-play">
+          <button className="mc-icon-btn" disabled={!track} onClick={() => act(seekBy(mc, snap, -SKIP_MS))} aria-label={t("back5")} title={t("back5")}>
+            <Icon name="back5" size={22} />
+          </button>
+          <button
+            className="mc-icon-btn"
+            disabled={!snap?.queueLength}
+            onClick={() => act(mc.toggle())}
+            aria-label={playing ? t("pause") : t("play")}
+            title={playing ? t("pause") : t("play")}
+          >
+            <Icon name={playing ? "pause" : "play"} size={22} />
+          </button>
+          <button className="mc-icon-btn" disabled={!track} onClick={() => act(seekBy(mc, snap, SKIP_MS))} aria-label={t("fwd5")} title={t("fwd5")}>
+            <Icon name="fwd5" size={22} />
+          </button>
+        </div>
         <button className="mc-icon-btn" onClick={toggleFull} aria-label={t("fullscreen")} title={t("fullscreen")}>
           <Icon name={full ? "fullscreenExit" : "fullscreen"} />
         </button>

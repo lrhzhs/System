@@ -35,7 +35,8 @@ English version: [USER_GUIDE.md](USER_GUIDE.md).
 - Ein Klick auf einen Titel spielt ihn und die Liste drumherum. Die Leiste unten zeigt den Titel, die Position,
   Zufallswiedergabe, Wiederholen und die Lautstärke.
 - **Wiedergabe-Bildschirm**: Tippe oder klicke unten auf den Titel. Er zeigt das Cover groß (wenn die Datei eins hat
-  oder im Ordner eine `cover.jpg` / `folder.jpg` liegt), darunter Zurück, Abspielen/Pause und Weiter. Dazu:
+  oder im Ordner eine `cover.jpg` / `folder.jpg` liegt), darunter **5 s zurück**, Zurück, Abspielen/Pause, Weiter und
+  **5 s vor** (am PC auch mit den Pfeiltasten ← →). Oben rechts der **Schlaf-Timer** (Mond; zeigt die Restzeit). Dazu:
   - **Wiederholen: Aus / Alle Titel / Diesen Titel**. „Alle Titel“ fängt nach dem letzten Titel der Liste oder
     Playlist wieder von vorn an, „Diesen Titel“ spielt den aktuellen immer wieder.
   - Knöpfe mit Symbol und Wort darunter: **Zufällig** (an/aus), **Favorit**, **Playlist** (Titel zu einer Playlist
@@ -66,11 +67,12 @@ erscheinen ausgegraut (siehe „Synchronisierung“).
 ## Songtexte
 
 Den Songtext öffnest du über das ⋯-Menü oder die Leiste unten. Synchronisierte Texte laufen mit; im Vollbild lässt sich
-gut mitlesen.
+gut mitlesen. Oben stehen **5 s zurück**, Abspielen/Pause und **5 s vor**; eine Zeile antippen springt zu ihr.
 
 Quellen: die Datei selbst, eine `.lrc`-Datei daneben, eingefügter Text und, wenn du es erlaubst, **LRCLIB**
-(Einstellungen → Songtexte → „Songtexte online suchen“; sendet Titel, Interpret, Album und Länge). Läuft der Text zu früh
-oder zu spät, korrigierst du es mit den Versatz-Tasten. Songtexte sind urheberrechtlich geschützt: MusicCore zeigt sie
+(Einstellungen → Songtexte → „Songtexte online suchen“; sendet Titel, Interpret, Album und Länge). Passt ein Text aus dem
+Internet nicht genau zur Aufnahme (andere Version des Lieds), verschiebst du ihn mit den Tasten **−** und **+** unten
+(je 0,25 s); MusicCore merkt sich das für diesen Titel. Songtexte sind urheberrechtlich geschützt: MusicCore zeigt sie
 nur dir.
 
 Unter Windows kann ein Songtext auch aus dem Ton **transkribiert** werden, mit faster-whisper (separat installieren

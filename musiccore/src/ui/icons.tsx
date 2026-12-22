@@ -42,6 +42,22 @@ const P: Record<string, ReactElement> = {
   playlistAdd: <path d="M3 5h13v2H3zm0 4h13v2H3zm0 4h9v2H3zm14 0v-3h2v3h3v2h-3v3h-2v-3h-3v-2z" />,
   swipe: <path d="M9 3a2 2 0 012 2v6.3l5.6 1.1a2 2 0 011.6 2.2l-.7 5.4A2 2 0 0115.5 22H10a2 2 0 01-1.6-.8l-4-5.3 1.5-1.4L8 16V5a2 2 0 011-2zM2 6l3-3v2h-.5v2H5v2zm20 0l-3 3V7h-1.5V5H19V3z" />,
   home: <path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z" />,
+  back5: (
+    <>
+      <path d="M12 4V1L7 5l5 4V6a7 7 0 11-7 7H3a9 9 0 109-9z" />
+      <text x="12" y="16.6" textAnchor="middle" fontSize="8" fontWeight="700" fontFamily="system-ui, sans-serif">
+        5
+      </text>
+    </>
+  ),
+  fwd5: (
+    <>
+      <path d="M12 4V1l5 4-5 4V6a7 7 0 107 7h2a9 9 0 11-9-9z" />
+      <text x="12" y="16.6" textAnchor="middle" fontSize="8" fontWeight="700" fontFamily="system-ui, sans-serif">
+        5
+      </text>
+    </>
+  ),
   close: <path d="M18.3 5.7L12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7l1.4-1.4 6.3 6.3 6.3-6.3z" />,
 };
 

@@ -2517,3 +2517,49 @@
   align-self: flex-start;
   margin-top: 4px;
 }
+
+/* ------------------------------------------- 5-second jumps, sleep button */
+.mc .mc-np-skip5 {
+  width: 48px;
+  height: 48px;
+  color: color-mix(in srgb, var(--mc-text) 85%, transparent);
+}
+.mc .mc-np-skip5:hover:not(:disabled) {
+  color: var(--mc-text);
+}
+.mc-np-sleep {
+  position: relative;
+  width: auto !important;
+  min-width: 40px;
+  gap: 4px;
+  padding: 0 6px;
+}
+.mc-np-sleep.on {
+  color: var(--mc-accent);
+}
+.mc-np-sleep-left {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mc-lyrics-play {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.mc-phone .mc-np-controls {
+  gap: 6px;
+}
+.mc-phone .mc-np-skip5 {
+  width: 42px;
+  height: 42px;
+}
+.mc-phone .mc-np-skip {
+  width: 48px;
+  height: 48px;
+}
+@media (max-width: 640px) {
+  .mc-bar-skip5 {
+    display: none;
+  }
+}
