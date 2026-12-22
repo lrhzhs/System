@@ -9,7 +9,7 @@ const EQ_PRESETS = {gym: ['Full gym', EQUIPMENT], home: ['Home: dumbbells + band
 
 function openSettings(tab = 'profile') {
   const p = S.profile, st = S.settings, g = goals();
-  const tabs = [['profile', 'PROFILE'], ['training', 'TRAINING'], ['fuel', 'TARGETS'], ['quests', 'QUESTS'], ['data', 'DATA']];
+  const tabs = [['profile', 'PROFILE'], ['training', 'TRAINING'], ['fuel', 'TARGETS'], ['quests', 'QUESTS'], ['links', '🌲 LINKS'], ['data', 'DATA']];
   openModal(`${mhead('⚙ Settings')}<div class="subtabs">${tabs.map(([k, n]) => `<button data-st="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}</div><div id="stBody"></div>`);
   $$('[data-st]').forEach(b => b.onclick = () => openSettings(b.dataset.st));
   const B = $('#stBody');
@@ -62,6 +62,8 @@ function openSettings(tab = 'profile') {
         <label>Water ml / day (auto ${g.auto.water || '—'})<input class="f" id="gw" type="number" value="${S.goals.water || ''}" placeholder="${g.water}"></label></div>
       ${!latestWeight() ? '<div class="sm mt" style="color:var(--gold)">Log your bodyweight on Home to get personal targets.</div>' : ''}`;
     bind('#gk', e => S.goals.kcal = +e.value || 0); bind('#gp', e => S.goals.prot = +e.value || 0); bind('#gw', e => S.goals.water = +e.value || 0);
+  } else if (tab === 'links') {
+    renderForestSettings(B);
   } else if (tab === 'quests') {
     const draw = () => {
       B.innerHTML = `<div class="sm dim">Built-in quests (training, water, protein, bodyweight, check-in) complete themselves. Add your own daily habits here — you tick them on Home.</div>
@@ -80,7 +82,7 @@ function openSettings(tab = 'profile') {
       <div class="row mt"><label class="btn" style="display:inline-flex;align-items:center">Import backup<input type="file" id="impF" accept=".json,application/json" hidden></label></div>
       <div class="row mt"><button class="btn sm" id="reOnb">Run setup again</button><button class="btn sm warn" id="resetAll">Reset everything</button></div>
       <div class="dim sm mt">Exercise photos and instructions: <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">free-exercise-db</a> (public domain). Progress photos are not included in backups.</div>
-      <div class="dim sm mono mt">THE SYSTEM — Training v2.0 · ${EX.length} exercises · ${S.sessions.length} sessions</div>`;
+      <div class="dim sm mono mt">THE SYSTEM — Training v2.1 · ${EX.length} exercises · ${S.sessions.length} sessions</div>`;
     $('#expJ', B).onclick = () => Native.shareFile('training-backup-' + todayKey() + '.json', JSON.stringify(S, null, 1)).catch(e => { if (!/cancel/i.test(e && e.message)) toast('EXPORT FAILED'); });
     $('#expC', B).onclick = () => {
       const rows = [['date', 'session', 'exercise', 'set_type', 'reps_or_time', 'weight_or_km', 'unit', 'rpe', 'record']];

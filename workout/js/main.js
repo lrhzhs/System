@@ -30,8 +30,9 @@ if (PL.App) PL.App.addListener('backButton', () => {
   else PL.App.minimizeApp();
 });
 /* coming back to the app: refresh colours, quests and timers */
-if (PL.App) PL.App.addListener('resume', () => { REV++; render(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { REV++; if (!modalOpen()) render(); if (S.active) Native.keepAwake(true); } });
+if (PL.App) PL.App.addListener('resume', () => { REV++; render(); FF.sync(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { REV++; if (!modalOpen()) render(); if (S.active) Native.keepAwake(true); FF.sync(); } });
+setInterval(() => { if (!document.hidden) FF.sync(); }, 5 * 60e3);
 
 setInterval(tick, 500);
 setInterval(() => { REV++; if (!modalOpen() && ['home', 'body'].includes(VIEW) && !document.activeElement.matches('input,textarea,select')) render(); }, 60e3);
@@ -43,6 +44,7 @@ fetch('exercises.json').then(r => r.json()).then(d => {
   REV++; go(S.active ? 'train' : 'home');
   if (!S.profile.onboarded) openOnboarding();
   Native.scheduleReminders();
+  FF.sync();
 }).catch(err => { console.error(err); $('#v-home').innerHTML = '<div class="empty">Could not load the exercise library. Check your connection and reload.</div>'; });
 
 if (!NATIVE && 'serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});

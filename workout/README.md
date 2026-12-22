@@ -1,4 +1,4 @@
-# THE SYSTEM — Training (v2.0)
+# THE SYSTEM — Training (v2.1)
 
 All-in-one training app in THE SYSTEM style. Static files, works offline, also ships as an
 Android app (`apk/`, built from `android/`).
@@ -26,6 +26,28 @@ Android app (`apk/`, built from `android/`).
 - **⚙ Settings** — profile and goal, equipment, units, rest, recovery speed, sounds,
   vibration, keep screen on, training reminders (Android), nutrition targets, your own
   daily quests, JSON backup, CSV export, import, reset.
+
+## FocusForest link (Settings → 🌲 Links)
+
+FocusForest syncs to Nextcloud as `focusforest-sync.json` (plus `focusforest-session.json` for the
+running timer). Training reads those two files with the same Nextcloud address, user and app
+password — read-only, it never writes to FocusForest's data. On start, on resume and every
+5 minutes while open (`js/forest.js`):
+
+- finished focus rounds (kind `focus`, ≥ 5 min, newer than the chosen import window) whose task
+  matches FocusForest's own STR rule (gym, training, workout, laufen, yoga …) or your extra words
+  become sessions with the real start and duration;
+- the task name is matched to one of your workouts, else to the workout planned that day: its sets
+  are filled from your last numbers and flagged `est` — they count for fatigue, XP and streaks but
+  not for records or next targets until you confirm them in Progress → History;
+- running, cycling, walking, rowing, rope, boxing, stairs tasks become one cardio entry with the
+  real minutes;
+- a round that overlaps a session logged in Training (±10 min) links to it instead of duplicating;
+- a workout timer running in FocusForest is shown on Home with **Log sets**, which starts the
+  session at the timer's start time.
+
+The Android app uses native HTTP (no CORS). In a browser the Nextcloud server would have to allow
+CORS, which it does not by default.
 
 ## Models
 

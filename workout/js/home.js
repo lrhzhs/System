@@ -12,6 +12,7 @@ RENDER.home = function renderHome() {
   const bwToday = S.body.find(b => b.d === k && b.w);
   const trend = lastBw.length > 1 ? +lastBw[lastBw.length - 1].w - +lastBw[Math.max(0, lastBw.length - 8)].w : 0;
   const fresh = ANATOMY.ALL.filter(m => F[m] < 15).length;
+  const ffRun = FF.running();
   const hour = new Date().getHours(), hi = hour < 5 ? 'Late night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
   $('#v-home').innerHTML = `<div class="home-grid"><div class="col">
@@ -38,6 +39,10 @@ RENDER.home = function renderHome() {
           : `<h3>${Object.keys(S.schedule).some(d => S.schedule[d]) ? 'Rest day' : 'Free day'}</h3><div class="sm dim">${fresh} of 17 muscle groups are ready${ready < 50 ? ' — take it easy.' : '.'}</div>
               <div class="row mt"><button class="btn pri" id="hGen">Generate workout</button></div>`}
         </div></div>
+      ${ffRun ? `<div class="box2" style="border-color:#2ecc71;margin-top:10px"><div class="row" style="flex-wrap:nowrap"><span style="font-size:22px">🌲</span>
+          <div class="grow" style="min-width:0"><b>${esc(ffRun.task)}</b><div class="sm dim">Running in FocusForest${ffRun.paused ? ' · paused' : ''} · <span class="mono" style="color:#fff">${Math.floor(ffRun.ms / 60e3)} min</span></div></div>
+          ${S.active ? '' : '<button class="btn sm pri" id="ffLog">Log sets</button>'}</div></div>` : ''}
+      ${S.ff.on ? `<div class="sm dim mt">🌲 FocusForest ${S.ff.err ? `<span class="down">⚠ ${esc(S.ff.err)}</span>` : `linked · synced ${S.ff.last ? ago(S.ff.last) : '…'}`}</div>` : ''}
       ${c ? `<div class="sm dim mt">Check-in: slept ${c.sleep} h · energy ${c.energy}/5 · soreness ${c.sore}/5 <a href="#" id="redoCheck">edit</a></div>`
         : `<details class="box2 checkin" open><summary>DAILY CHECK-IN</summary>
           <label>Sleep last night: <b id="slv">7.5</b> h</label><input type="range" id="sl" min="3" max="11" step=".5" value="7.5">
@@ -89,6 +94,10 @@ RENDER.home = function renderHome() {
   // events
   const hs = $('#hStart'); if (hs) hs.onclick = () => startSession(plan.id);
   const hg = $('#hGen'); if (hg) hg.onclick = () => openGenerator();
+  const fl = $('#ffLog'); if (fl) fl.onclick = () => {   // log sets for the workout that runs in FocusForest
+    const w = FF.matchWorkout(ffRun.task, ffRun.startedAt);
+    startSession(w ? w.id : null, []); if (S.active) { S.active.start = ffRun.startedAt; if (!w) S.active.name = ffRun.task; save(); render(); }
+  };
   if (!c) {
     [['sl', 'slv'], ['en', 'env'], ['so', 'sov']].forEach(([a, b]) => $('#' + a).oninput = e => $('#' + b).textContent = e.target.value);
     $('#saveCheck').onclick = () => { S.checkins[k] = {sleep: +$('#sl').value, energy: +$('#en').value, sore: +$('#so').value}; save(); Native.vibrate(); toast('CHECK-IN SAVED · +10 XP'); render(); };

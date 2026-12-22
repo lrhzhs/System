@@ -24,13 +24,14 @@ function fmtH(h) {
   return (h / 24).toFixed(1) + ' days';
 }
 const fmtNum = n => Math.round(n).toLocaleString();
+const ago = t => { const h = (Date.now() - t) / H; return h < 1 / 60 ? 'just now' : fmtH(h) + ' ago'; };
 const LEVEL = {b: 'beginner', i: 'intermediate', e: 'expert'};
 
 /* ---------------- exercise library ---------------- */
 const IMG = 'img/';
 const IMG_REMOTE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
 let EX = [], EXM = {};
-const POPULAR = new Map(('Barbell_Bench_Press_-_Medium_Grip Incline_Dumbbell_Press Dumbbell_Bench_Press Pushups Dips_-_Chest_Version Dumbbell_Flyes Cable_Crossover Butterfly Barbell_Incline_Bench_Press_-_Medium_Grip Pullups Chin-Up Wide-Grip_Lat_Pulldown Close-Grip_Front_Lat_Pulldown Bent_Over_Barbell_Row One-Arm_Dumbbell_Row Seated_Cable_Rows T-Bar_Row_with_Handle Barbell_Deadlift Romanian_Deadlift Hyperextensions_Back_Extensions Good_Morning Barbell_Squat Front_Barbell_Squat Leg_Press Leg_Extensions Dumbbell_Lunges Barbell_Walking_Lunge Goblet_Squat Bodyweight_Squat Lying_Leg_Curls Seated_Leg_Curl Barbell_Hip_Thrust Barbell_Glute_Bridge Butt_Lift_Bridge Glute_Kickback Standing_Calf_Raises Seated_Calf_Raise Dumbbell_Shoulder_Press Barbell_Shoulder_Press Standing_Military_Press Arnold_Dumbbell_Press Side_Lateral_Raise Front_Dumbbell_Raise Face_Pull Reverse_Flyes Upright_Barbell_Row Barbell_Shrug Dumbbell_Shrug Barbell_Curl Dumbbell_Bicep_Curl Hammer_Curls Preacher_Curl Concentration_Curls Triceps_Pushdown Triceps_Pushdown_-_Rope_Attachment Close-Grip_Barbell_Bench_Press EZ-Bar_Skullcrusher Dips_-_Triceps_Version Standing_Dumbbell_Triceps_Extension Bench_Dips Plank Crunches Hanging_Leg_Raise Russian_Twist Cable_Crunch Ab_Roller Mountain_Climbers Side_Bridge Palms-Up_Barbell_Wrist_Curl_Over_A_Bench Palms-Down_Wrist_Curl_Over_A_Bench Farmers_Walk Thigh_Adductor Cable_Hip_Adduction Thigh_Abductor Band_Hip_Adductions Lying_Face_Down_Plate_Neck_Resistance Isometric_Neck_Exercise_-_Front_And_Back Isometric_Neck_Exercise_-_Sides Running,_Treadmill Bicycling,_Stationary Rowing,_Stationary Jogging,_Treadmill Elliptical_Trainer Rope_Jumping Stairmaster Walking,_Treadmill').split(' ').map((id, i) => [id, i]));
+const POPULAR = new Map(('Barbell_Bench_Press_-_Medium_Grip Incline_Dumbbell_Press Dumbbell_Bench_Press Pushups Dips_-_Chest_Version Dumbbell_Flyes Cable_Crossover Butterfly Barbell_Incline_Bench_Press_-_Medium_Grip Pullups Chin-Up Wide-Grip_Lat_Pulldown Close-Grip_Front_Lat_Pulldown Bent_Over_Barbell_Row One-Arm_Dumbbell_Row Seated_Cable_Rows T-Bar_Row_with_Handle Barbell_Deadlift Romanian_Deadlift Hyperextensions_Back_Extensions Good_Morning Barbell_Squat Front_Barbell_Squat Leg_Press Leg_Extensions Dumbbell_Lunges Barbell_Walking_Lunge Goblet_Squat Bodyweight_Squat Lying_Leg_Curls Seated_Leg_Curl Barbell_Hip_Thrust Barbell_Glute_Bridge Butt_Lift_Bridge Glute_Kickback Standing_Calf_Raises Seated_Calf_Raise Dumbbell_Shoulder_Press Barbell_Shoulder_Press Standing_Military_Press Arnold_Dumbbell_Press Side_Lateral_Raise Front_Dumbbell_Raise Face_Pull Reverse_Flyes Upright_Barbell_Row Barbell_Shrug Dumbbell_Shrug Barbell_Curl Dumbbell_Bicep_Curl Hammer_Curls Preacher_Curl Concentration_Curls Triceps_Pushdown Triceps_Pushdown_-_Rope_Attachment Close-Grip_Barbell_Bench_Press EZ-Bar_Skullcrusher Dips_-_Triceps_Version Standing_Dumbbell_Triceps_Extension Bench_Dips Plank Crunches Hanging_Leg_Raise Russian_Twist Cable_Crunch Ab_Roller Mountain_Climbers Side_Bridge Palms-Up_Barbell_Wrist_Curl_Over_A_Bench Palms-Down_Wrist_Curl_Over_A_Bench Farmers_Walk Thigh_Adductor Cable_Hip_Adduction Thigh_Abductor Band_Hip_Adductions Lying_Face_Down_Plate_Neck_Resistance Isometric_Neck_Exercise_-_Front_And_Back Isometric_Neck_Exercise_-_Sides Running_Treadmill Bicycling_Stationary Rowing_Stationary Jogging_Treadmill Elliptical_Trainer Rope_Jumping Stairmaster Walking_Treadmill Bicycling Trail_Running_Walking').split(' ').map((id, i) => [id, i]));
 const popRank = e => POPULAR.has(e.id) ? -100 + POPULAR.get(e.id) / 100 : 0;
 const allEx = () => EX.concat(S.custom);
 const ex = id => EXM[id] || S.custom.find(c => c.id === id);
@@ -68,6 +69,7 @@ function blank() {
     quests: {},                                    // date -> [custom quest ids done]
     myQuests: [{id: 'q_walk', n: 'Walk 8,000 steps', xp: 15}],
     favs: [], photos: [], seenAch: [], lastLevel: 1,
+    ff: {on: false, url: '', user: '', pass: '', words: '', since: 0, imported: {}, last: 0, err: ''},   // FocusForest link
   };
 }
 function migrate(s) {
@@ -78,6 +80,7 @@ function migrate(s) {
   out.settings.remind = Object.assign(blank().settings.remind, (s.settings || {}).remind || {});
   out.profile = Object.assign(b.profile, s.profile || {});
   out.goals = Object.assign(b.goals, s.goals || {});
+  out.ff = Object.assign(b.ff, s.ff || {});
   if (!s.v) {            // v1 → v2: existing users keep everything; mark sets as working sets
     out.sessions.forEach(x => x.sets.forEach(st => { if (st.warm === undefined) st.warm = false; }));
     out.seenAch = null;  // award silently on first run instead of a burst of toasts
@@ -191,7 +194,7 @@ function weekSets(now = Date.now()) {
 const records = memo(() => {
   const R = {};
   allSets(false).forEach(x => {
-    const e = ex(x.ex); if (!e || x.warm) return;
+    const e = ex(x.ex); if (!e || x.warm || x.est) return;
     const r = R[x.ex] = R[x.ex] || {e1rm: 0, w: 0, wReps: 0, reps: 0, dist: 0, dur: 0, n: 0, last: 0, hist: []};
     r.n++; r.last = Math.max(r.last, x.t);
     const k = kindOf(e);
@@ -207,7 +210,7 @@ const records = memo(() => {
   // per-session best e1RM for charts
   S.sessions.forEach(s => {
     const best = {};
-    s.sets.forEach(x => { if (!x.done || x.warm) return; const e = ex(x.ex); if (!e) return;
+    s.sets.forEach(x => { if (!x.done || x.warm || x.est) return; const e = ex(x.ex); if (!e) return;
       const k = kindOf(e), v = k === 'reps' ? (e1rm(x) || +x.reps || 0) : k === 'time' ? +x.reps || 0 : +x.w || +x.reps || 0;
       best[x.ex] = Math.max(best[x.ex] || 0, v); });
     Object.entries(best).forEach(([id, v]) => R[id] && R[id].hist.push({t: s.start, v}));
@@ -216,11 +219,11 @@ const records = memo(() => {
 });
 /* is this freshly-ticked set a personal record? compares with everything before it */
 function checkPR(x) {
-  const e = ex(x.ex); if (!e || x.warm) return null;
+  const e = ex(x.ex); if (!e || x.warm || x.est) return null;
   const k = kindOf(e);
   let prev = {e1rm: 0, w: 0, reps: 0, n: 0};
   allSets().forEach(o => {
-    if (o.ex !== x.ex || o === x || o.warm || o.t > x.t) return;
+    if (o.ex !== x.ex || o === x || o.warm || o.est || o.t > x.t) return;
     prev.n++; prev.e1rm = Math.max(prev.e1rm, e1rm(o)); prev.w = Math.max(prev.w, +o.w || 0); prev.reps = Math.max(prev.reps, +o.reps || 0);
   });
   if (!prev.n) return null;                        // first time: baseline, not a record
@@ -234,7 +237,7 @@ function checkPR(x) {
 function recomputePRs() {
   const best = {};
   allSets(false).forEach(x => {
-    const e = ex(x.ex); x.pr = false; if (!e || x.warm) return;
+    const e = ex(x.ex); x.pr = false; if (!e || x.warm || x.est) return;
     const k = kindOf(e), b = best[x.ex];
     if (b) {
       if (k === 'reps' && +x.w > 0) x.pr = +x.w > b.w || e1rm(x) > b.e1rm + .01;
@@ -248,7 +251,7 @@ function recomputePRs() {
 function lastPerformance(id, beforeT = Infinity) {
   for (let i = S.sessions.length - 1; i >= 0; i--) {
     const s = S.sessions[i]; if (s.start >= beforeT) continue;
-    const xs = s.sets.filter(x => x.ex === id && x.done && !x.warm);
+    const xs = s.sets.filter(x => x.ex === id && x.done && !x.warm && !x.est);
     if (xs.length) return {t: s.start, sets: xs};
   }
   return null;

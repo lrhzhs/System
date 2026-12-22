@@ -146,10 +146,12 @@ function pHistory(el) {
     const p = [...new Set(s.sets.flatMap(x => ex(x.ex)?.p || []))], sec = [...new Set(s.sets.flatMap(x => ex(x.ex)?.s || []))].filter(m => !p.includes(m));
     const prs = s.sets.filter(x => x.pr).length;
     return `<div class="hitem">${miniMap(p, sec)}<div class="grow" style="min-width:0">
-      <h4>${esc(s.name)} ${s.feel ? ['😫', '😕', '🙂', '💪', '🔥'][s.feel - 1] : ''}</h4>
+      <h4>${esc(s.name)} ${s.feel ? ['😫', '😕', '🙂', '💪', '🔥'][s.feel - 1] : ''}${s.ff ? ' <span class="tag" style="background:rgba(46,204,113,.15);color:#6fd3a0">🌲 FocusForest</span>' : ''}</h4>
       <div class="sm dim">${new Date(s.start).toLocaleString([], {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}
         · ${Math.max(1, Math.round(((s.end || s.start) - s.start) / 60e3))} min · ${s.sets.filter(x => !x.warm).length} sets · ${fmtNum(sessVolume(s))} ${u}${prs ? ` · <span style="color:var(--gold)">${prs} ★</span>` : ''}</div>
       ${s.note ? `<div class="sm" style="margin-top:3px">“${esc(s.note)}”</div>` : ''}
+      ${s.est ? '<div class="sm" style="color:var(--gold);margin-top:3px">Sets estimated from your plan — tap View / edit to enter what you really did.</div>' : ''}
+      ${s.source === 'focusforest' && !s.sets.length ? `<div class="sm dim" style="margin-top:3px">Time only (“${esc(s.ff.task)}”). Add exercises with View / edit, or name the FocusForest task like one of your workouts.</div>` : ''}
       <div class="row mt"><button class="btn sm" data-edits="${s.id}">View / edit</button><button class="btn sm" data-again="${s.id}">Repeat</button></div></div></div>`;
   }).join('') : '<div class="empty">No sessions logged yet.</div>'}</div>`;
   $$('[data-edits]').forEach(b => b.onclick = () => editSession(b.dataset.edits));
@@ -181,6 +183,7 @@ function editSession(id) {
     const t = new Date($('#est').value).getTime();
     if (t && t !== s.start) { const d = t - s.start; s.start = t; s.sets.forEach(x => x.t += d); }
     s.end = s.start + Math.max(1, +$('#esm').value || 1) * 60e3; s.name = $('#esn').value || s.name; s.note = $('#esnote').value.trim();
+    if (s.est) { s.sets.forEach(x => delete x.est); delete s.est; }   // the numbers are now confirmed
     S.sessions.sort((a, b) => a.start - b.start);
     // recompute record flags in time order
     recomputePRs();
