@@ -41,7 +41,6 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
-import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -80,8 +79,8 @@ import dev.cascade.launcher.data.MAX_HABITS
 import dev.cascade.launcher.data.dayStreak
 import dev.cascade.launcher.data.frogIndex
 import dev.cascade.launcher.data.taskWeek
-import kotlinx.coroutines.delay
 import java.time.LocalDate
+import kotlinx.coroutines.delay
 
 /** Something that was just removed and can be brought back for a few seconds. */
 private class Undo(val text: String, val restore: () -> Unit)
@@ -451,7 +450,7 @@ private fun InlineEditor(text: String, modifier: Modifier, onFinish: (String) ->
         value = value,
         onValueChange = { if (it.text.length <= 80) value = it },
         singleLine = true,
-        textStyle = TextStyle(color = Ink, fontSize = 17.sp),
+        textStyle = TextStyle(color = Ink, fontSize = 17.sp).themed(),
         cursorBrush = SolidColor(Accent),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { finish() }),

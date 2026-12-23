@@ -2,58 +2,61 @@ package dev.cascade.launcher.ui
 
 import android.content.ComponentName
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.os.Process
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.compose.foundation.pager.rememberPagerState
-import dev.cascade.launcher.data.AppTheme
-import dev.cascade.launcher.data.IconStyle
-import dev.cascade.launcher.data.TextSize
-import dev.cascade.launcher.data.Scene
-import dev.cascade.launcher.data.Goal
-import dev.cascade.launcher.data.Habit
-import dev.cascade.launcher.data.FocusPreset
-import dev.cascade.launcher.data.FocusSession
-import dev.cascade.launcher.data.WidgetSlot
-import dev.cascade.launcher.scene.STILL_TIME
-import org.junit.Assume
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import dev.cascade.launcher.data.DigestData
-import dev.cascade.launcher.data.DigestItem
-import dev.cascade.launcher.data.LauncherSettings
-import dev.cascade.launcher.data.NotificationMode
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.RectF
-import android.graphics.Typeface
-import android.graphics.ColorFilter
-import android.graphics.PixelFormat
-import android.graphics.drawable.Drawable
-import dev.cascade.launcher.data.IconRenderer
-import android.os.Process
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.ui.unit.dp
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Face
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Delete
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
-import dev.cascade.launcher.UiState
 import dev.cascade.launcher.HomeItem
-import dev.cascade.launcher.data.Folder
+import dev.cascade.launcher.UiState
 import dev.cascade.launcher.data.AppEntry
+import dev.cascade.launcher.data.AppTheme
+import dev.cascade.launcher.data.BUILT_IN_LOOKS
+import dev.cascade.launcher.data.DigestData
+import dev.cascade.launcher.data.DigestItem
+import dev.cascade.launcher.data.FocusPreset
+import dev.cascade.launcher.data.FocusSession
+import dev.cascade.launcher.data.Folder
+import dev.cascade.launcher.data.Goal
+import dev.cascade.launcher.data.Habit
+import dev.cascade.launcher.data.IconRenderer
+import dev.cascade.launcher.data.IconStyle
+import dev.cascade.launcher.data.LauncherSettings
+import dev.cascade.launcher.data.NotificationMode
+import dev.cascade.launcher.data.Scene
+import dev.cascade.launcher.data.TextSize
+import dev.cascade.launcher.data.WidgetSlot
+import dev.cascade.launcher.data.withLook
+import dev.cascade.launcher.scene.STILL_TIME
+import org.junit.Assume
 import org.junit.Rule
 import org.junit.Test
 
@@ -147,20 +150,75 @@ class LauncherScreenshotTest {
     }
 
     /** Runs the production [IconRenderer] on fake app icons. */
-    private val loadIcon: IconLoader = loader@{ app, size, style, tint ->
+    private val loadIcon: IconLoader = loader@{ app, size, look ->
+        if (look.style == IconStyle.NONE) return@loader null
         val color = palette[Math.floorMod(app.label.hashCode(), palette.size)]
         val letter = app.label.take(1)
-        if (style == IconStyle.NONE) return@loader null
-        if (style == IconStyle.COLOR) {
-            val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
-            LegacyIcon(letter, color).apply { setBounds(0, 0, size, size) }.draw(Canvas(bmp))
-            return@loader bmp.asImageBitmap()
-        }
         // Layoutlib can't construct AdaptiveIconDrawable, so hand the monochrome layer over
         // directly; the drawing itself is the production code.
         val glyph = if (app.label in noMonochrome) null else GlyphDrawable(letter, android.graphics.Color.BLACK)
-        IconRenderer.render(glyph, LegacyIcon(letter, color), size, tint).asImageBitmap()
+        IconRenderer.render(realistic[app.label] ?: LegacyIcon(letter, color), glyph.takeIf { app.label !in realistic }, null, null, look, size, app.customIcon).asImageBitmap()
     }
+
+    /** Icons built like those of well-known apps: no themed layer, all kinds of backgrounds. */
+    private class Art(val paint: (Canvas, Float) -> Unit) : Drawable() {
+        override fun draw(canvas: Canvas) = paint(canvas, bounds.width().toFloat())
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(colorFilter: ColorFilter?) {}
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    private fun p(color: Long, stroke: Float = 0f) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color.toInt()
+        if (stroke > 0f) { style = Paint.Style.STROKE; strokeWidth = stroke; strokeCap = Paint.Cap.ROUND }
+    }
+
+    private fun plate(c: Canvas, s: Float, paint: Paint) = c.drawRoundRect(RectF(0f, 0f, s, s), s * 0.22f, s * 0.22f, paint)
+
+    private val realistic: Map<String, Drawable> = mapOf(
+        // White symbol on one colour.
+        "Phone" to Art { c, s ->
+            plate(c, s, p(0xFF25D366))
+            c.drawArc(RectF(s * 0.26f, s * 0.26f, s * 0.74f, s * 0.74f), 100f, 250f, false, p(0xFFFFFFFF, s * 0.09f))
+            c.drawCircle(s * 0.5f, s * 0.5f, s * 0.09f, p(0xFFFFFFFF))
+        },
+        // White symbol on a strong gradient.
+        "Camera" to Art { c, s ->
+            plate(c, s, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = android.graphics.LinearGradient(0f, s, s, 0f, intArrayOf(0xFFFEDA75.toInt(), 0xFFD62976.toInt(), 0xFF4F5BD5.toInt()), null, android.graphics.Shader.TileMode.CLAMP) })
+            c.drawRoundRect(RectF(s * 0.24f, s * 0.24f, s * 0.76f, s * 0.76f), s * 0.15f, s * 0.15f, p(0xFFFFFFFF, s * 0.065f))
+            c.drawCircle(s * 0.5f, s * 0.5f, s * 0.13f, p(0xFFFFFFFF, s * 0.065f))
+        },
+        // Several colours on white.
+        "Maps" to Art { c, s ->
+            plate(c, s, p(0xFFFFFFFF))
+            val r = RectF(s * 0.24f, s * 0.24f, s * 0.76f, s * 0.76f)
+            listOf(0xFFEA4335, 0xFFFBBC05, 0xFF34A853, 0xFF4285F4).forEachIndexed { i, col -> c.drawArc(r, -90f + i * 90f, 90f, false, Paint(p(col, s * 0.13f)).apply { strokeCap = Paint.Cap.BUTT }) }
+        },
+        // Round, free-standing, dark lines on colour.
+        "Spotify" to Art { c, s ->
+            c.drawCircle(s / 2, s / 2, s * 0.48f, p(0xFF1ED760))
+            for (i in 0..2) c.drawArc(RectF(s * (0.20f + i * 0.05f), s * (0.30f + i * 0.13f), s * (0.80f - i * 0.05f), s * (0.72f + i * 0.13f)), -145f, 110f, false, p(0xFF121212, s * (0.075f - i * 0.012f)))
+        },
+        // A colour on black.
+        "Banking" to Art { c, s ->
+            plate(c, s, p(0xFF0A0A0A))
+            c.drawRect(s * 0.30f, s * 0.22f, s * 0.42f, s * 0.78f, p(0xFFE50914)); c.drawRect(s * 0.58f, s * 0.22f, s * 0.70f, s * 0.78f, p(0xFFE50914))
+            c.drawPath(android.graphics.Path().apply { moveTo(s * 0.30f, s * 0.22f); lineTo(s * 0.42f, s * 0.22f); lineTo(s * 0.70f, s * 0.78f); lineTo(s * 0.58f, s * 0.78f); close() }, p(0xFFFF2A2A))
+        },
+        // A logo without any background.
+        "Messages" to Art { c, s ->
+            c.drawPath(android.graphics.Path().apply { moveTo(s * 0.08f, s * 0.48f); lineTo(s * 0.92f, s * 0.12f); lineTo(s * 0.78f, s * 0.86f); lineTo(s * 0.46f, s * 0.64f); lineTo(s * 0.36f, s * 0.82f); lineTo(s * 0.32f, s * 0.58f); close() }, p(0xFF2AABEE))
+            c.drawPath(android.graphics.Path().apply { moveTo(s * 0.32f, s * 0.58f); lineTo(s * 0.80f, s * 0.24f); lineTo(s * 0.46f, s * 0.64f); close() }, p(0xFFFFFFFF))
+        },
+        // A picture: no symbol to find.
+        "Gallery" to Art { c, s ->
+            c.save(); c.clipPath(IconRenderer.shapePath(dev.cascade.launcher.data.IconShape.ROUNDED, s))
+            val r = java.util.Random(4)
+            for (y in 0..5) for (x in 0..5) c.drawRect(x * s / 6, y * s / 6, (x + 1) * s / 6, (y + 1) * s / 6, p(0xFF000000 or (r.nextInt(0xFFFFFF).toLong())))
+            c.restore()
+        },
+    )
 
     private val noActions = object : LauncherActions {
         override fun launch(app: AppEntry) {}
@@ -176,6 +234,10 @@ class LauncherScreenshotTest {
         override fun pickDigestTime() {}
         override fun setLiveWallpaper() {}
         override fun openUsageAccess() {}
+        override fun requestDefaultHome() {}
+        override fun openNotificationShade() {}
+        override suspend fun shortcuts(app: AppEntry) = emptyList<dev.cascade.launcher.data.AppShortcut>()
+        override fun launchShortcut(app: AppEntry, shortcut: dev.cascade.launcher.data.AppShortcut) {}
     }
     private val noEdits = object : LauncherEdits {
         override fun toggleFavorite(app: AppEntry) {}
@@ -197,9 +259,7 @@ class LauncherScreenshotTest {
         override fun deliverDigestNow() {}
         override fun startFocus(minutes: Int) {}
         override fun stopFocus() {}
-        override fun setTheme(theme: AppTheme) {}
-        override fun setIconStyle(style: IconStyle) {}
-        override fun setTextSize(size: TextSize) {}
+        override fun change(transform: (LauncherSettings) -> LauncherSettings) {}
         override fun setScene(scene: Scene) {}
         override fun setAnimateScene(animate: Boolean) {}
         override fun addGoal(text: String, frog: Boolean) {}
@@ -659,6 +719,52 @@ class LauncherScreenshotTest {
 
     @Test
     fun searchCapture() = shot(fullState.copy(results = emptyList()), page = Pages.ALL_APPS, query = "buy birthday gift for Leo")
+
+    // 5.0: looks, icon theme, typefaces, clocks, set-up
+
+    private fun lookState(id: String) = productiveState().let { it.copy(settings = it.settings.copy(showGoals = false).withLook(BUILT_IN_LOOKS.first { l -> l.id == id })) }
+
+    @Test fun lookCabin() = shot(lookState("cabin"))
+    @Test fun lookCampfire() = shot(lookState("campfire"))
+    @Test fun lookRain() = shot(folderState(Scene.WINDOW).let { it.copy(settings = it.settings.withLook(BUILT_IN_LOOKS.first { l -> l.id == "rain" })) })
+    @Test fun lookLanterns() = shot(lookState("lanterns"))
+    @Test fun lookForest() = shot(lookState("forest"))
+    @Test fun lookBlossom() = shot(lookState("blossom"))
+    @Test fun lookAurora() = shot(lookState("aurora"))
+    @Test fun lookSpace() = shot(lookState("space"))
+    @Test fun lookPure() = shot(lookState("pure"))
+    @Test fun lookPaper() = shot(lookState("paper"))
+
+    @Test fun looksSettings() = shot(lookState("cabin"), overlay = Overlay.Settings(SettingsPage.LOOKS))
+    @Test fun looksSettingsMixed() = shot(
+        lookState("space").let { it.copy(settings = it.settings.copy(font = dev.cascade.launcher.data.FontStyle.HAND, ownLooks = listOf(BUILT_IN_LOOKS[0].copy(id = "own-1", name = "Mein Look", icons = IconStyle.COLOR)))) },
+        overlay = Overlay.Settings(SettingsPage.LOOKS),
+    )
+    @Test fun setupWindow() = shot(lookState("rain").copy(isDefaultHome = false, wallpaperActive = false), overlay = Overlay.Setup)
+    @Test fun setupOnHome() = shot(lookState("cabin").copy(isDefaultHome = false, wallpaperActive = false))
+    @Test fun customizeApp() = shot(
+        lookState("lanterns").let { s -> s.copy(apps = s.apps.map { if (it.label == "Notes") it.customized("Ideen", "🌿") else it }) },
+        overlay = Overlay.AppEdit(byLabel.getValue("Notes").key),
+    )
+
+    /** Every style (rows) on icons built like those of real apps, plus an own emoji. */
+    @Test
+    fun iconStyles() {
+        paparazzi.snapshot {
+            val styles = IconStyle.entries.filter { it != IconStyle.NONE }
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize().background(Color(0xFF25305A))) {
+                styles.forEachIndexed { i, style ->
+                    androidx.compose.foundation.layout.Row {
+                        (realistic.keys.map { it to null } + ("Phone" to "🌿")).forEach { (name, emoji) ->
+                            val look = dev.cascade.launcher.data.IconLook(style, dev.cascade.launcher.data.IconShape.entries[i % 5], android.graphics.Color.WHITE, 0xFFFFD08A.toInt())
+                            val bmp = IconRenderer.render(realistic.getValue(name), null, null, null, look, 110, emoji)
+                            androidx.compose.foundation.Image(bmp.asImageBitmap(), null, androidx.compose.ui.Modifier.padding(5.dp).size(41.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     // 4.0: tasks window, routines, cosy scenes, dots
 

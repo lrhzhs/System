@@ -31,8 +31,20 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
 - **Notification filter**: per app *Allow*, *Summary* or *Block*. *Summary* notifications are removed
   immediately and delivered as one summary at your chosen times (default 12:00 and 18:00).
   Calls, alarms, media, navigation and ongoing notifications are never touched.
-- **Themes**: Black (AMOLED), Graphite, Midnight, Forest, Sand (light) and Wallpaper; icons in
-  one color, full color or none; small / normal / large text
+- **Looks**: the whole phone with one tap. Ten built in (*Cabin evening*, *By the fire*, *Rainy day*, …),
+  each a set of background, theme, icons, typeface, clock and layout. Change anything and keep the mix as
+  your own look (up to 6). *Day and evening* can switch between two looks by itself
+- **Icons in one style, no icon pack**: tinted, dark, glass, pastel, one color, full color or none, in five
+  shapes. Apps without a themed icon get one: Cascade finds the symbol inside the normal icon
+- **Customize an app** (long-press → *Customize…*): own name, original icon or an emoji
+- **App shortcuts** at the top of the long-press menu ("New message", …)
+- **Typefaces** (bundled, SIL Open Font License): Nunito, Lora, Space Grotesk, Patrick Hand or the phone's own
+- **Clocks**: classic, big, hands, in words, small. Favorites as a list or a 4-column grid
+- **Gestures** on home: swipe down and double-tap (notifications, search, tasks, next look)
+- **Set up your phone** (Settings): home app, look, wallpaper, notification dots, screen time in one list
+- **Phone colours**: as live wallpaper, Cascade tells Android its accent colour; from Android 12 quick
+  settings, keyboard and many apps follow it (if wallpaper colours are on in the phone's settings)
+- **Themes**: Black (AMOLED), Graphite, Midnight, Forest, Sand (light) and Wallpaper; small / normal / large text
 - **Animated backgrounds**: four cosy ones, *Snow cabin* (lit windows, chimney smoke, fairy lights,
   snowfall), *Campfire* (flames, rising sparks, glowing tent), *Rainy window* (drops running down the
   glass, town lights, candle, sleeping cat) and *Lanterns* (paper lanterns over a lake); plus *Forest* (pines swaying, fog, fireflies at dusk), *Starry night*
@@ -93,11 +105,9 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
   Press *Go* to open the top hit; falls back to "search the web" in your browser app.
 - **Hidden apps**, revealed only after fingerprint / face / PIN
 - **Pure-black (AMOLED) dark theme**: OLED pixels are fully off behind the list, saving battery
-- **Monochrome icons**: apps that ship an Android 13+ themed-icon glyph show it in white;
-  others get a grey version of their normal icon
 - Tap the clock to open your alarms; **long-press the clock** (or "Settings" at the end of all apps) for settings
 - Home or Back returns to the home page, clears search and re-locks hidden apps
-- Settings split into simple pages: Appearance, Background, Productivity, Notifications, Widgets, About
+- Settings split into simple pages: Looks, Background, Appearance, Productivity, Notifications, Widgets, About
 - English + German UI
 
 ## Security & privacy
@@ -125,7 +135,7 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
 | Few dependencies, AndroidX only; Dependabot checks them weekly | `.github/dependabot.yml` |
 
 Permissions in the final APK: `REQUEST_DELETE_PACKAGES` (lets the system show its own
-uninstall dialog), `POST_NOTIFICATIONS` (the summary) and `USE_BIOMETRIC` / `USE_FINGERPRINT`
+uninstall dialog), `EXPAND_STATUS_BAR` (swipe down opens the notifications), `POST_NOTIFICATIONS` (the summary) and `USE_BIOMETRIC` / `USE_FINGERPRINT`
 (added by androidx.biometric). Notification access is granted separately by you in Android settings.
 
 ### Screen-time limits: limits
@@ -212,6 +222,10 @@ keyPassword=...
 - [ ] Long-press an app → New folder → pick 3 apps → folder appears; tap → small window opens
 - [ ] Drag along the A–Z rail → letters wave; switch the rail to the left side
 - [ ] Settings → About → Show frame measurement: numbers appear top-right; Share report opens the share sheet
+- [ ] Settings → Looks → tap a look: background, icons, typeface and clock change together
+- [ ] Set as wallpaper, change the look → lock screen and (Android 12+) quick settings follow
+- [ ] Look → Change by itself: the evening look appears after the chosen time
+- [ ] Swipe down on home → notifications; long-press an app → its shortcuts, Customize → name / emoji
 - [ ] Device with no screen lock: hidden apps can't be revealed (toast explains why)
 
 ## Project layout
@@ -223,7 +237,9 @@ app/src/main/java/dev/cascade/launcher/
   data/AppRepository.kt    LauncherApps loading, change callbacks, icon cache
   data/SettingsStore.kt    encrypted DataStore
   data/Crypto.kt           Keystore AES-GCM
-  data/IconRenderer.kt     monochrome / greyscale icons
+  data/Looks.kt            looks, day/evening switch, own names and icons (pure functions)
+  data/IconRenderer.kt     draws every icon in the chosen style and shape
+  data/GlyphExtractor.kt   finds the symbol inside a normal app icon
   CascadeApp.kt            notification channel, summary alarm on start
   notifications/           filter service, summary alarm + notification
   data/DigestStore.kt      encrypted held-back notifications
@@ -235,6 +251,9 @@ app/src/main/java/dev/cascade/launcher/
   ui/DigestSheet.kt        the summary
   ui/AlphabetRail.kt       A–Z scrubber with wave animation
   ui/Folders.kt            folder row, folder window, folder editor
+  ui/Looks.kt              look gallery, appearance, customize an app, set-up
+  ui/Clock.kt              the five clocks
+  ui/Fonts.kt              typefaces
   ui/AppRow.kt             row + long-press menu
   ui/Productivity.kt       Today card, mindful breathing pause
   ui/TasksScreen.kt        tasks window: week, today, routines, later

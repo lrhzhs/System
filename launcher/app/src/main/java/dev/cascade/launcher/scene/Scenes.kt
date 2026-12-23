@@ -47,6 +47,22 @@ object Scenes {
     }
 }
 
+/** Themes without a landscape: their colour, a touch lighter at the top. */
+internal class PlainScene(private val color: Int) : SceneRenderer {
+    private val paint = Paint()
+    private var height = 0
+    override fun draw(canvas: Canvas, width: Int, height: Int, t: Float, parallax: Float) {
+        if (height != this.height) {
+            this.height = height
+            fun up(shift: Int) = (color shr shift and 255).let { it + (255 - it) / 14 }
+            // Pure black stays pure black: those pixels are switched off on OLED screens.
+            val top = if (color and 0xFFFFFF == 0) color else (255 shl 24) or (up(16) shl 16) or (up(8) shl 8) or up(0)
+            paint.shader = LinearGradient(0f, 0f, 0f, height.toFloat(), top, color, Shader.TileMode.CLAMP)
+        }
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+    }
+}
+
 // ---- shared building blocks ------------------------------------------------------------
 
 internal fun fill(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.FILL }
@@ -740,11 +756,13 @@ internal class SakuraScene : BaseScene() {
     private val petals = Fall(60, 93, speed = 0.03f, drift = 0.08f, minR = 2.5f, maxR = 5.5f, color = 0xFFFFB7CE.toInt())
     private lateinit var sky: Paint
     private lateinit var sunGlow: Paint
-    private val sun = fill(0xFFFFF1E6.toInt())
+    // A red evening sun and lilac snow: app names in white stay readable in front of them.
+    private val sun = fill(0xFFEE7C78.toInt())
     private lateinit var mountainPath: Path
     private lateinit var hillPath: Path
+    private lateinit var snowLine: Path
     private val mountainPaint = fill(0xFF8C6E9E.toInt())
-    private val snowCap = fill(0xFFF5EAF4.toInt())
+    private val snowCap = fill(0xFFC6B0D8.toInt())
     private val hillPaint = fill(0xFF3A2440.toInt())
     private val branch = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xFF2A1A2E.toInt(); strokeCap = Paint.Cap.ROUND }
     private val blossom = fill(0xFFFF9EC0.toInt())
@@ -758,7 +776,7 @@ internal class SakuraScene : BaseScene() {
     override fun layout() {
         density = w / 400f
         sky = vertical(0f to 0xFF2B2350.toInt(), 0.4f to 0xFF8D5C8E.toInt(), 0.62f to 0xFFF2A7A0.toInt(), 1f to 0xFFF2A7A0.toInt())
-        sunGlow = glow(w * 0.62f, h * 0.5f, w * 0.5f, 0xFFFFE0D0.toInt(), 0x80)
+        sunGlow = glow(w * 0.62f, h * 0.5f, w * 0.5f, 0xFFFFC0AC.toInt(), 0x78)
         // One calm volcano-shaped mountain with gently curved flanks.
         mountainPath = Path().apply {
             moveTo(-0.2f * w, 0.70f * h)
@@ -770,6 +788,16 @@ internal class SakuraScene : BaseScene() {
             close()
         }
         hillPath = hill.path(w, h)
+        // Everything above this jagged line is snow.
+        snowLine = Path().apply {
+            moveTo(0f, 0f)
+            lineTo(0f, 0.50f * h)
+            val teeth = floatArrayOf(0.30f, 0.505f, 0.355f, 0.482f, 0.395f, 0.512f, 0.435f, 0.480f, 0.475f, 0.518f, 0.515f, 0.484f, 0.555f, 0.508f, 0.60f, 0.488f)
+            for (k in teeth.indices step 2) lineTo(teeth[k] * w, teeth[k + 1] * h)
+            lineTo(w, 0.50f * h)
+            lineTo(w, 0f)
+            close()
+        }
         branchPath.rewind()
         // A branch reaching in from the top right, clear of the clock.
         branchPath.moveTo(1.08f * w, 0.02f * h)
@@ -788,7 +816,7 @@ internal class SakuraScene : BaseScene() {
         canvas.shift(p, 0.03f)
         canvas.drawPath(mountainPath, mountainPaint)
         canvas.save()
-        canvas.clipRect(-w, 0f, 2 * w, h * 0.49f)
+        canvas.clipPath(snowLine)
         canvas.drawPath(mountainPath, snowCap)
         canvas.restore()
         canvas.restore()

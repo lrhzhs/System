@@ -13,7 +13,9 @@ import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.core.graphics.drawable.toBitmap
+import java.text.Collator
+import java.text.Normalizer
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -22,9 +24,6 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import java.text.Collator
-import java.text.Normalizer
-import java.util.concurrent.ConcurrentHashMap
 
 class AppEntry(
     /** Stable id: component + user serial (survives reboots, distinguishes work profile). */
@@ -33,6 +32,8 @@ class AppEntry(
     val component: ComponentName,
     val user: UserHandle,
     val isWorkProfile: Boolean,
+    /** The user's own icon for this app: an emoji or [ICON_ORIGINAL]; null = follow the style. */
+    val customIcon: String? = null,
 ) {
     /** Lower-case, accent-free label used for matching. */
     val searchKey: String = normalize(label)
@@ -44,8 +45,13 @@ class AppEntry(
         ?.toString()
         ?: "#"
 
-    override fun equals(other: Any?) = other is AppEntry && other.key == key && other.label == label
+    override fun equals(other: Any?) = other is AppEntry && other.key == key && other.label == label && other.customIcon == customIcon
     override fun hashCode() = key.hashCode()
+
+    /** With the user's own name and icon; keeps the instance when nothing changes. */
+    fun customized(name: String?, icon: String?): AppEntry =
+        if ((name == null || name == label) && icon == customIcon) this
+        else AppEntry(key, name ?: label, component, user, isWorkProfile, icon)
 }
 
 private val MARKS = Regex("\\p{Mn}+")
@@ -60,6 +66,9 @@ class AppRepository(context: Context) {
     private val appContext = context.applicationContext
     private val launcherApps = appContext.getSystemService(LauncherApps::class.java)
     private val userManager = appContext.getSystemService(UserManager::class.java)
+    // Two at a time: drawing a page of icons must not take every core from the scrolling.
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val iconThreads = Dispatchers.Default.limitedParallelism(2)
     private val infos = ConcurrentHashMap<String, LauncherActivityInfo>()
     // Sized by memory (1/8 of the app's heap, at most 48 MB) instead of a fixed count, so icons
     // at every size (rows, folders, tiles) stay cached while scrolling.
@@ -121,29 +130,46 @@ class AppRepository(context: Context) {
     }
 
     /** Already-decoded icon, without waiting (null if it still has to be loaded). */
-    fun cachedIcon(app: AppEntry, sizePx: Int, style: IconStyle, tint: Int): ImageBitmap? =
-        if (style == IconStyle.NONE) null else iconCache[iconKey(app, sizePx, style, tint)]
+    fun cachedIcon(app: AppEntry, sizePx: Int, look: IconLook): ImageBitmap? =
+        if (look.style == IconStyle.NONE) null else iconCache[iconKey(app, sizePx, look)]
 
-    private fun iconKey(app: AppEntry, sizePx: Int, style: IconStyle, tint: Int) = "${app.key}|$sizePx|$style|$tint"
+    private fun iconKey(app: AppEntry, sizePx: Int, look: IconLook) =
+        "${app.key}|$sizePx|${look.style}|${look.shape}|${look.ink}|${look.accent}|${app.customIcon.orEmpty()}"
 
-    /** Icon in the chosen [style]; [tint] (ARGB) colors monochrome glyphs. Decoded off the main thread. */
-    suspend fun icon(app: AppEntry, sizePx: Int, style: IconStyle, tint: Int): ImageBitmap? {
-        if (style == IconStyle.NONE) return null
+    /** Icon in the given [look]. Decoded and drawn off the main thread. */
+    suspend fun icon(app: AppEntry, sizePx: Int, look: IconLook): ImageBitmap? {
+        if (look.style == IconStyle.NONE) return null
         // Cache hits return at once, without a thread hop.
-        iconCache[iconKey(app, sizePx, style, tint)]?.let { return it }
-        return loadIcon(app, sizePx, style, tint)
+        iconCache[iconKey(app, sizePx, look)]?.let { return it }
+        return withContext(iconThreads) {
+            val info = infos[app.key] ?: return@withContext null
+            // Unbadged: the tile can't show the work badge, so rows show a "Work" label.
+            val icon = runCatching { info.getIcon(0) }.getOrNull() ?: return@withContext null
+            IconRenderer.render(icon, look, sizePx, app.customIcon).asImageBitmap()
+                .also { iconCache.put(iconKey(app, sizePx, look), it) }
+        }
     }
 
-    private suspend fun loadIcon(app: AppEntry, sizePx: Int, style: IconStyle, tint: Int): ImageBitmap? = withContext(Dispatchers.IO) {
-        val cacheKey = iconKey(app, sizePx, style, tint)
-        iconCache[cacheKey]?.let { return@withContext it }
-        val info = infos[app.key] ?: return@withContext null
-        val bitmap = when (style) {
-            IconStyle.COLOR -> runCatching { info.getBadgedIcon(0) }.getOrNull()?.toBitmap(sizePx, sizePx)
-            // Unbadged: monochrome can't show the work badge, so rows show a "Work" label.
-            else -> runCatching { info.getIcon(0) }.getOrNull()?.let { IconRenderer.monochrome(it, sizePx, tint) }
-        } ?: return@withContext null
-        bitmap.asImageBitmap().also { iconCache.put(cacheKey, it) }
+    // ---- app shortcuts ("New message", …) --------------------------------------------
+
+    /** What the app offers on long-press; only the default launcher may ask. */
+    suspend fun shortcuts(app: AppEntry): List<AppShortcut> = withContext(Dispatchers.IO) {
+        runCatching {
+            if (!launcherApps.hasShortcutHostPermission()) return@runCatching emptyList()
+            val query = LauncherApps.ShortcutQuery()
+                .setPackage(app.component.packageName)
+                .setActivity(app.component)
+                .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST)
+            launcherApps.getShortcuts(query, app.user).orEmpty()
+                .filter { it.isEnabled }
+                .sortedWith(compareBy({ !it.isDeclaredInManifest }, { it.rank }))
+                .take(MAX_SHORTCUTS)
+                .map { AppShortcut(it.id, (it.shortLabel ?: it.longLabel ?: it.id).toString()) }
+        }.getOrDefault(emptyList())
+    }
+
+    fun launchShortcut(app: AppEntry, shortcut: AppShortcut) {
+        launcherApps.startShortcut(app.component.packageName, shortcut.id, null, null, app.user)
     }
 
     fun launch(app: AppEntry) {
@@ -162,3 +188,8 @@ class AppRepository(context: Context) {
         launcherApps.startAppDetailsActivity(app.component, app.user, null, null)
     }
 }
+
+/** One entry of an app's long-press menu. */
+data class AppShortcut(val id: String, val label: String)
+
+private const val MAX_SHORTCUTS = 4

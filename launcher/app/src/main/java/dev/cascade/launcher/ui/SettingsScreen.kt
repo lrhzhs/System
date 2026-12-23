@@ -7,7 +7,29 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Create
@@ -15,62 +37,40 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material3.Icon
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import dev.cascade.launcher.data.AppEntry
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.cascade.launcher.R
-import dev.cascade.launcher.perf.PerfMonitor
 import dev.cascade.launcher.UiState
-import dev.cascade.launcher.data.NotificationMode
+import dev.cascade.launcher.data.AppEntry
 import dev.cascade.launcher.data.AppTheme
+import dev.cascade.launcher.data.NotificationMode
 import dev.cascade.launcher.data.Scene
-import androidx.compose.foundation.shape.RoundedCornerShape
-import dev.cascade.launcher.scene.SceneThumbnail
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.ui.text.font.FontWeight
-import dev.cascade.launcher.data.IconStyle
 import dev.cascade.launcher.data.TextSize
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.SolidColor
+import dev.cascade.launcher.data.currentLook
+import dev.cascade.launcher.perf.PerfMonitor
+import dev.cascade.launcher.scene.SceneThumbnail
 
 @Composable
 internal fun SettingsScreen(
@@ -84,6 +84,7 @@ internal fun SettingsScreen(
     onClose: () -> Unit,
     initialPage: SettingsPage? = null,
     onOpenReview: () -> Unit = {},
+    onOpenSetup: () -> Unit = {},
 ) {
     // One row per app package in the personal profile (hidden apps only while unlocked).
     val apps = remember(state.apps, state.hiddenApps) {
@@ -109,9 +110,10 @@ internal fun SettingsScreen(
             label = "settingsPage",
         ) { p ->
             when (p) {
-                null -> SettingsHome(state, widgets) { page = it }
+                null -> SettingsHome(state, widgets, onOpenSetup) { page = it }
                 else -> LazyColumn(contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp)) {
                     when (p) {
+                        SettingsPage.LOOKS -> looksItems(state, actions, edits)
                         SettingsPage.APPEARANCE -> appearanceItems(state, edits)
                         SettingsPage.BACKGROUND -> backgroundItems(state, actions, edits)
                         SettingsPage.PRODUCTIVITY -> productivityItems(state, edits, widgets, onPickTodayWidget, onOpenUsage, onOpenReview)
@@ -127,6 +129,7 @@ internal fun SettingsScreen(
 
 /** The pages of the settings; the start page shows one card per page. */
 enum class SettingsPage(val titleRes: Int, val icon: ImageVector, val tone: Color) {
+    LOOKS(R.string.settings_looks, Icons.Default.Star, Color(0xFFD9708A)),
     APPEARANCE(R.string.settings_appearance, Icons.Default.Create, Color(0xFF8E7BE0)),
     BACKGROUND(R.string.settings_background, Icons.Default.Home, Color(0xFF3E9C8F)),
     PRODUCTIVITY(R.string.settings_productivity, Icons.Default.CheckCircle, Color(0xFF55A868)),
@@ -144,13 +147,14 @@ private fun OptionalBackHandler(onBack: () -> Unit) {
 }
 
 @Composable
-private fun SettingsHome(state: UiState, widgets: WidgetController, onOpen: (SettingsPage) -> Unit) {
+private fun SettingsHome(state: UiState, widgets: WidgetController, onOpenSetup: () -> Unit, onOpen: (SettingsPage) -> Unit) {
     val s = state.settings
     val summary: @Composable (SettingsPage) -> String = { page ->
         when (page) {
+            SettingsPage.LOOKS -> s.currentLook?.let { lookName(it) } ?: stringResource(R.string.look_mixed)
             SettingsPage.APPEARANCE -> listOf(
-                stringResource(s.theme.labelRes()),
                 stringResource(s.iconStyle.labelRes()),
+                stringResource(s.font.labelRes()),
                 stringResource(s.textSize.labelRes()),
             ).joinToString(" · ")
             SettingsPage.BACKGROUND -> stringResource(s.scene.labelRes())
@@ -163,6 +167,23 @@ private fun SettingsHome(state: UiState, widgets: WidgetController, onOpen: (Set
         }
     }
     LazyColumn(contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp)) {
+        item {
+            // Always there, so a skipped step can be made up for later.
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 14.dp).glass(RoundedCornerShape(28.dp)).clickable(onClick = onOpenSetup).padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.setup_title), style = TextStyle(color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Medium))
+                    val open = listOf(state.isDefaultHome, state.wallpaperActive, state.notificationAccess, state.usageAccess).count { !it }
+                    Text(
+                        if (open == 0) stringResource(R.string.setup_complete) else stringResource(R.string.setup_open_steps, open),
+                        style = TextStyle(color = Dim, fontSize = 13.sp),
+                    )
+                }
+                Text("›", style = TextStyle(color = Dim, fontSize = 24.sp))
+            }
+        }
         SETTINGS_GROUPS.forEach { group ->
             item {
                 Column(
@@ -179,7 +200,7 @@ private fun SettingsHome(state: UiState, widgets: WidgetController, onOpen: (Set
 }
 
 private val SETTINGS_GROUPS = listOf(
-    listOf(SettingsPage.BACKGROUND, SettingsPage.APPEARANCE),
+    listOf(SettingsPage.LOOKS, SettingsPage.BACKGROUND, SettingsPage.APPEARANCE),
     listOf(SettingsPage.PRODUCTIVITY, SettingsPage.NOTIFICATIONS, SettingsPage.WIDGETS),
     listOf(SettingsPage.ABOUT),
 )
@@ -204,30 +225,6 @@ private fun SettingsHomeRow(page: SettingsPage, summary: String, onOpen: () -> U
             Text(summary, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Dim, fontSize = 13.sp))
         }
         Text("›", style = TextStyle(color = Dim, fontSize = 24.sp))
-    }
-}
-
-private fun LazyListScope.appearanceItems(state: UiState, edits: LauncherEdits) {
-    item { SheetGroup(stringResource(R.string.theme)) { ThemePicker(state.settings.theme, edits::setTheme) } }
-    item {
-        SheetGroup {
-            OptionRow(stringResource(R.string.icons)) {
-                IconStyle.entries.forEach { style ->
-                    Pill(stringResource(style.labelRes()), selected = state.settings.iconStyle == style) { edits.setIconStyle(style) }
-                }
-            }
-            GroupDivider()
-            OptionRow(stringResource(R.string.text_size)) {
-                TextSize.entries.forEach { size ->
-                    Pill(stringResource(size.labelRes()), selected = state.settings.textSize == size) { edits.setTextSize(size) }
-                }
-            }
-            GroupDivider()
-            OptionRow(stringResource(R.string.rail_side)) {
-                Pill(stringResource(R.string.rail_right), selected = !state.settings.railLeft) { edits.setRailLeft(false) }
-                Pill(stringResource(R.string.rail_left), selected = state.settings.railLeft) { edits.setRailLeft(true) }
-            }
-        }
     }
 }
 
@@ -411,13 +408,7 @@ private fun AppTheme.labelRes() = when (this) {
     AppTheme.WALLPAPER -> R.string.theme_wallpaper
 }
 
-private fun IconStyle.labelRes() = when (this) {
-    IconStyle.MONOCHROME -> R.string.icons_mono
-    IconStyle.COLOR -> R.string.icons_color
-    IconStyle.NONE -> R.string.icons_none
-}
-
-private fun TextSize.labelRes() = when (this) {
+internal fun TextSize.labelRes() = when (this) {
     TextSize.SMALL -> R.string.size_small
     TextSize.NORMAL -> R.string.size_normal
     TextSize.LARGE -> R.string.size_large
@@ -425,7 +416,7 @@ private fun TextSize.labelRes() = when (this) {
 
 /** Row of round swatches, one per theme, each drawn in its own colors. */
 @Composable
-private fun ThemePicker(current: AppTheme, onPick: (AppTheme) -> Unit) {
+internal fun ThemePicker(current: AppTheme, onPick: (AppTheme) -> Unit) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(12.dp),

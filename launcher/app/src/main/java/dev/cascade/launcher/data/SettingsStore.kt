@@ -22,7 +22,21 @@ enum class NotificationMode {
 /** Color themes; see ui/Theme.kt for the palettes. */
 enum class AppTheme { AMOLED, GRAPHITE, MIDNIGHT, FOREST, SAND, WALLPAPER }
 
-enum class IconStyle { MONOCHROME, COLOR, NONE }
+enum class IconStyle {
+    /** Only the symbol, in the text colour. */
+    MONOCHROME,
+    /** The apps' own icons, all in the same outline. */
+    COLOR,
+    NONE,
+    /** Tile in the accent colour with a dark symbol. */
+    THEMED,
+    /** Dark tile, symbol in the accent colour. */
+    DARK,
+    /** See-through tile, light symbol. */
+    GLASS,
+    /** Soft tile in each app's own colour. */
+    PASTEL,
+}
 
 enum class TextSize(val scale: Float) { SMALL(0.9f), NORMAL(1f), LARGE(1.15f) }
 
@@ -123,6 +137,28 @@ data class LauncherSettings(
     val sceneDaylight: Boolean = true,
     /** Small dot on apps with a new notification (needs notification access). */
     val notificationDots: Boolean = true,
+    // ---- 5.0 the whole phone as one theme ----
+    val iconShape: IconShape = IconShape.SQUIRCLE,
+    val font: FontStyle = FontStyle.SYSTEM,
+    val clockStyle: ClockStyle = ClockStyle.CLASSIC,
+    val homeLayout: HomeLayout = HomeLayout.LIST,
+    /** Looks the user saved. */
+    val ownLooks: List<Look> = emptyList(),
+    /** Change between [dayLook] and [nightLook] by the clock. */
+    val autoLooks: Boolean = false,
+    val dayLook: String = DEFAULT_DAY_LOOK,
+    val nightLook: String = DEFAULT_NIGHT_LOOK,
+    /** Minutes of the day. */
+    val nightLookFrom: Int = 19 * 60,
+    /** "day" / "night": which of the two was applied last. */
+    val autoPhase: String = "",
+    /** Own names and icons per app key; see [ICON_ORIGINAL]. */
+    val appNames: Map<String, String> = emptyMap(),
+    val appIcons: Map<String, String> = emptyMap(),
+    val swipeDown: HomeGesture = HomeGesture.NOTIFICATIONS,
+    val doubleTap: HomeGesture = HomeGesture.NONE,
+    /** The user closed the "finish setting up" card. */
+    val setupHidden: Boolean = false,
 ) {
     /** Today's goals; on a new day, the plan made for it the evening before. */
     fun planFor(date: String): List<Goal> = if (planDate == date) plan else emptyList()
@@ -167,7 +203,7 @@ data class LauncherSettings(
 private inline fun <reified E : Enum<E>> JSONObject.enumOr(name: String, default: E): E =
     runCatching { enumValueOf<E>(getString(name)) }.getOrDefault(default)
 
-private fun encode(s: LauncherSettings): JSONObject = JSONObject()
+internal fun encodeSettings(s: LauncherSettings): JSONObject = JSONObject()
     .put("v", 2)
     .put("favorites", JSONArray(s.favorites))
     .put("folders", JSONArray(s.folders.map { JSONObject().put("id", it.id).put("name", it.name).put("apps", JSONArray(it.apps)) }))
@@ -215,8 +251,40 @@ private fun encode(s: LauncherSettings): JSONObject = JSONObject()
     .put("taskLog", JSONObject().apply { s.taskLog.forEach { (d, n) -> put(d, n) } })
     .put("sceneDaylight", s.sceneDaylight)
     .put("notificationDots", s.notificationDots)
+    .put("iconShape", s.iconShape.name)
+    .put("font", s.font.name)
+    .put("clockStyle", s.clockStyle.name)
+    .put("homeLayout", s.homeLayout.name)
+    .put("ownLooks", JSONArray(s.ownLooks.map(::encodeLook)))
+    .put("autoLooks", s.autoLooks)
+    .put("dayLook", s.dayLook)
+    .put("nightLook", s.nightLook)
+    .put("nightLookFrom", s.nightLookFrom)
+    .put("autoPhase", s.autoPhase)
+    .put("appNames", JSONObject().apply { s.appNames.forEach { (k, n) -> put(k, n) } })
+    .put("appIcons", JSONObject().apply { s.appIcons.forEach { (k, i) -> put(k, i) } })
+    .put("swipeDown", s.swipeDown.name)
+    .put("doubleTap", s.doubleTap.name)
+    .put("setupHidden", s.setupHidden)
 
-private fun decode(o: JSONObject): LauncherSettings {
+private fun encodeLook(l: Look): JSONObject = JSONObject()
+    .put("id", l.id).put("name", l.name).put("scene", l.scene.name).put("theme", l.theme.name)
+    .put("icons", l.icons.name).put("shape", l.shape.name).put("font", l.font.name)
+    .put("clock", l.clock.name).put("layout", l.layout.name)
+
+private fun decodeLook(o: JSONObject) = Look(
+    id = o.optString("id"),
+    name = o.optString("name"),
+    scene = o.enumOr("scene", Scene.NONE),
+    theme = o.enumOr("theme", AppTheme.AMOLED),
+    icons = o.enumOr("icons", IconStyle.MONOCHROME),
+    shape = o.enumOr("shape", IconShape.SQUIRCLE),
+    font = o.enumOr("font", FontStyle.SYSTEM),
+    clock = o.enumOr("clock", ClockStyle.CLASSIC),
+    layout = o.enumOr("layout", HomeLayout.LIST),
+)
+
+internal fun decodeSettings(o: JSONObject): LauncherSettings {
     val heights = o.optJSONObject("widgetHeights")
     val modes = o.optJSONObject("notificationModes")
     return LauncherSettings(
@@ -288,12 +356,27 @@ private fun decode(o: JSONObject): LauncherSettings {
         taskLog = o.optJSONObject("taskLog").intMap(),
         sceneDaylight = o.optBoolean("sceneDaylight", true),
         notificationDots = o.optBoolean("notificationDots", true),
+        iconShape = o.enumOr("iconShape", IconShape.SQUIRCLE),
+        font = o.enumOr("font", FontStyle.SYSTEM),
+        clockStyle = o.enumOr("clockStyle", ClockStyle.CLASSIC),
+        homeLayout = o.enumOr("homeLayout", HomeLayout.LIST),
+        ownLooks = o.optJSONArray("ownLooks")?.let { a -> List(a.length()) { decodeLook(a.getJSONObject(it)) } }.orEmpty(),
+        autoLooks = o.optBoolean("autoLooks", false),
+        dayLook = o.optString("dayLook", DEFAULT_DAY_LOOK),
+        nightLook = o.optString("nightLook", DEFAULT_NIGHT_LOOK),
+        nightLookFrom = o.optInt("nightLookFrom", 19 * 60).coerceIn(DAY_LOOK_FROM + 60, 24 * 60),
+        autoPhase = o.optString("autoPhase"),
+        appNames = o.optJSONObject("appNames").stringMap(),
+        appIcons = o.optJSONObject("appIcons").stringMap(),
+        swipeDown = o.enumOr("swipeDown", HomeGesture.NOTIFICATIONS),
+        doubleTap = o.enumOr("doubleTap", HomeGesture.NONE),
+        setupHidden = o.optBoolean("setupHidden", false),
     )
 }
 
 private val Context.encryptedSettings by dataStore(
     fileName = "settings.enc",
-    serializer = EncryptedJsonSerializer(LauncherSettings(), ::encode, ::decode),
+    serializer = EncryptedJsonSerializer(LauncherSettings(), ::encodeSettings, ::decodeSettings),
     // If the keystore key is gone (e.g. data restored onto another device), start fresh
     // instead of crashing.
     corruptionHandler = ReplaceFileCorruptionHandler { LauncherSettings() },
@@ -308,6 +391,9 @@ class SettingsStore(context: Context) {
         store.updateData(transform)
     }
 }
+
+private fun JSONObject?.stringMap(): Map<String, String> =
+    this?.keys()?.asSequence()?.associateWith { optString(it) }?.filterValues { it.isNotEmpty() }.orEmpty()
 
 private fun JSONObject?.intMap(): Map<String, Int> =
     this?.keys()?.asSequence()?.associateWith { optInt(it) }?.filterValues { it > 0 }.orEmpty()

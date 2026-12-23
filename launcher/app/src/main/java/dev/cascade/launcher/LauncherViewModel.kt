@@ -6,38 +6,38 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.cascade.launcher.data.AppEntry
 import dev.cascade.launcher.data.AppRepository
+import dev.cascade.launcher.data.AppShortcut
+import dev.cascade.launcher.data.AppTheme
 import dev.cascade.launcher.data.DigestData
 import dev.cascade.launcher.data.DigestStore
-import dev.cascade.launcher.data.LauncherSettings
-import dev.cascade.launcher.data.AppTheme
-import dev.cascade.launcher.data.IconStyle
-import dev.cascade.launcher.data.TextSize
-import dev.cascade.launcher.data.Scene
-import dev.cascade.launcher.data.Goal
-import dev.cascade.launcher.data.Folder
 import dev.cascade.launcher.data.FOLDER_PREFIX
-import dev.cascade.launcher.data.UsageRepository
-import dev.cascade.launcher.data.UsageStats
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.update
-import dev.cascade.launcher.data.WidgetSlot
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import dev.cascade.launcher.data.NotificationMode
-import dev.cascade.launcher.data.SettingsStore
-import dev.cascade.launcher.data.normalize
-import dev.cascade.launcher.notifications.DigestScheduler
-import dev.cascade.launcher.notifications.FocusScheduler
-import dev.cascade.launcher.notifications.NotificationDots
+import dev.cascade.launcher.data.FocusPhase
 import dev.cascade.launcher.data.FocusPreset
 import dev.cascade.launcher.data.FocusSession
-import dev.cascade.launcher.data.FocusPhase
+import dev.cascade.launcher.data.Folder
+import dev.cascade.launcher.data.Goal
 import dev.cascade.launcher.data.Habit
+import dev.cascade.launcher.data.IconLook
+import dev.cascade.launcher.data.IconStyle
+import dev.cascade.launcher.data.LauncherSettings
+import dev.cascade.launcher.data.NotificationMode
+import dev.cascade.launcher.data.Scene
+import dev.cascade.launcher.data.SettingsStore
+import dev.cascade.launcher.data.TextSize
+import dev.cascade.launcher.data.UsageRepository
+import dev.cascade.launcher.data.UsageStats
+import dev.cascade.launcher.data.WidgetSlot
 import dev.cascade.launcher.data.addHabit
+import dev.cascade.launcher.data.addToInbox
+import dev.cascade.launcher.data.addToPlan
+import dev.cascade.launcher.data.autoLook
+import dev.cascade.launcher.data.captureTask
+import dev.cascade.launcher.data.carryOverUndone
 import dev.cascade.launcher.data.editInbox
 import dev.cascade.launcher.data.editTask
+import dev.cascade.launcher.data.endFocusSession
 import dev.cascade.launcher.data.makeFrog
+import dev.cascade.launcher.data.normalize
 import dev.cascade.launcher.data.postponeTask
 import dev.cascade.launcher.data.removeHabit
 import dev.cascade.launcher.data.restoreHabit
@@ -46,18 +46,21 @@ import dev.cascade.launcher.data.restoreTask
 import dev.cascade.launcher.data.rollOver
 import dev.cascade.launcher.data.toggleHabit
 import dev.cascade.launcher.data.toggleTask
-import dev.cascade.launcher.data.addToInbox
-import dev.cascade.launcher.data.addToPlan
-import dev.cascade.launcher.data.captureTask
-import dev.cascade.launcher.data.carryOverUndone
-import dev.cascade.launcher.data.endFocusSession
+import dev.cascade.launcher.notifications.DigestScheduler
+import dev.cascade.launcher.notifications.FocusScheduler
+import dev.cascade.launcher.notifications.NotificationDots
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** One entry on the home screen: an app or a folder ("box") of apps. */
@@ -99,6 +102,9 @@ data class UiState(
     val usageOpens: Map<String, Int> = emptyMap(),
     /** Total screen time per day for the last 7 days, oldest first; empty until loaded. */
     val usageWeek: List<Long> = emptyList(),
+    /** Cascade is the phone's home app / its live wallpaper is active (for the set-up steps). */
+    val isDefaultHome: Boolean = true,
+    val wallpaperActive: Boolean = true,
     /** Packages with a notification waiting (for the dots); empty when dots are off. */
     val dots: Set<String> = emptySet(),
 ) {
@@ -117,6 +123,8 @@ const val MAX_IMPORTANT = 2
 private data class Access(
     val listener: Boolean = false,
     val post: Boolean = true,
+    val defaultHome: Boolean = true,
+    val wallpaper: Boolean = true,
     val usage: Boolean = false,
     val usageToday: UsageStats = UsageStats(),
     val usageHistory: List<Map<String, Long>> = emptyList(),
@@ -142,7 +150,8 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     val digestRequested: StateFlow<Boolean> = _digestRequested.asStateFlow()
 
     val state: StateFlow<UiState> = combine(
-        combine(repo.apps(), settings.data, digestStore.data, _query, _hiddenUnlocked) { apps, s, digest, q, unlocked ->
+        combine(repo.apps(), settings.data, digestStore.data, _query, _hiddenUnlocked) { installed, s, digest, q, unlocked ->
+            val apps = customized(installed, s)
             val byKey = apps.associateBy { it.key }
             val visible = apps.filter { it.key !in s.hidden }
             val hidden = if (unlocked) apps.filter { it.key in s.hidden } else emptyList()
@@ -176,6 +185,8 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             notificationAccess = a.listener,
             canPostNotifications = a.post,
             usageAccess = a.usage,
+            isDefaultHome = a.defaultHome,
+            wallpaperActive = a.wallpaper,
             usage = a.usageToday.time.filterKeys { it in launchable },
             usageOpens = a.usageToday.opens.filterKeys { it in launchable },
             dots = if (a.listener && ui.settings.notificationDots) waiting else emptySet(),
@@ -429,13 +440,27 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun setAnimateScene(animate: Boolean) = edit { it.copy(animateScene = animate) }
 
-    fun setTheme(theme: AppTheme) = edit { it.copy(theme = theme) }
+    /** Changes to the look (theme, icons, fonts, gestures, …): see data/Looks.kt. */
+    fun change(transform: (LauncherSettings) -> LauncherSettings) = edit(transform)
 
-    fun setIconStyle(style: IconStyle) = edit { it.copy(iconStyle = style) }
+    /** Switches between the day and the evening look when it is time. */
+    fun checkAutoLook() = edit { it.autoLook(java.time.LocalTime.now().run { hour * 60 + minute }) }
 
-    fun setTextSize(size: TextSize) = edit { it.copy(textSize = size) }
+    suspend fun shortcuts(app: AppEntry): List<AppShortcut> = repo.shortcuts(app)
 
-    fun setAccess(listener: Boolean, post: Boolean) {
+    fun launchShortcut(app: AppEntry, shortcut: AppShortcut) = repo.launchShortcut(app, shortcut)
+
+    /** The user's own names and icons; renamed apps move to their new place in the alphabet. */
+    private fun customized(apps: List<AppEntry>, s: LauncherSettings): List<AppEntry> {
+        if (s.appNames.isEmpty() && s.appIcons.isEmpty()) return apps
+        val own = apps.map { it.customized(s.appNames[it.key], s.appIcons[it.key]) }
+        if (s.appNames.isEmpty()) return own
+        val collator = java.text.Collator.getInstance().apply { strength = java.text.Collator.PRIMARY }
+        return own.sortedWith(compareBy(collator) { it.label })
+    }
+
+    fun setAccess(listener: Boolean, post: Boolean, defaultHome: Boolean, wallpaper: Boolean) {
+        checkAutoLook()
         access.update { it.copy(listener = listener, post = post) }
         refreshUsage()
         settleFocus()
@@ -567,11 +592,11 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
 
     // ---- launching ------------------------------------------------------------------
 
-    suspend fun icon(app: AppEntry, sizePx: Int, style: IconStyle, tint: Int): ImageBitmap? =
-        repo.icon(app, sizePx, style, tint)
+    suspend fun icon(app: AppEntry, sizePx: Int, look: IconLook): ImageBitmap? =
+        repo.icon(app, sizePx, look)
 
-    fun cachedIcon(app: AppEntry, sizePx: Int, style: IconStyle, tint: Int): ImageBitmap? =
-        repo.cachedIcon(app, sizePx, style, tint)
+    fun cachedIcon(app: AppEntry, sizePx: Int, look: IconLook): ImageBitmap? =
+        repo.cachedIcon(app, sizePx, look)
 
     fun launch(app: AppEntry) = repo.launch(app)
 

@@ -2,82 +2,85 @@ package dev.cascade.launcher.ui
 
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
+import android.os.SystemClock
 import android.view.View
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.graphicsLayer
-import dev.cascade.launcher.data.Goal
-import dev.cascade.launcher.data.Habit
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.foundation.pager.PagerDefaults
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.cascade.launcher.LauncherViewModel
-import dev.cascade.launcher.UiState
-import dev.cascade.launcher.HomeItem
-import dev.cascade.launcher.data.AppEntry
-import dev.cascade.launcher.data.NotificationMode
-import dev.cascade.launcher.data.AppTheme
-import dev.cascade.launcher.data.IconStyle
-import dev.cascade.launcher.data.TextSize
-import dev.cascade.launcher.data.Scene
-import dev.cascade.launcher.data.WidgetSlot
-import dev.cascade.launcher.data.FocusPreset
-import dev.cascade.launcher.R
-import androidx.compose.ui.res.stringResource
-import dev.cascade.launcher.scene.SceneBackground
 import androidx.compose.animation.AnimatedContent
-import android.os.SystemClock
-import androidx.compose.foundation.Canvas
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.cascade.launcher.HomeItem
+import dev.cascade.launcher.LauncherViewModel
+import dev.cascade.launcher.R
+import dev.cascade.launcher.UiState
+import dev.cascade.launcher.data.AppEntry
+import dev.cascade.launcher.data.AppShortcut
+import dev.cascade.launcher.data.AppTheme
+import dev.cascade.launcher.data.FocusPreset
+import dev.cascade.launcher.data.Goal
+import dev.cascade.launcher.data.Habit
+import dev.cascade.launcher.data.HomeGesture
+import dev.cascade.launcher.data.IconStyle
+import dev.cascade.launcher.data.LauncherSettings
+import dev.cascade.launcher.data.NotificationMode
+import dev.cascade.launcher.data.Scene
+import dev.cascade.launcher.data.TextSize
+import dev.cascade.launcher.data.WidgetSlot
+import dev.cascade.launcher.data.nextLook
+import dev.cascade.launcher.scene.SceneBackground
 import kotlin.math.abs
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -95,6 +98,10 @@ interface LauncherActions {
     fun openAppNotificationSettings(packageName: String)
     fun pickDigestTime()
     fun setLiveWallpaper()
+    fun requestDefaultHome()
+    fun openNotificationShade()
+    suspend fun shortcuts(app: AppEntry): List<AppShortcut>
+    fun launchShortcut(app: AppEntry, shortcut: AppShortcut)
     fun openUsageAccess()
 }
 
@@ -118,9 +125,8 @@ interface LauncherEdits {
     fun deliverDigestNow()
     fun startFocus(minutes: Int)
     fun stopFocus()
-    fun setTheme(theme: AppTheme)
-    fun setIconStyle(style: IconStyle)
-    fun setTextSize(size: TextSize)
+    /** Any change to the look; the rules are in data/Looks.kt. */
+    fun change(transform: (LauncherSettings) -> LauncherSettings)
     fun setScene(scene: Scene)
     fun setAnimateScene(animate: Boolean)
     fun addGoal(text: String, frog: Boolean)
@@ -219,13 +225,17 @@ sealed interface Overlay {
     data object Review : Overlay
     /** "Aufgaben": today, routines and "Später"; [later] opens it at the later list. */
     data class Tasks(val later: Boolean = false) : Overlay
+    /** Own name and icon for an app. */
+    data class AppEdit(val key: String) : Overlay
+    /** The steps that make Cascade the theme of the whole phone. */
+    data object Setup : Overlay
 }
 
 /** Shown as a window ([FullScreenOverlay]); the others are popups or full-screen pauses. */
 internal val Overlay?.isSheet: Boolean
     get() = when (this) {
         is Overlay.Settings, is Overlay.WidgetPicker, Overlay.Digest, is Overlay.Usage,
-        is Overlay.FolderEdit, Overlay.Review, is Overlay.Tasks -> true
+        is Overlay.FolderEdit, Overlay.Review, is Overlay.Tasks, is Overlay.AppEdit, Overlay.Setup -> true
         else -> false
     }
 
@@ -276,9 +286,7 @@ fun LauncherScreen(
             override fun deliverDigestNow() = vm.deliverDigestNow()
             override fun startFocus(minutes: Int) = vm.startFocus(minutes)
             override fun stopFocus() = vm.stopFocus()
-            override fun setTheme(theme: AppTheme) = vm.setTheme(theme)
-            override fun setIconStyle(style: IconStyle) = vm.setIconStyle(style)
-            override fun setTextSize(size: TextSize) = vm.setTextSize(size)
+            override fun change(transform: (LauncherSettings) -> LauncherSettings) = vm.change(transform)
             override fun setScene(scene: Scene) = vm.setScene(scene)
             override fun setAnimateScene(animate: Boolean) = vm.setAnimateScene(animate)
             override fun addGoal(text: String, frog: Boolean) = vm.addGoal(text, frog)
@@ -353,6 +361,7 @@ fun LauncherScreen(
     }
     BackHandler(enabled = overlay != null) { overlay = null }
 
+    AutoLook(vm)
     CompositionLocalProvider(LocalIconPeek provides vm::cachedIcon) {
         LauncherContent(
             state = state,
@@ -368,6 +377,13 @@ fun LauncherScreen(
             allAppsListState = allAppsList,
         )
     }
+}
+
+/** Looks at the clock once a minute; its own composable, so nothing else recomposes. */
+@Composable
+private fun AutoLook(vm: LauncherViewModel) {
+    val minute = rememberMinuteOfDay()
+    LaunchedEffect(minute) { vm.checkAutoLook() }
 }
 
 /** Stateless UI: everything comes in as parameters (also used for screenshot tests). */
@@ -388,7 +404,8 @@ fun LauncherContent(
     initialActiveLetter: String? = null,
     sceneTime: Float? = null,
 ) {
-    CascadeTheme(state.settings.theme, state.settings.scene, state.settings.iconStyle, state.settings.textSize, state.settings.sceneAccent) {
+    val s = state.settings
+    CascadeTheme(s.theme, s.scene, s.iconStyle, s.iconShape, s.font, s.textSize, s.sceneAccent) {
         LauncherLayers(
             state, query, onQueryChange, loadIcon, actions, edits, widgets, pagerState,
             overlay, onOverlayChange, battery, allAppsListState, initialActiveLetter, sceneTime,
@@ -435,13 +452,21 @@ private fun LauncherLayers(
                     else -> actions.launch(app)
                 }
             }
+
+            /** A shortcut into an app that is blocked right now meets the same screen as the app. */
+            override fun launchShortcut(app: AppEntry, shortcut: AppShortcut) {
+                val pkg = app.component.packageName
+                val s = state.settings
+                val open = state.minutesLeft(pkg, today) != 0 && pkg !in s.mindfulApps && !(pkg in s.usageLimits && s.focusActive(clock()))
+                if (open) actions.launchShortcut(app, shortcut) else launch(app)
+            }
         }
     }
     val minLeftText = stringResource(R.string.usage_left)
     val limitDoneText = stringResource(R.string.usage_limit_done)
     // Remembered: a new lambda on every recomposition made every visible row look "changed".
     val menuFor: (AppEntry, Int) -> AppMenu = remember(
-        state, actions, edits, onOverlayChange, mindfulApps, today, minLeftText, limitDoneText,
+        state, actions, gated, edits, onOverlayChange, mindfulApps, today, minLeftText, limitDoneText,
     ) { { app: AppEntry, favIndex: Int ->
         val isHidden = state.hiddenApps.any { it.key == app.key }
         AppMenu(
@@ -461,6 +486,9 @@ private fun LauncherLayers(
             onAddToFolder = { id ->
                 if (id == null) onOverlayChange(Overlay.FolderEdit(null, app.key)) else edits.addToFolder(id, app.key)
             },
+            onCustomize = { onOverlayChange(Overlay.AppEdit(app.key)) },
+            shortcuts = { actions.shortcuts(app) },
+            onShortcut = { gated.launchShortcut(app, it) },
             onSetLimit = { onOverlayChange(Overlay.Usage(focus = app.component.packageName)) },
             note = state.minutesLeft(app.component.packageName, today)?.let { left ->
                 if (left == 0) limitDoneText else minLeftText.format(left)
@@ -506,8 +534,22 @@ private fun LauncherLayers(
         if (pagerState.currentPage == Pages.HOME) signalEntrance()
     }
     val folderOrigins = remember { FolderOrigins() }
+    // Counts up when a gesture asks for the search field.
+    var searchRequests by remember { mutableIntStateOf(0) }
+    val onGesture: (HomeGesture) -> Unit = { gesture ->
+        when (gesture) {
+            HomeGesture.NONE -> Unit
+            HomeGesture.NOTIFICATIONS -> actions.openNotificationShade()
+            HomeGesture.TASKS -> onOverlayChange(Overlay.Tasks())
+            HomeGesture.NEXT_LOOK -> edits.change { it.nextLook() }
+            HomeGesture.SEARCH -> {
+                searchRequests++
+                scope.launch { pagerState.animateScrollToPage(Pages.ALL_APPS) }
+            }
+        }
+    }
 
-    CompositionLocalProvider(LocalEntrance provides entrance, LocalFolderOrigins provides folderOrigins, LocalSheetDrag provides sheetDrag) {
+    CompositionLocalProvider(LocalEntrance provides entrance, LocalFolderOrigins provides folderOrigins, LocalSheetDrag provides sheetDrag, LocalIconLoader provides loadIcon) {
     Box(
         Modifier
             .fillMaxSize()
@@ -590,6 +632,7 @@ private fun LauncherLayers(
                     onChangeQuick = { onOverlayChange(Overlay.WidgetPicker(WidgetSlot.QUICK)) },
                     onOpenDigest = { onOverlayChange(Overlay.Digest) },
                     onOpen = onOverlayChange,
+                    onGesture = onGesture,
                 )
                 else -> AllAppsPage(
                     state = state,
@@ -602,6 +645,7 @@ private fun LauncherLayers(
                     onLockHidden = edits::lockHidden,
                     onOpenSettings = { onOverlayChange(Overlay.Settings()) },
                     initialActiveLetter = initialActiveLetter,
+                    searchRequests = searchRequests,
                     // Quick capture from search lands on home, where the result is visible.
                     onCaptureTask = { text ->
                         edits.captureTask(text)
@@ -643,6 +687,7 @@ private fun LauncherLayers(
                     onPickTodayWidget = { onOverlayChange(Overlay.WidgetPicker(WidgetSlot.TODAY)) },
                     onOpenUsage = { onOverlayChange(Overlay.Usage()) },
                     onOpenReview = { onOverlayChange(Overlay.Review) },
+                    onOpenSetup = { onOverlayChange(Overlay.Setup) },
                     onClose = { onOverlayChange(null) },
                 )
                 is Overlay.WidgetPicker -> WidgetPickerScreen(
@@ -714,6 +759,12 @@ private fun LauncherLayers(
                     onBack = { edits.recordResisted(); onOverlayChange(null) },
                     onOpen = { onOverlayChange(null); actions.launch(o.app) },
                 )
+                is Overlay.AppEdit -> {
+                    val app = remember(state.apps, state.hiddenApps, o.key) { (state.apps + state.hiddenApps).firstOrNull { it.key == o.key } }
+                    if (app == null) LaunchedEffect(Unit) { onOverlayChange(null) }
+                    else AppEditScreen(app, state.settings, edits, onClose = { onOverlayChange(null) })
+                }
+                Overlay.Setup -> SetupScreen(state, actions, edits, onLooks = { onOverlayChange(Overlay.Settings(SettingsPage.LOOKS)) }, onClose = { onOverlayChange(null) })
                 Overlay.Review -> ReviewScreen(state = state, edits = edits, onClose = { onOverlayChange(null) })
                 is Overlay.Tasks -> TasksScreen(
                     state = state,

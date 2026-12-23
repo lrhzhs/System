@@ -1,33 +1,27 @@
 package dev.cascade.launcher.ui
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,21 +29,45 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.cascade.launcher.HomeItem
 import dev.cascade.launcher.R
 import dev.cascade.launcher.UiState
-import dev.cascade.launcher.HomeItem
 import dev.cascade.launcher.data.AppEntry
+import dev.cascade.launcher.data.HomeGesture
+import dev.cascade.launcher.data.HomeLayout
+import kotlinx.coroutines.delay
 
 /** Home page: clock, date, battery, the summary (if any) and favorites only. */
 @Composable
@@ -71,16 +89,25 @@ internal fun HomePage(
     onOpenDigest: () -> Unit,
     /** Opens a layer (review, inbox, …). */
     onOpen: (Overlay) -> Unit,
+    onGesture: (HomeGesture) -> Unit = {},
 ) {
     // Re-checked every minute, so the evening card and wind-down appear on time.
     val minute = rememberMinuteOfDay()
     val windDown = state.settings.windDownAt(minute)
     val evening = state.settings.eveningReview && minute >= EVENING_HOUR * 60
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(bottom = 112.dp)) {
+    val gesture by rememberUpdatedState(onGesture)
+    val settings by rememberUpdatedState(state.settings)
+    val pull = rememberPullGesture { gesture(settings.swipeDown) }
+    Box(
+        Modifier.fillMaxSize().pointerInput(Unit) {
+            // Only empty places: apps and cards take their own taps.
+            detectTapGestures(onDoubleTap = { gesture(settings.doubleTap) })
+        },
+    ) {
+        LazyColumn(Modifier.fillMaxSize().nestedScroll(pull).imePadding(), contentPadding = PaddingValues(bottom = 112.dp)) {
             item(key = "clock") {
                 Box(Modifier.entrance(0)) {
-                    ClockHeader(battery = battery, onClick = actions::openClock, onLongClick = onOpenSettings)
+                    ClockHeader(style = state.settings.clockStyle, battery = battery, onClick = actions::openClock, onLongClick = onOpenSettings)
                 }
             }
             item(key = "chips") {
@@ -95,6 +122,11 @@ internal fun HomePage(
                     if (state.usageAccess && !windDown) {
                         ScreenTimeChip((state.usage.values.sum() / 60_000L).toInt(), state.settings.screenGoal, onOpenUsage)
                     }
+                }
+            }
+            if (!state.settings.setupHidden && (!state.isDefaultHome || !state.wallpaperActive)) {
+                item(key = "setup") {
+                    SetupCard(state, { onOpen(Overlay.Setup) }, { edits.change { it.copy(setupHidden = true) } }, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
                 }
             }
             if (windDown) {
@@ -137,6 +169,10 @@ internal fun HomePage(
                 item(key = "empty") {
                     BodyText(stringResource(R.string.favorites_empty), Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
                 }
+            }
+            if (state.settings.homeLayout == HomeLayout.GRID) {
+                homeGrid(state, loadIcon, actions, edits, menuFor, onOpenFolder, onEditFolder)
+                return@LazyColumn
             }
             itemsIndexed(state.homeItems, key = { _, item -> item.key }, contentType = { _, item -> item::class }) { index, item ->
                 when (item) {
@@ -218,3 +254,145 @@ private fun QuickButton(onClick: () -> Unit, onLongClick: () -> Unit, modifier: 
         )
     }
 }
+
+/** Favorites as a grid: four in a row, icon above name. */
+private fun LazyListScope.homeGrid(
+    state: UiState,
+    loadIcon: IconLoader,
+    actions: LauncherActions,
+    edits: LauncherEdits,
+    menuFor: (AppEntry, Int) -> AppMenu,
+    onOpenFolder: (String) -> Unit,
+    onEditFolder: (String) -> Unit,
+) {
+    val rows = state.homeItems.chunked(GRID_COLUMNS)
+    items(rows.size, key = { r -> "grid:" + rows[r].joinToString { it.key } }, contentType = { "grid" }) { r ->
+        Row(Modifier.entrance(3 + r).fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp)) {
+            rows[r].forEachIndexed { c, item ->
+                val index = r * GRID_COLUMNS + c
+                when (item) {
+                    is HomeItem.App -> {
+                        val menu = menuFor(item.app, index)
+                        HomeTile(
+                            label = item.app.label,
+                            dot = menu.dot,
+                            onClick = { actions.launch(item.app) },
+                            menu = { open, dismiss -> AppMenuPopup(item.app, menu, open, dismiss) },
+                            modifier = Modifier.weight(1f),
+                        ) { AppIcon(item.app, TILE, loadIcon) }
+                    }
+                    is HomeItem.FolderItem -> {
+                        val origins = LocalFolderOrigins.current
+                        HomeTile(
+                            label = item.folder.name.ifBlank { stringResource(R.string.folder_default_name) },
+                            dot = item.apps.any { it.component.packageName in state.dots },
+                            onClick = { onOpenFolder(item.folder.id) },
+                            menu = { open, dismiss ->
+                                FolderMenu(
+                                    open, dismiss,
+                                    onEdit = { onEditFolder(item.folder.id) },
+                                    onMoveUp = if (index > 0) ({ edits.moveHomeItem(item.key, -1) }) else null,
+                                    onMoveDown = if (index < state.homeItems.lastIndex) ({ edits.moveHomeItem(item.key, +1) }) else null,
+                                    onDissolve = { edits.deleteFolder(item.folder.id) },
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            FolderTile(item.apps, loadIcon, TILE, Modifier.onGloballyPositioned { origins[item.folder.id] = it.boundsInRoot().center })
+                        }
+                    }
+                }
+            }
+            repeat(GRID_COLUMNS - rows[r].size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HomeTile(
+    label: String,
+    dot: Boolean,
+    onClick: () -> Unit,
+    menu: @Composable (Boolean, () -> Unit) -> Unit,
+    modifier: Modifier = Modifier,
+    icon: @Composable () -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    var open by remember { mutableStateOf(false) }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.90f else 1f, Motion.press, label = "tile")
+    Box(modifier) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .graphicsLayer { scaleX = scale; scaleY = scale }
+                .combinedClickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onClick,
+                    onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); open = true },
+                )
+                .padding(vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box {
+                icon()
+                Box(Modifier.align(Alignment.TopEnd)) { NotificationDot(dot) }
+            }
+            Text(
+                label,
+                Modifier.padding(top = 7.dp, start = 3.dp, end = 3.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(
+                    color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                    // Small text can sit on snow or the sun: a tighter, darker shadow than elsewhere.
+                    shadow = if (LocalPalette.current.isLight) null else Shadow(Color.Black.copy(alpha = 0.85f), Offset(0f, 1.5f), 7f),
+                ),
+            )
+        }
+        menu(open) { open = false }
+    }
+}
+
+/** Pulling down where there is nothing left to scroll; fires once per touch. */
+@Composable
+private fun rememberPullGesture(onPull: () -> Unit): NestedScrollConnection {
+    val haptics = LocalHapticFeedback.current
+    val distance = with(LocalDensity.current) { 64.dp.toPx() }
+    val fire by rememberUpdatedState(onPull)
+    return remember(distance) {
+        object : NestedScrollConnection {
+            private var pulled = 0f
+
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y < 0f && pulled > 0f) pulled = 0f
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput) return Offset.Zero
+                // Scrolled first: then arriving at the top is no pull, only the next touch is.
+                if (consumed.y != 0f) pulled = Float.NEGATIVE_INFINITY
+                if (available.y <= 0f || pulled < 0f) return Offset.Zero
+                pulled += available.y
+                if (pulled > distance) {
+                    pulled = Float.NEGATIVE_INFINITY // until the finger is lifted
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    fire()
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                pulled = 0f
+                return Velocity.Zero
+            }
+        }
+    }
+}
+
+private const val GRID_COLUMNS = 4
+private val TILE = 60.dp

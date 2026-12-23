@@ -1,9 +1,17 @@
 package dev.cascade.launcher.scene
 
+import android.app.WallpaperColors
+import android.graphics.Color
+import android.os.Build
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
+import androidx.annotation.RequiresApi
+import androidx.compose.ui.graphics.toArgb
+import dev.cascade.launcher.data.AppTheme
 import dev.cascade.launcher.data.Scene
 import dev.cascade.launcher.data.SettingsStore
+import dev.cascade.launcher.ui.paletteFor
+import dev.cascade.launcher.ui.sceneAccent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,26 +34,32 @@ class SceneWallpaperService : WallpaperService() {
         // Drawn on its own thread, so the wallpaper never holds up the main thread.
         private val loop = SceneLoop(minFrameNanos = FRAME_NANOS, name = "cascade-wallpaper")
         private var animate = true
-        private var shown = Scene.FOREST
+        private var shown: Look? = null
         private var visible = false
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
             setOffsetNotificationsEnabled(true)
-            loop.renderer = Scenes.create(Scene.FOREST)
             scope.launch {
                 SettingsStore(applicationContext).data
-                    .map { Triple(if (it.scene == Scene.NONE) Scene.FOREST else it.scene, it.animateScene, it.sceneDaylight) }
+                    .map { Triple(Look(it.scene, it.theme), it.animateScene, it.sceneDaylight) }
                     .distinctUntilChanged()
-                    .collect { (scene, anim, daylight) ->
-                        if (scene != shown) loop.renderer = Scenes.create(scene) ?: loop.renderer
-                        shown = scene
+                    .collect { (look, anim, daylight) ->
+                        if (look != shown) {
+                            loop.renderer = Scenes.create(look.scene) ?: PlainScene(look.plainColor)
+                            shown = look
+                            // Android 12+ recolours quick settings, keyboard, Google apps … to match.
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) notifyColorsChanged()
+                        }
                         loop.daylight = daylight
                         animate = anim
                         updateRunning()
                     }
             }
         }
+
+        @RequiresApi(Build.VERSION_CODES.O_MR1)
+        override fun onComputeColors(): WallpaperColors? = shown?.colors()
 
         override fun onVisibilityChanged(visible: Boolean) {
             this.visible = visible
@@ -86,7 +100,26 @@ class SceneWallpaperService : WallpaperService() {
             super.onDestroy()
         }
 
-        private fun updateRunning() = loop.setRunning(visible && animate)
+        /** A plain colour never changes: one frame is enough, which saves the battery. */
+        private fun updateRunning() = loop.setRunning(visible && animate && shown?.scene != Scene.NONE)
+    }
+
+    /** What decides the picture: a scene, or without one the plain colour of the theme. */
+    private data class Look(val scene: Scene, val theme: AppTheme) {
+        private val palette get() = paletteFor(theme)
+        val plainColor: Int get() = if (palette.showWallpaper) Color.BLACK else palette.background.toArgb()
+
+        @RequiresApi(Build.VERSION_CODES.O_MR1)
+        fun colors(): WallpaperColors {
+            val accent = Color.valueOf((sceneAccent(scene) ?: palette.accent).toArgb())
+            val ground = Color.valueOf(plainColor)
+            // Bright background: ask the system for dark clock and icons on the lock screen.
+            return if (scene == Scene.NONE && palette.isLight && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                WallpaperColors(accent, ground, null, WallpaperColors.HINT_SUPPORTS_DARK_TEXT)
+            } else {
+                WallpaperColors(accent, ground, null)
+            }
+        }
     }
 
     private companion object {

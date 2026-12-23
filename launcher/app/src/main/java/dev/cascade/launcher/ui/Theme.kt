@@ -11,9 +11,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import dev.cascade.launcher.data.AppTheme
+import dev.cascade.launcher.data.FontStyle
+import dev.cascade.launcher.data.IconLook
+import dev.cascade.launcher.data.IconShape
 import dev.cascade.launcher.data.IconStyle
 import dev.cascade.launcher.data.Scene
 import dev.cascade.launcher.data.TextSize
@@ -129,7 +133,10 @@ fun paletteFor(theme: AppTheme): Palette = when (theme) {
 }
 
 val LocalPalette = staticCompositionLocalOf { paletteFor(AppTheme.AMOLED) }
-val LocalIconStyle = staticCompositionLocalOf { IconStyle.MONOCHROME }
+val LocalIconLook = staticCompositionLocalOf { IconLook(IconStyle.MONOCHROME) }
+
+/** The icon colours that go with a palette. */
+internal fun Palette.iconLook(style: IconStyle, shape: IconShape) = IconLook(style, shape, text.toArgb(), accent.toArgb())
 
 val Ink: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.text
 val Dim: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.dim
@@ -145,6 +152,8 @@ fun CascadeTheme(
     theme: AppTheme = AppTheme.AMOLED,
     scene: Scene = Scene.NONE,
     iconStyle: IconStyle = IconStyle.MONOCHROME,
+    iconShape: IconShape = IconShape.SQUIRCLE,
+    font: FontStyle = FontStyle.SYSTEM,
     textSize: TextSize = TextSize.NORMAL,
     sceneAccent: Boolean = true,
     content: @Composable () -> Unit,
@@ -159,8 +168,9 @@ fun CascadeTheme(
     MaterialTheme(colorScheme = scheme) {
         CompositionLocalProvider(
             LocalPalette provides p,
-            LocalIconStyle provides iconStyle,
-            LocalDensity provides Density(density.density, density.fontScale * textSize.scale),
+            LocalIconLook provides p.iconLook(iconStyle, iconShape),
+            LocalFont provides font.family,
+            LocalDensity provides Density(density.density, density.fontScale * textSize.scale * font.scale),
             content = content,
         )
     }

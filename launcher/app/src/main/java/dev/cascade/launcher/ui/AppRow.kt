@@ -1,8 +1,13 @@
 package dev.cascade.launcher.ui
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +20,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -22,8 +28,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,16 +36,19 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,18 +56,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.cascade.launcher.R
 import dev.cascade.launcher.data.AppEntry
+import dev.cascade.launcher.data.AppShortcut
+import dev.cascade.launcher.data.IconLook
 import dev.cascade.launcher.data.IconStyle
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 
-/** Loads an app icon: (app, size in px, style, ARGB tint for monochrome). */
-typealias IconLoader = suspend (AppEntry, Int, IconStyle, Int) -> ImageBitmap?
+/** Loads an app icon: (app, size in px, how to draw it). */
+typealias IconLoader = suspend (AppEntry, Int, IconLook) -> ImageBitmap?
 
 /** Everything the long-press menu can do. Null entries are not shown. */
 class AppMenu(
@@ -84,6 +86,10 @@ class AppMenu(
     val noteWarning: Boolean = false,
     /** A notification is waiting. */
     val dot: Boolean = false,
+    /** Own name and icon. */
+    val onCustomize: (() -> Unit)? = null,
+    val shortcuts: suspend () -> List<AppShortcut> = { emptyList() },
+    val onShortcut: (AppShortcut) -> Unit = {},
 )
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -100,11 +106,10 @@ fun AppRow(
     var menuOpen by remember { mutableStateOf(false) }
     val iconSize = if (large) 44.dp else 36.dp
     val iconPx = with(LocalDensity.current) { iconSize.roundToPx() }
-    val style = LocalIconStyle.current
-    val tint = Ink.toArgb()
+    val look = LocalIconLook.current
     val peek = LocalIconPeek.current
-    val icon by produceState(remember(app.key, iconPx, style, tint) { peek(app, iconPx, style, tint) }, app.key, iconPx, style, tint) {
-        value = loadIcon(app, iconPx, style, tint)
+    val icon by produceState(remember(app, iconPx, look) { peek(app, iconPx, look) }, app, iconPx, look) {
+        value = loadIcon(app, iconPx, look)
     }
 
     // Rows sink in a little under the finger; feels more alive than a flat ripple.
@@ -133,7 +138,7 @@ fun AppRow(
                 .padding(start = 24.dp, end = 48.dp, top = if (large) 10.dp else 8.dp, bottom = if (large) 10.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (style != IconStyle.NONE) {
+            if (look.style != IconStyle.NONE) {
                 val bmp = icon
                 if (bmp != null) {
                     Image(bitmap = bmp, contentDescription = null, modifier = Modifier.size(iconSize))
@@ -175,32 +180,42 @@ fun AppRow(
             }
         }
 
-        GlassMenu(expanded = menuOpen, onDismiss = { menuOpen = false }) {
-            MenuItem(
-                if (menu.isFavorite) R.string.menu_remove_favorite else R.string.menu_add_favorite,
-                if (menu.isFavorite) Icons.Default.FavoriteBorder else Icons.Default.Favorite,
-            ) { menuOpen = false; menu.onToggleFavorite() }
-            menu.onMoveUp?.let { MenuItem(R.string.menu_move_up, Icons.Default.KeyboardArrowUp) { menuOpen = false; it() } }
-            menu.onMoveDown?.let { MenuItem(R.string.menu_move_down, Icons.Default.KeyboardArrowDown) { menuOpen = false; it() } }
-            menu.onAddToFolder?.let { add ->
-                menu.folders.take(4).forEach { (id, name) ->
-                    GlassMenuItem(
-                        stringResource(R.string.menu_add_to_folder, name.ifBlank { stringResource(R.string.folder_default_name) }),
-                        Icons.AutoMirrored.Filled.List,
-                    ) { menuOpen = false; add(id) }
-                }
-                MenuItem(R.string.menu_new_folder, Icons.Default.Add) { menuOpen = false; add(null) }
-            }
-            menu.onToggleMindful?.let {
-                MenuItem(if (menu.isMindful) R.string.menu_mindful_off else R.string.menu_mindful_on, Icons.Default.Face) { menuOpen = false; it() }
-            }
-            menu.onSetLimit?.let { MenuItem(R.string.menu_set_limit, Icons.Default.DateRange) { menuOpen = false; it() } }
-            MenuItem(if (menu.isHidden) R.string.menu_unhide else R.string.menu_hide, Icons.Default.Lock) {
-                menuOpen = false; menu.onToggleHidden()
-            }
-            MenuItem(R.string.menu_app_info, Icons.Default.Info) { menuOpen = false; menu.onAppInfo() }
-            menu.onUninstall?.let { MenuItem(R.string.menu_uninstall, Icons.Default.Delete, danger = true) { menuOpen = false; it() } }
+        AppMenuPopup(app, menu, menuOpen) { menuOpen = false }
+    }
+}
+
+/** The long-press menu of an app: its own shortcuts first, then what Cascade can do with it. */
+@Composable
+internal fun AppMenuPopup(app: AppEntry, menu: AppMenu, open: Boolean, onDismiss: () -> Unit) {
+    // Asked for only when the menu opens; most apps answer within a frame or two.
+    val shortcuts by produceState(emptyList<AppShortcut>(), app, open) { if (open) value = menu.shortcuts() }
+    GlassMenu(expanded = open, onDismiss = onDismiss) {
+        shortcuts.forEach { s ->
+            GlassMenuItem(s.label, Icons.Default.PlayArrow) { onDismiss(); menu.onShortcut(s) }
         }
+        MenuItem(
+            if (menu.isFavorite) R.string.menu_remove_favorite else R.string.menu_add_favorite,
+            if (menu.isFavorite) Icons.Default.FavoriteBorder else Icons.Default.Favorite,
+        ) { onDismiss(); menu.onToggleFavorite() }
+        menu.onCustomize?.let { MenuItem(R.string.menu_customize, Icons.Default.Edit) { onDismiss(); it() } }
+        menu.onMoveUp?.let { MenuItem(R.string.menu_move_up, Icons.Default.KeyboardArrowUp) { onDismiss(); it() } }
+        menu.onMoveDown?.let { MenuItem(R.string.menu_move_down, Icons.Default.KeyboardArrowDown) { onDismiss(); it() } }
+        menu.onAddToFolder?.let { add ->
+            menu.folders.take(4).forEach { (id, name) ->
+                GlassMenuItem(
+                    stringResource(R.string.menu_add_to_folder, name.ifBlank { stringResource(R.string.folder_default_name) }),
+                    Icons.AutoMirrored.Filled.List,
+                ) { onDismiss(); add(id) }
+            }
+            MenuItem(R.string.menu_new_folder, Icons.Default.Add) { onDismiss(); add(null) }
+        }
+        menu.onToggleMindful?.let {
+            MenuItem(if (menu.isMindful) R.string.menu_mindful_off else R.string.menu_mindful_on, Icons.Default.Face) { onDismiss(); it() }
+        }
+        menu.onSetLimit?.let { MenuItem(R.string.menu_set_limit, Icons.Default.DateRange) { onDismiss(); it() } }
+        MenuItem(if (menu.isHidden) R.string.menu_unhide else R.string.menu_hide, Icons.Default.Lock) { onDismiss(); menu.onToggleHidden() }
+        MenuItem(R.string.menu_app_info, Icons.Default.Info) { onDismiss(); menu.onAppInfo() }
+        menu.onUninstall?.let { MenuItem(R.string.menu_uninstall, Icons.Default.Delete, danger = true) { onDismiss(); it() } }
     }
 }
 

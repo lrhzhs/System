@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,8 +35,8 @@ import androidx.compose.ui.unit.sp
 import dev.cascade.launcher.R
 import dev.cascade.launcher.UiState
 import dev.cascade.launcher.data.AppEntry
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** Rows of the all-apps list. */
 private sealed interface Row {
@@ -83,6 +82,7 @@ internal fun AllAppsPage(
     /** Quick capture: search text as a task / as a focus session. */
     onCaptureTask: (String) -> Unit = {},
     onFocusOn: (String) -> Unit = {},
+    searchRequests: Int = 0,
 ) {
     Column(Modifier.fillMaxSize().imePadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -99,6 +99,7 @@ internal fun AllAppsPage(
                 val first = state.results.firstOrNull()
                 if (first != null) actions.launch(first) else if (query.isNotBlank()) actions.webSearch(query)
             },
+            focusRequests = searchRequests,
         )
     }
 }

@@ -13,6 +13,9 @@
     <!-- Lets the system show its own uninstall confirmation dialog. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
+    <!-- "Swipe down opens the notifications" on the home page; harmless, granted automatically. -->
+    <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+
     <!-- Android 11+ package visibility: only launchable apps, not QUERY_ALL_PACKAGES. -->
     <queries>
         <intent>

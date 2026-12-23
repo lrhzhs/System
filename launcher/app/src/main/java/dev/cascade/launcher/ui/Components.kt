@@ -18,78 +18,79 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.runtime.key
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Text
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import dev.cascade.launcher.R
-import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 
 data class BatteryInfo(val percent: Int, val charging: Boolean)
@@ -122,71 +123,6 @@ fun rememberBattery(): BatteryInfo? {
         onDispose { runCatching { context.unregisterReceiver(receiver) } }
     }
     return info
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun ClockHeader(battery: BatteryInfo?, onClick: () -> Unit, onLongClick: () -> Unit) {
-    val context = LocalContext.current
-    val clock = LocalClock.current
-    var now by remember { mutableLongStateOf(clock()) }
-    LaunchedEffect(clock) {
-        while (true) {
-            now = clock()
-            delay(60_000 - now % 60_000)
-        }
-    }
-    val time = remember(now) { DateFormat.getTimeFormat(context).format(Date(now)) }
-    val date = remember(now) {
-        val locale = Locale.getDefault()
-        SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale).format(Date(now))
-    }
-    val haptics = LocalHapticFeedback.current
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .combinedClickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-                onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() },
-            )
-            .padding(start = 24.dp, end = 24.dp, top = 52.dp, bottom = 26.dp),
-    ) {
-        val hour = remember(now) { java.util.Calendar.getInstance().apply { timeInMillis = now }.get(java.util.Calendar.HOUR_OF_DAY) }
-        Text(
-            stringResource(greetingFor(hour)).uppercase(),
-            style = TextStyle(
-                color = Ink.copy(alpha = 0.72f), fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                letterSpacing = 2.2.sp, shadow = LabelShadow,
-            ),
-        )
-        RollingText(
-            time,
-            TextStyle(
-                color = Ink, fontSize = 76.sp, fontWeight = FontWeight.Light, letterSpacing = (-3).sp,
-                fontFeatureSettings = "tnum", shadow = LabelShadow,
-            ),
-            Modifier.padding(top = 2.dp),
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(date, style = TextStyle(color = Ink.copy(alpha = 0.88f), fontSize = 17.sp, shadow = LabelShadow))
-            if (battery != null) {
-                Text(
-                    "  ·  ",
-                    style = TextStyle(color = Dim, fontSize = 15.sp, shadow = LabelShadow),
-                )
-                Text(
-                    text = stringResource(
-                        if (battery.charging) R.string.battery_charging else R.string.battery,
-                        battery.percent,
-                    ),
-                    maxLines = 1,
-                    style = TextStyle(color = Dim, fontSize = 15.sp, shadow = LabelShadow),
-                )
-            }
-        }
-    }
 }
 
 /**
@@ -292,7 +228,17 @@ fun formatMinuteOfDay(minuteOfDay: Int): String =
         .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault()))
 
 @Composable
-fun SearchField(query: String, onQueryChange: (String) -> Unit, onGo: () -> Unit) {
+fun SearchField(query: String, onQueryChange: (String) -> Unit, onGo: () -> Unit, focusRequests: Int = 0) {
+    // A gesture asked for the search: put the cursor there, which opens the keyboard.
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var served by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(focusRequests) }
+    LaunchedEffect(focusRequests) {
+        if (focusRequests > served) {
+            delay(260) // the page is still sliding in
+            focus.requestFocus()
+        }
+        served = focusRequests
+    }
     Box(
         Modifier
             .fillMaxWidth()
@@ -307,7 +253,7 @@ fun SearchField(query: String, onQueryChange: (String) -> Unit, onGo: () -> Unit
             value = query,
             onValueChange = onQueryChange,
             singleLine = true,
-            textStyle = TextStyle(color = Ink, fontSize = 18.sp),
+            textStyle = TextStyle(color = Ink, fontSize = 18.sp).themed(),
             cursorBrush = SolidColor(Ink),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
@@ -316,7 +262,7 @@ fun SearchField(query: String, onQueryChange: (String) -> Unit, onGo: () -> Unit
                 imeAction = ImeAction.Go,
             ),
             keyboardActions = KeyboardActions(onGo = { onGo() }),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
         )
     }
 }

@@ -1,8 +1,11 @@
 package dev.cascade.launcher
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.SearchManager
 import android.app.TimePickerDialog
+import android.app.WallpaperManager
+import android.app.role.RoleManager
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
@@ -11,7 +14,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -33,6 +38,7 @@ import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -40,23 +46,21 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dev.cascade.launcher.data.AppEntry
-import dev.cascade.launcher.notifications.DigestScheduler
-import dev.cascade.launcher.ui.paletteFor
+import dev.cascade.launcher.data.AppShortcut
 import dev.cascade.launcher.data.AppTheme
-import dev.cascade.launcher.data.WidgetSlot
 import dev.cascade.launcher.data.Scene
-import android.app.WallpaperManager
+import dev.cascade.launcher.data.WidgetSlot
+import dev.cascade.launcher.notifications.DigestScheduler
 import dev.cascade.launcher.scene.SceneWallpaperService
-import android.graphics.drawable.ColorDrawable
-import androidx.compose.ui.graphics.toArgb
 import dev.cascade.launcher.ui.LauncherActions
 import dev.cascade.launcher.ui.LauncherScreen
 import dev.cascade.launcher.ui.WidgetController
 import dev.cascade.launcher.ui.WidgetProviderEntry
+import dev.cascade.launcher.ui.paletteFor
+import kotlin.math.roundToInt
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /** FragmentActivity (not plain ComponentActivity) because BiometricPrompt needs it. */
 class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
@@ -190,7 +194,38 @@ class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
         vm.setAccess(
             listener = packageName in NotificationManagerCompat.getEnabledListenerPackages(this),
             post = DigestScheduler.canPost(this),
+            defaultHome = isDefaultHome(),
+            wallpaper = runCatching { WallpaperManager.getInstance(this).wallpaperInfo?.packageName == packageName }.getOrDefault(false),
         )
+    }
+
+    private fun isDefaultHome(): Boolean {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        return packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == packageName
+    }
+
+    private val homeRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refreshAccess() }
+
+    /** Android's own question "use Cascade as home app?"; on older phones the settings page. */
+    override fun requestDefaultHome() = guarded {
+        val roles = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) getSystemService(RoleManager::class.java) else null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && roles?.isRoleAvailable(RoleManager.ROLE_HOME) == true) {
+            homeRole.launch(roles.createRequestRoleIntent(RoleManager.ROLE_HOME))
+        } else {
+            startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+        }
+    }
+
+    override suspend fun shortcuts(app: AppEntry): List<AppShortcut> = vm.shortcuts(app)
+
+    override fun launchShortcut(app: AppEntry, shortcut: AppShortcut) = guarded { vm.launchShortcut(app, shortcut) }
+
+    /** Pulls down the notification shade. Android has no public call for it; launchers use this one. */
+    @SuppressLint("WrongConstant", "PrivateApi")
+    override fun openNotificationShade() {
+        runCatching {
+            Class.forName("android.app.StatusBarManager").getMethod("expandNotificationsPanel").invoke(getSystemService("statusbar"))
+        }
     }
 
     // ---- LauncherActions -------------------------------------------------------------

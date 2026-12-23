@@ -1,8 +1,7 @@
 package dev.cascade.launcher.ui
 
-import dev.cascade.launcher.data.WidgetSlot
-import android.view.Gravity
 import android.content.Context
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ScrollView
@@ -27,7 +26,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.cascade.launcher.R
 import dev.cascade.launcher.data.LauncherSettings
+import dev.cascade.launcher.data.WidgetSlot
 
 /** Left page: widgets from other apps (task list, notes, ...), stacked vertically. */
 @Composable

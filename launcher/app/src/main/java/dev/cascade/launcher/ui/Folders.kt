@@ -39,11 +39,6 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,13 +49,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -81,9 +79,8 @@ import dev.cascade.launcher.data.IconStyle
 @Composable
 internal fun AppIcon(app: AppEntry, size: Dp, loadIcon: IconLoader, modifier: Modifier = Modifier) {
     val px = with(LocalDensity.current) { size.roundToPx() }
-    val style = LocalIconStyle.current
-    val tint = Ink.toArgb()
-    if (style == IconStyle.NONE) {
+    val look = LocalIconLook.current
+    if (look.style == IconStyle.NONE) {
         Box(
             modifier.size(size).clip(CircleShape).background(Ink.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center,
@@ -93,8 +90,8 @@ internal fun AppIcon(app: AppEntry, size: Dp, loadIcon: IconLoader, modifier: Mo
         return
     }
     val peek = LocalIconPeek.current
-    val icon by produceState(remember(app.key, px, style, tint) { peek(app, px, style, tint) }, app.key, px, style, tint) {
-        value = loadIcon(app, px, style, tint)
+    val icon by produceState(remember(app, px, look) { peek(app, px, look) }, app, px, look) {
+        value = loadIcon(app, px, look)
     }
     val bmp = icon
     if (bmp != null) Image(bitmap = bmp, contentDescription = null, modifier = modifier.size(size)) else Spacer(modifier.size(size))
@@ -154,12 +151,24 @@ internal fun FolderRow(
             Text("${apps.size}", style = TextStyle(color = Dim, fontSize = 14.sp, shadow = LabelShadow))
             NotificationDot(dot)
         }
-        GlassMenu(expanded = menuOpen, onDismiss = { menuOpen = false }) {
-            GlassMenuItem(stringResource(R.string.folder_edit), Icons.Default.Edit) { menuOpen = false; onEdit() }
-            onMoveUp?.let { GlassMenuItem(stringResource(R.string.menu_move_up), Icons.Default.KeyboardArrowUp) { menuOpen = false; it() } }
-            onMoveDown?.let { GlassMenuItem(stringResource(R.string.menu_move_down), Icons.Default.KeyboardArrowDown) { menuOpen = false; it() } }
-            GlassMenuItem(stringResource(R.string.folder_dissolve), Icons.Default.Clear, danger = true) { menuOpen = false; onDissolve() }
-        }
+        FolderMenu(menuOpen, { menuOpen = false }, onEdit, onMoveUp, onMoveDown, onDissolve)
+    }
+}
+
+@Composable
+internal fun FolderMenu(
+    open: Boolean,
+    onDismiss: () -> Unit,
+    onEdit: () -> Unit,
+    onMoveUp: (() -> Unit)?,
+    onMoveDown: (() -> Unit)?,
+    onDissolve: () -> Unit,
+) {
+    GlassMenu(expanded = open, onDismiss = onDismiss) {
+        GlassMenuItem(stringResource(R.string.folder_edit), Icons.Default.Edit) { onDismiss(); onEdit() }
+        onMoveUp?.let { GlassMenuItem(stringResource(R.string.menu_move_up), Icons.Default.KeyboardArrowUp) { onDismiss(); it() } }
+        onMoveDown?.let { GlassMenuItem(stringResource(R.string.menu_move_down), Icons.Default.KeyboardArrowDown) { onDismiss(); it() } }
+        GlassMenuItem(stringResource(R.string.folder_dissolve), Icons.Default.Clear, danger = true) { onDismiss(); onDissolve() }
     }
 }
 
@@ -315,7 +324,7 @@ internal fun FolderEditScreen(
                 value = name,
                 onValueChange = { name = it.take(40) },
                 singleLine = true,
-                textStyle = TextStyle(color = Ink, fontSize = 18.sp),
+                textStyle = TextStyle(color = Ink, fontSize = 18.sp).themed(),
                 cursorBrush = SolidColor(Accent),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 modifier = Modifier.fillMaxWidth(),
