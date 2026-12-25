@@ -103,7 +103,7 @@ fun AppRow(
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHapticFeedback.current
-    var menuOpen by remember { mutableStateOf(false) }
+    var menuOpen by rememberMenuOpen()
     val iconSize = if (large) 44.dp else 36.dp
     val iconPx = with(LocalDensity.current) { iconSize.roundToPx() }
     val look = LocalIconLook.current

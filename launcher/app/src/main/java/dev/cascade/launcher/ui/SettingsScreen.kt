@@ -119,7 +119,7 @@ internal fun SettingsScreen(
                         SettingsPage.PRODUCTIVITY -> productivityItems(state, edits, widgets, onPickTodayWidget, onOpenUsage, onOpenReview)
                         SettingsPage.NOTIFICATIONS -> notificationItems(state, apps, actions, edits)
                         SettingsPage.WIDGETS -> widgetItems(state, widgets, onChangeQuick)
-                        SettingsPage.ABOUT -> aboutItems(state)
+                        SettingsPage.ABOUT -> aboutItems(state, actions)
                     }
                 }
             }
@@ -571,8 +571,10 @@ private fun NotificationModeRow(
 }
 
 /** Version and privacy text, plus the on-device speed measurement (for tuning the launcher). */
-private fun LazyListScope.aboutItems(state: UiState) {
+private fun LazyListScope.aboutItems(state: UiState, actions: LauncherActions) {
     item { SheetGroup { BodyText(stringResource(R.string.about_text)) } }
+    backupItems(actions)
+    crashItems()
     item {
         val context = androidx.compose.ui.platform.LocalContext.current
         val startup = PerfMonitor.startup
@@ -587,10 +589,7 @@ private fun LazyListScope.aboutItems(state: UiState) {
                         context.packageManager.getPackageInfo(context.packageName, 0).versionName
                     }.getOrNull().orEmpty()
                     val extra = "Szene: ${state.settings.scene.name} · Animation: ${if (state.settings.animateScene) "an" else "aus"} · Theme: ${state.settings.theme.name}"
-                    val send = android.content.Intent(android.content.Intent.ACTION_SEND)
-                        .setType("text/plain")
-                        .putExtra(android.content.Intent.EXTRA_TEXT, PerfMonitor.report(version, extra))
-                    context.startActivity(android.content.Intent.createChooser(send, null))
+                    shareText(context, PerfMonitor.report(version, extra))
                 }
             }
         }

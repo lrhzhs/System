@@ -8,6 +8,7 @@ import dev.cascade.launcher.data.AppEntry
 import dev.cascade.launcher.data.AppRepository
 import dev.cascade.launcher.data.AppShortcut
 import dev.cascade.launcher.data.AppTheme
+import dev.cascade.launcher.data.Backup
 import dev.cascade.launcher.data.DigestData
 import dev.cascade.launcher.data.DigestStore
 import dev.cascade.launcher.data.FOLDER_PREFIX
@@ -43,6 +44,7 @@ import dev.cascade.launcher.data.removeHabit
 import dev.cascade.launcher.data.restoreHabit
 import dev.cascade.launcher.data.restoreInbox
 import dev.cascade.launcher.data.restoreTask
+import dev.cascade.launcher.data.restoredFrom
 import dev.cascade.launcher.data.rollOver
 import dev.cascade.launcher.data.toggleHabit
 import dev.cascade.launcher.data.toggleTask
@@ -62,6 +64,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** One entry on the home screen: an app or a folder ("box") of apps. */
 sealed interface HomeItem {
@@ -276,6 +279,22 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     // ---- widgets --------------------------------------------------------------------
 
     suspend fun currentSettings(): LauncherSettings = settings.data.first()
+
+    /** Chosen before Android's file window opens; used and forgotten when it comes back. */
+    var backupPassword: CharArray? = null
+
+    suspend fun lockedBackup(password: CharArray): ByteArray {
+        val now = currentSettings()
+        return withContext(Dispatchers.Default) { Backup.lock(now, password) }
+    }
+
+    /** @throws Backup.WrongPassword, @throws Backup.NotABackup; then nothing has changed. */
+    suspend fun restoreBackup(file: ByteArray, password: CharArray) {
+        val backup = withContext(Dispatchers.Default) { Backup.unlock(file, password) }
+        settings.update { it.restoredFrom(backup) }
+        FocusScheduler.reschedule(app)
+        DigestScheduler.reschedule(app)
+    }
 
     /** Adds a bound widget; for the quick slot, [onReplaced] receives the old id to delete. */
     fun addWidget(id: Int, slot: WidgetSlot, onReplaced: (Int) -> Unit) {

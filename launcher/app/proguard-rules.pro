@@ -8,3 +8,7 @@
     public static int wtf(...);
     public static boolean isLoggable(...);
 }
+
+# Readable crash reports: keep names and line numbers. Unused code is still removed.
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable

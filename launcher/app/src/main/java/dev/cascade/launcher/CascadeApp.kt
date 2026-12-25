@@ -13,6 +13,7 @@ class CascadeApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashLog(this).install(packageManager.getPackageInfo(packageName, 0).versionName.orEmpty())
         dev.cascade.launcher.perf.PerfMonitor.onAppCreate()
         DigestScheduler.createChannel(this)
         FocusScheduler.createChannel(this)

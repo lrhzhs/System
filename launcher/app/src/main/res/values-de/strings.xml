@@ -66,7 +66,7 @@
     <string name="mode_summary">Zusammenfassung</string>
     <string name="mode_block">Blockieren</string>
     <string name="app_notification_settings">Android-Benachrichtigungseinstellungen dieser App</string>
-    <string name="about_text">Cascade 5.0.1. Funktioniert komplett offline: keine Internet-Berechtigung, Einstellungen und Zusammenfassungen sind auf diesem Gerät verschlüsselt.</string>
+    <string name="about_text">Cascade 5.1.0. Funktioniert komplett offline: keine Internet-Berechtigung, Einstellungen und Zusammenfassungen sind auf diesem Gerät verschlüsselt.</string>
     <string name="notification_filter_name">Cascade-Benachrichtigungsfilter</string>
     <string name="focus">Fokus</string>
     <string name="focus_until">Fokus bis %1$s</string>
@@ -174,7 +174,7 @@
     <string name="scene_nebula">Weltall</string>
     <string name="theme">Design</string>
     <string name="settings_productivity_summary">Heute-Karte · %1$d Limits · %2$d Pausen</string>
-    <string name="about_summary">Version, Datenschutz</string>
+    <string name="about_summary">Sicherung, Version, Absturzberichte</string>
     <string name="back">Zurück</string>
     <string name="widgets_help">Wische vom Startbildschirm nach rechts für deine Widget-Seite. Der runde Knopf unten rechts öffnet das Schnell-Widget.</string>
     <!-- 3.0 visuals -->
@@ -387,4 +387,27 @@
     <string name="setup_card">Cascade fertig einrichten</string>
     <string name="setup_card_home">Mach es zur Start-App, dann ist es immer da.</string>
     <string name="setup_card_wallpaper">Für Sperrbildschirm und Handy-Farben fehlt noch der Hintergrund.</string>
+    <string name="backup_title">Sicherung</string>
+    <string name="backup_help">Speichert Favoriten, Ordner, Aufgaben, Looks und Limits in einer Datei, geschützt mit deinem Passwort. Widgets musst du auf einem neuen Handy neu hinzufügen.</string>
+    <string name="backup_save">Speichern</string>
+    <string name="backup_load">Laden</string>
+    <string name="backup_password">Passwort</string>
+    <string name="backup_password_again">Passwort wiederholen</string>
+    <string name="backup_password_differs">Die beiden Passwörter sind verschieden.</string>
+    <string name="backup_save_note">Mindestens %1$d Zeichen. Schreib es dir auf: Ohne Passwort kann niemand die Datei öffnen, auch Cascade nicht.</string>
+    <string name="backup_load_note">Das ersetzt Favoriten, Aufgaben und Looks auf diesem Handy.</string>
+    <string name="backup_choose_place">Ort wählen…</string>
+    <string name="backup_choose_file">Datei wählen…</string>
+    <string name="password_show">Anzeigen</string>
+    <string name="password_hide">Verbergen</string>
+    <string name="backup_saved">Sicherung gespeichert</string>
+    <string name="backup_loaded">Sicherung geladen</string>
+    <string name="backup_wrong_password">Falsches Passwort oder beschädigte Datei. Es wurde nichts geändert.</string>
+    <string name="backup_not_a_backup">Das ist keine Cascade-Sicherung. Es wurde nichts geändert.</string>
+    <string name="backup_failed">Das hat nicht geklappt. Bitte versuch es noch einmal.</string>
+    <string name="backup_unlock_subtitle">Die Sicherung enthält deine ausgeblendeten Apps</string>
+    <string name="crash_title">Absturzberichte</string>
+    <string name="crash_none">Keine Abstürze notiert. Berichte bleiben auf diesem Handy, bis du sie teilst.</string>
+    <string name="crash_last">Letzter Absturz: %1$s. Der Bericht bleibt auf diesem Handy, bis du ihn teilst.</string>
+    <string name="crash_clear">Löschen</string>
 </resources>

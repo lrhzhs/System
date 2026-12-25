@@ -234,6 +234,8 @@ class LauncherScreenshotTest {
         override fun pickDigestTime() {}
         override fun setLiveWallpaper() {}
         override fun openUsageAccess() {}
+        override fun saveBackup(password: String) {}
+        override fun loadBackup(password: String) {}
         override fun requestDefaultHome() {}
         override fun openNotificationShade() {}
         override suspend fun shortcuts(app: AppEntry) = emptyList<dev.cascade.launcher.data.AppShortcut>()

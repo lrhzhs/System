@@ -41,6 +41,9 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
 - **Typefaces** (bundled, SIL Open Font License): Nunito, Lora, Space Grotesk, Patrick Hand or the phone's own
 - **Clocks**: classic, big, hands, in words, small. Favorites as a list or a 4-column grid
 - **Gestures**: swipe down on any page and double-tap on home (notifications, search, tasks, next look)
+- **Move favorites with the finger**: hold, then pull; works in the list and the grid
+- **Backup**: all settings in one file, locked with your password (Settings → Info)
+- **Crash reports** stay on the phone until you share them
 - **Set up your phone** (Settings): home app, look, wallpaper, notification dots, screen time in one list
 - **Phone colours**: as live wallpaper, Cascade tells Android its accent colour; from Android 12 quick
   settings, keyboard and many apps follow it (if wallpaper colours are on in the phone's settings)
@@ -93,7 +96,7 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
 - **Speed measurement** (Settings → About): live frame read-out (share of stuttering frames, median / 99 %
   frame time) and start-up times, measured on the phone itself with Android's `FrameMetrics`; a shareable
   text report. Off by default, nothing leaves the phone unless you share it
-- Speed: baseline profile installed with the APK, icon memory cache, fewer recompositions while swiping
+- Speed: baseline profile installed with the APK, icon memory cache (an update redraws only that app's icon), remembered app list, fewer recompositions while swiping
 - **Focus mode** (home page): for 30 min, 1 h or 2 h every app on *Allow* also goes to the
   summary (favorites, calls and alarms still come through); when it ends, the summary is released
 - **Summary screen**: grouped by app, *Show more* for busy apps, swipe an app or a single message
@@ -119,6 +122,8 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
 | Only the home activity is exported; a library's exported receiver is removed | `AndroidManifest.xml` |
 | `allowBackup=false` + data-extraction rules that exclude everything (no cloud backup, no device transfer) | `xml/data_extraction_rules.xml` |
 | Favorites / hidden list stored with **DataStore, encrypted AES-256-GCM** with a key in the **Android Keystore** | `data/Crypto.kt`, `data/SettingsStore.kt` |
+| Backup file: **AES-256-GCM**, key from your password (**PBKDF2-SHA-256**, 310,000 rounds). Saving with hidden apps needs the screen lock; loading never reveals hidden apps | `data/Backup.kt` |
+| The remembered app list (for a fast start) is encrypted with the Keystore key; crash reports are plain text in the app's private folder | `data/AppListCache.kt`, `CrashLog.kt` |
 | Hidden apps need **BiometricPrompt** (strong biometrics or device PIN/pattern); no screen lock = no hidden apps | `MainActivity.requestUnlockHidden` |
 | Hidden apps re-lock as soon as the launcher leaves the screen; they're not searchable while locked | `MainActivity.onStop`, `LauncherViewModel` |
 | `FLAG_SECURE` while hidden apps are visible (no screenshots / recording / recents thumbnail) | `MainActivity` |
@@ -223,6 +228,8 @@ keyPassword=...
 - [ ] Drag along the A–Z rail → letters wave; switch the rail to the left side
 - [ ] Settings → About → Show frame measurement: numbers appear top-right; Share report opens the share sheet
 - [ ] Settings → Looks → tap a look: background, icons, typeface and clock change together
+- [ ] Hold a favorite, pull it to another place, restart: the order stays
+- [ ] Settings → Info → Backup: save, change something, load: it is back; a wrong password changes nothing
 - [ ] Set as wallpaper, change the look → lock screen and (Android 12+) quick settings follow
 - [ ] Look → Change by itself: the evening look appears after the chosen time
 - [ ] Swipe down on home → notifications; long-press an app → its shortcuts, Customize → name / emoji

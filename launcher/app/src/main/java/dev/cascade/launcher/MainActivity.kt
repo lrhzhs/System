@@ -48,6 +48,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import dev.cascade.launcher.data.AppEntry
 import dev.cascade.launcher.data.AppShortcut
 import dev.cascade.launcher.data.AppTheme
+import dev.cascade.launcher.data.Backup
 import dev.cascade.launcher.data.Scene
 import dev.cascade.launcher.data.WidgetSlot
 import dev.cascade.launcher.notifications.DigestScheduler
@@ -58,9 +59,12 @@ import dev.cascade.launcher.ui.WidgetController
 import dev.cascade.launcher.ui.WidgetProviderEntry
 import dev.cascade.launcher.ui.paletteFor
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** FragmentActivity (not plain ComponentActivity) because BiometricPrompt needs it. */
 class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
@@ -311,7 +315,86 @@ class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
         ).show()
     }
 
-    override fun requestUnlockHidden() {
+    override fun requestUnlockHidden() = withScreenLock(R.string.unlock_title, R.string.unlock_subtitle) { vm.unlockHidden() }
+
+    // ---- backup ---------------------------------------------------------------------
+
+    private val backupTarget = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        backup(uri, R.string.backup_saved) { file, password ->
+            val bytes = vm.lockedBackup(password)
+            withContext(Dispatchers.IO) { checkNotNull(contentResolver.openOutputStream(file, "wt")).use { it.write(bytes) } }
+        }
+    }
+
+    private val backupSource = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        backup(uri, R.string.backup_loaded) { file, password ->
+            val bytes = withContext(Dispatchers.IO) {
+                checkNotNull(contentResolver.openInputStream(file)).use { input ->
+                    val out = java.io.ByteArrayOutputStream()
+                    val part = ByteArray(16 * 1024)
+                    while (true) {
+                        val n = input.read(part)
+                        if (n < 0) break
+                        out.write(part, 0, n)
+                        if (out.size() > Backup.MAX_BYTES) throw Backup.NotABackup() // picked a video by mistake
+                    }
+                    out.toByteArray()
+                }
+            }
+            vm.restoreBackup(bytes, password)
+        }
+    }
+
+    private fun backup(uri: Uri?, done: Int, work: suspend (Uri, CharArray) -> Unit) {
+        val password = vm.backupPassword
+        vm.backupPassword = null
+        if (uri == null) return // cancelled
+        lifecycleScope.launch {
+            val message = try {
+                work(uri, checkNotNull(password))
+                done
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Backup.WrongPassword) {
+                R.string.backup_wrong_password
+            } catch (_: Backup.NotABackup) {
+                R.string.backup_not_a_backup
+            } catch (_: Exception) {
+                R.string.backup_failed
+            } finally {
+                password?.fill('\u0000')
+            }
+            Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun saveBackup(password: String) {
+        lifecycleScope.launch {
+            val pick = {
+                vm.backupPassword = password.toCharArray()
+                openPicker { backupTarget.launch("Cascade-${java.time.LocalDate.now()}.cascade") }
+            }
+            // The file would name the hidden apps, so it needs the same key as looking at them.
+            if (vm.currentSettings().hidden.isEmpty()) pick()
+            else withScreenLock(R.string.backup_title, R.string.backup_unlock_subtitle) { pick() }
+        }
+    }
+
+    override fun loadBackup(password: String) {
+        vm.backupPassword = password.toCharArray()
+        openPicker { backupSource.launch(arrayOf("*/*")) }
+    }
+
+    private fun openPicker(open: () -> Unit) {
+        try {
+            open()
+        } catch (_: ActivityNotFoundException) {
+            vm.backupPassword = null
+            Toast.makeText(this, R.string.backup_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun withScreenLock(title: Int, subtitle: Int, onUnlocked: () -> Unit) {
         // STRONG|DEVICE_CREDENTIAL is only supported from API 30; older devices fall back
         // to WEAK|DEVICE_CREDENTIAL. Either way, a screen lock is required.
         val authenticators = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -330,14 +413,14 @@ class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
             ContextCompat.getMainExecutor(this),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    vm.unlockHidden()
+                    onUnlocked()
                 }
             },
         )
         prompt.authenticate(
             BiometricPrompt.PromptInfo.Builder()
-                .setTitle(getString(R.string.unlock_title))
-                .setSubtitle(getString(R.string.unlock_subtitle))
+                .setTitle(getString(title))
+                .setSubtitle(getString(subtitle))
                 .setAllowedAuthenticators(authenticators)
                 .setConfirmationRequired(false)
                 .build(),

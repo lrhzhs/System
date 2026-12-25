@@ -67,7 +67,7 @@
     <string name="mode_summary">Summary</string>
     <string name="mode_block">Block</string>
     <string name="app_notification_settings">Android notification settings for this app</string>
-    <string name="about_text">Cascade 5.0.1. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
+    <string name="about_text">Cascade 5.1.0. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
     <string name="notification_filter_name">Cascade notification filter</string>
     <string name="focus">Focus</string>
     <string name="focus_until">Focus until %1$s</string>
@@ -175,7 +175,7 @@
     <string name="scene_nebula">Space</string>
     <string name="theme">Theme</string>
     <string name="settings_productivity_summary">Today card · %1$d limits · %2$d pauses</string>
-    <string name="about_summary">Version, privacy</string>
+    <string name="about_summary">Backup, version, crash reports</string>
     <string name="back">Back</string>
     <string name="widgets_help">Swipe right from home for your widgets page. The round button bottom-right opens the quick widget.</string>
     <!-- 3.0 visuals -->
@@ -388,4 +388,27 @@
     <string name="setup_card">Finish setting up Cascade</string>
     <string name="setup_card_home">Make it your home app, so it is always there.</string>
     <string name="setup_card_wallpaper">Lock screen and phone colours still need the wallpaper.</string>
+    <string name="backup_title">Backup</string>
+    <string name="backup_help">Keeps favorites, folders, tasks, looks and limits in one file, locked with your password. Widgets have to be added again on a new phone.</string>
+    <string name="backup_save">Save</string>
+    <string name="backup_load">Load</string>
+    <string name="backup_password">Password</string>
+    <string name="backup_password_again">Password again</string>
+    <string name="backup_password_differs">The two passwords are different.</string>
+    <string name="backup_save_note">At least %1$d characters. Write it down: without it nobody can open the file, not even Cascade.</string>
+    <string name="backup_load_note">This replaces favorites, tasks and looks on this phone.</string>
+    <string name="backup_choose_place">Choose place…</string>
+    <string name="backup_choose_file">Choose file…</string>
+    <string name="password_show">Show</string>
+    <string name="password_hide">Hide</string>
+    <string name="backup_saved">Backup saved</string>
+    <string name="backup_loaded">Backup loaded</string>
+    <string name="backup_wrong_password">Wrong password, or the file is damaged. Nothing was changed.</string>
+    <string name="backup_not_a_backup">This is not a Cascade backup. Nothing was changed.</string>
+    <string name="backup_failed">That did not work. Please try again.</string>
+    <string name="backup_unlock_subtitle">The backup contains your hidden apps</string>
+    <string name="crash_title">Crash reports</string>
+    <string name="crash_none">No crashes noted. Reports stay on this phone until you share them.</string>
+    <string name="crash_last">Last crash: %1$s. The report stays on this phone until you share it.</string>
+    <string name="crash_clear">Delete</string>
 </resources>

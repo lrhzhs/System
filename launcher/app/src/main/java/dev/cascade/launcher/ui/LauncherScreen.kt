@@ -103,6 +103,9 @@ interface LauncherActions {
     suspend fun shortcuts(app: AppEntry): List<AppShortcut>
     fun launchShortcut(app: AppEntry, shortcut: AppShortcut)
     fun openUsageAccess()
+    /** Asks where to, then writes all settings into a file locked with [password]. */
+    fun saveBackup(password: String)
+    fun loadBackup(password: String)
 }
 
 /** Edits the user can make from menus and settings. */

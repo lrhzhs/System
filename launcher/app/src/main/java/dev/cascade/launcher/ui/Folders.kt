@@ -114,7 +114,7 @@ internal fun FolderRow(
     dot: Boolean = false,
 ) {
     val haptics = LocalHapticFeedback.current
-    var menuOpen by remember { mutableStateOf(false) }
+    var menuOpen by rememberMenuOpen()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.96f else 1f, Motion.press, label = "press")

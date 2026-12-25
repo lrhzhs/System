@@ -2,6 +2,7 @@ package dev.cascade.launcher.data
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.os.Handler
@@ -13,6 +14,7 @@ import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import java.io.File
 import java.text.Collator
 import java.text.Normalizer
 import java.util.concurrent.ConcurrentHashMap
@@ -21,6 +23,9 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -34,6 +39,8 @@ class AppEntry(
     val isWorkProfile: Boolean,
     /** The user's own icon for this app: an emoji or [ICON_ORIGINAL]; null = follow the style. */
     val customIcon: String? = null,
+    /** Counts up when the app is updated, so its icon is drawn again, and only its icon. */
+    val revision: Int = 0,
 ) {
     /** Lower-case, accent-free label used for matching. */
     val searchKey: String = normalize(label)
@@ -45,13 +52,13 @@ class AppEntry(
         ?.toString()
         ?: "#"
 
-    override fun equals(other: Any?) = other is AppEntry && other.key == key && other.label == label && other.customIcon == customIcon
+    override fun equals(other: Any?) = other is AppEntry && other.key == key && other.label == label && other.customIcon == customIcon && other.revision == revision
     override fun hashCode() = key.hashCode()
 
     /** With the user's own name and icon; keeps the instance when nothing changes. */
     fun customized(name: String?, icon: String?): AppEntry =
         if ((name == null || name == label) && icon == customIcon) this
-        else AppEntry(key, name ?: label, component, user, isWorkProfile, icon)
+        else AppEntry(key, name ?: label, component, user, isWorkProfile, icon, revision)
 }
 
 private val MARKS = Regex("\\p{Mn}+")
@@ -79,27 +86,57 @@ class AppRepository(context: Context) {
             (value.asAndroidBitmap().allocationByteCount / 1024).coerceAtLeast(1)
     }
 
-    fun apps(): Flow<List<AppEntry>> = callbackFlow {
+    private val revisions = ConcurrentHashMap<String, Int>()
+    private val listCache = AppListCache(File(appContext.noBackupFilesDir, "apps.enc"))
+    @Volatile private var latest: List<AppEntry>? = null
+
+    /** The list of last time at once (if there is one), then the current one and every change. */
+    fun apps(): Flow<List<AppEntry>> = flow {
+        (latest ?: savedApps()?.also { latest = it })?.let { emit(it) }
+        emitAll(freshApps())
+    }.distinctUntilChanged().flowOn(Dispatchers.IO)
+
+    private fun savedApps(): List<AppEntry>? {
+        val me = Process.myUserHandle()
+        val saved = listCache.read() ?: return null
+        val users = saved.map { it.profile }.distinct().associateWith { userManager.getUserForSerialNumber(it) }
+        return saved.mapNotNull { s ->
+            val user = users[s.profile] ?: return@mapNotNull null
+            val component = ComponentName.unflattenFromString(s.component) ?: return@mapNotNull null
+            AppEntry("${s.component}@${s.profile}", s.label, component, user, user != me)
+        }
+    }
+
+    private fun remember(apps: List<AppEntry>) {
+        val before = latest
+        latest = apps
+        if (before != apps) listCache.write(apps.map { AppListCache.Saved(it.component.flattenToShortString(), it.label, userManager.getSerialNumberForUser(it.user)) })
+    }
+
+    private fun freshApps(): Flow<List<AppEntry>> = callbackFlow {
         val callback = object : LauncherApps.Callback() {
-            private fun changed() {
-                iconCache.evictAll()
-                trySend(Unit)
+            private fun reload() { trySend(Unit) }
+
+            /** Only this app's icons are thrown away; all others stay ready. */
+            private fun changed(pkg: String) {
+                revisions.merge(pkg, 1, Int::plus)
+                iconCache.snapshot().keys.forEach { if (it.startsWith("$pkg/")) iconCache.remove(it) }
+                reload()
             }
-            override fun onPackageRemoved(packageName: String, user: UserHandle) = changed()
-            override fun onPackageAdded(packageName: String, user: UserHandle) = changed()
-            override fun onPackageChanged(packageName: String, user: UserHandle) = changed()
-            override fun onPackagesAvailable(p: Array<out String>, user: UserHandle, replacing: Boolean) = changed()
-            override fun onPackagesUnavailable(p: Array<out String>, user: UserHandle, replacing: Boolean) = changed()
-            override fun onPackagesSuspended(p: Array<out String>, user: UserHandle) = changed()
-            override fun onPackagesUnsuspended(p: Array<out String>, user: UserHandle) = changed()
+            override fun onPackageRemoved(packageName: String, user: UserHandle) = changed(packageName)
+            override fun onPackageAdded(packageName: String, user: UserHandle) = changed(packageName)
+            override fun onPackageChanged(packageName: String, user: UserHandle) = changed(packageName)
+            override fun onPackagesAvailable(p: Array<out String>, user: UserHandle, replacing: Boolean) = reload()
+            override fun onPackagesUnavailable(p: Array<out String>, user: UserHandle, replacing: Boolean) = reload()
+            override fun onPackagesSuspended(p: Array<out String>, user: UserHandle) = reload()
+            override fun onPackagesUnsuspended(p: Array<out String>, user: UserHandle) = reload()
         }
         launcherApps.registerCallback(callback, Handler(Looper.getMainLooper()))
         send(Unit)
         awaitClose { launcherApps.unregisterCallback(callback) }
     }
         .conflate()
-        .map { loadApps() }
-        .flowOn(Dispatchers.IO)
+        .map { loadApps().also(::remember) }
 
     private fun loadApps(): List<AppEntry> {
         val me = Process.myUserHandle()
@@ -123,6 +160,7 @@ class AppRepository(context: Context) {
                         component = info.componentName,
                         user = user,
                         isWorkProfile = user != me,
+                        revision = revisions[info.componentName.packageName] ?: 0,
                     )
                 }
         }
@@ -134,7 +172,7 @@ class AppRepository(context: Context) {
         if (look.style == IconStyle.NONE) null else iconCache[iconKey(app, sizePx, look)]
 
     private fun iconKey(app: AppEntry, sizePx: Int, look: IconLook) =
-        "${app.key}|$sizePx|${look.style}|${look.shape}|${look.ink}|${look.accent}|${app.customIcon.orEmpty()}"
+        "${app.key}|$sizePx|${look.style}|${look.shape}|${look.ink}|${look.accent}|${app.customIcon.orEmpty()}|${app.revision}"
 
     /** Icon in the given [look]. Decoded and drawn off the main thread. */
     suspend fun icon(app: AppEntry, sizePx: Int, look: IconLook): ImageBitmap? {
@@ -142,7 +180,10 @@ class AppRepository(context: Context) {
         // Cache hits return at once, without a thread hop.
         iconCache[iconKey(app, sizePx, look)]?.let { return it }
         return withContext(iconThreads) {
-            val info = infos[app.key] ?: return@withContext null
+            // Right after the start the list may still be the saved one: then ask for this app alone.
+            val info = infos[app.key]
+                ?: runCatching { launcherApps.resolveActivity(Intent().setComponent(app.component), app.user) }.getOrNull()
+                ?: return@withContext null
             // Unbadged: the tile can't show the work badge, so rows show a "Work" label.
             val icon = runCatching { info.getIcon(0) }.getOrNull() ?: return@withContext null
             IconRenderer.render(icon, look, sizePx, app.customIcon).asImageBitmap()

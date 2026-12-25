@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,8 +33,10 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -101,13 +104,17 @@ internal fun HomePage(
     val evening = state.settings.eveningReview && minute >= EVENING_HOUR * 60
     val gesture by rememberUpdatedState(onGesture)
     val settings by rememberUpdatedState(state.settings)
-    Box(
+    val columns = if (state.settings.homeLayout == HomeLayout.GRID) GRID_COLUMNS else 1
+    val listState = rememberLazyListState()
+    val drag = rememberHomeDrag(listState, columns, state.homeItems, edits::moveHomeItem)
+    val homeItems = drag.order ?: state.homeItems
+    CompositionLocalProvider(LocalHomeDrag provides drag) { Box(
         Modifier.fillMaxSize().pointerInput(Unit) {
             // Only empty places: apps and cards take their own taps.
             detectTapGestures(onDoubleTap = { gesture(settings.doubleTap) })
         },
     ) {
-        LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(bottom = 112.dp)) {
+        LazyColumn(Modifier.fillMaxSize().imePadding().homeDrag(drag), state = listState, contentPadding = PaddingValues(bottom = 112.dp)) {
             item(key = "clock") {
                 Box(Modifier.entrance(0)) {
                     ClockHeader(style = state.settings.clockStyle, battery = battery, onClick = actions::openClock, onLongClick = onOpenSettings)
@@ -168,16 +175,17 @@ internal fun HomePage(
                     EveningCard({ onOpen(Overlay.Review) }, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
                 }
             }
-            if (state.loaded && state.homeItems.isEmpty()) {
+            if (state.loaded && homeItems.isEmpty()) {
                 item(key = "empty") {
                     BodyText(stringResource(R.string.favorites_empty), Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
                 }
             }
             if (state.settings.homeLayout == HomeLayout.GRID) {
-                homeGrid(state, loadIcon, actions, edits, menuFor, onOpenFolder, onEditFolder)
+                homeGrid(state, homeItems, loadIcon, actions, edits, menuFor, onOpenFolder, onEditFolder)
                 return@LazyColumn
             }
-            itemsIndexed(state.homeItems, key = { _, item -> item.key }, contentType = { _, item -> item::class }) { index, item ->
+            itemsIndexed(homeItems, key = { _, item -> item.key }, contentType = { _, item -> item::class }) { index, item ->
+                val place = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null).dragSource(item.key).entrance(3 + index)
                 when (item) {
                     is HomeItem.App -> AppRow(
                         app = item.app,
@@ -185,7 +193,7 @@ internal fun HomePage(
                         loadIcon = loadIcon,
                         onClick = { actions.launch(item.app) },
                         menu = menuFor(item.app, index),
-                        modifier = Modifier.entrance(3 + index),
+                        modifier = place,
                     )
                     is HomeItem.FolderItem -> FolderRow(
                         folder = item.folder,
@@ -194,10 +202,10 @@ internal fun HomePage(
                         onOpen = { onOpenFolder(item.folder.id) },
                         onEdit = { onEditFolder(item.folder.id) },
                         onMoveUp = if (index > 0) ({ edits.moveHomeItem(item.key, -1) }) else null,
-                        onMoveDown = if (index < state.homeItems.lastIndex) ({ edits.moveHomeItem(item.key, +1) }) else null,
+                        onMoveDown = if (index < homeItems.lastIndex) ({ edits.moveHomeItem(item.key, +1) }) else null,
                         onDissolve = { edits.deleteFolder(item.folder.id) },
                         dot = item.apps.any { it.component.packageName in state.dots },
-                        modifier = Modifier.entrance(3 + index),
+                        modifier = place,
                     )
                 }
             }
@@ -210,7 +218,8 @@ internal fun HomePage(
                 .align(Alignment.BottomEnd)
                 .padding(end = 24.dp, bottom = 24.dp),
         )
-    }
+        DraggedItem(drag, loadIcon)
+    } }
 }
 
 @Composable
@@ -261,6 +270,7 @@ private fun QuickButton(onClick: () -> Unit, onLongClick: () -> Unit, modifier: 
 /** Favorites as a grid: four in a row, icon above name. */
 private fun LazyListScope.homeGrid(
     state: UiState,
+    homeItems: List<HomeItem>,
     loadIcon: IconLoader,
     actions: LauncherActions,
     edits: LauncherEdits,
@@ -268,10 +278,10 @@ private fun LazyListScope.homeGrid(
     onOpenFolder: (String) -> Unit,
     onEditFolder: (String) -> Unit,
 ) {
-    val rows = state.homeItems.chunked(GRID_COLUMNS)
-    items(rows.size, key = { r -> "grid:" + rows[r].joinToString { it.key } }, contentType = { "grid" }) { r ->
+    val rows = homeItems.chunked(GRID_COLUMNS)
+    items(rows.size, key = { r -> HomeDrag.GRID_ROW + r }, contentType = { "grid" }) { r ->
         Row(Modifier.entrance(3 + r).fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp)) {
-            rows[r].forEachIndexed { c, item ->
+            rows[r].forEachIndexed { c, item -> key(item.key) {
                 val index = r * GRID_COLUMNS + c
                 when (item) {
                     is HomeItem.App -> {
@@ -281,7 +291,7 @@ private fun LazyListScope.homeGrid(
                             dot = menu.dot,
                             onClick = { actions.launch(item.app) },
                             menu = { open, dismiss -> AppMenuPopup(item.app, menu, open, dismiss) },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).dragSource(item.key),
                         ) { AppIcon(item.app, TILE, loadIcon) }
                     }
                     is HomeItem.FolderItem -> {
@@ -295,17 +305,17 @@ private fun LazyListScope.homeGrid(
                                     open, dismiss,
                                     onEdit = { onEditFolder(item.folder.id) },
                                     onMoveUp = if (index > 0) ({ edits.moveHomeItem(item.key, -1) }) else null,
-                                    onMoveDown = if (index < state.homeItems.lastIndex) ({ edits.moveHomeItem(item.key, +1) }) else null,
+                                    onMoveDown = if (index < homeItems.lastIndex) ({ edits.moveHomeItem(item.key, +1) }) else null,
                                     onDissolve = { edits.deleteFolder(item.folder.id) },
                                 )
                             },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).dragSource(item.key),
                         ) {
                             FolderTile(item.apps, loadIcon, TILE, Modifier.onGloballyPositioned { origins[item.folder.id] = it.boundsInRoot().center })
                         }
                     }
                 }
-            }
+            } }
             repeat(GRID_COLUMNS - rows[r].size) { Spacer(Modifier.weight(1f)) }
         }
     }
@@ -322,7 +332,7 @@ private fun HomeTile(
     icon: @Composable () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
-    var open by remember { mutableStateOf(false) }
+    var open by rememberMenuOpen()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.90f else 1f, Motion.press, label = "tile")
