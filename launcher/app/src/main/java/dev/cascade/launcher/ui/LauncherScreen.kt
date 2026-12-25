@@ -598,7 +598,7 @@ private fun LauncherLayers(
         }
         HorizontalPager(
             state = pagerState,
-            modifier = Modifier.fillMaxSize().systemBarsPadding(),
+            modifier = Modifier.fillMaxSize().pullGesture { onGesture(state.settings.swipeDown) }.systemBarsPadding(),
             beyondViewportPageCount = 1,
             key = { it },
             // A short flick is enough to change page; settles quickly without bouncing.

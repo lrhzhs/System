@@ -40,7 +40,7 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
 - **App shortcuts** at the top of the long-press menu ("New message", …)
 - **Typefaces** (bundled, SIL Open Font License): Nunito, Lora, Space Grotesk, Patrick Hand or the phone's own
 - **Clocks**: classic, big, hands, in words, small. Favorites as a list or a 4-column grid
-- **Gestures** on home: swipe down and double-tap (notifications, search, tasks, next look)
+- **Gestures**: swipe down on any page and double-tap on home (notifications, search, tasks, next look)
 - **Set up your phone** (Settings): home app, look, wallpaper, notification dots, screen time in one list
 - **Phone colours**: as live wallpaper, Cascade tells Android its accent colour; from Android 12 quick
   settings, keyboard and many apps follow it (if wallpaper colours are on in the phone's settings)

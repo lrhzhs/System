@@ -17,6 +17,7 @@
     <string name="unlock_title">Show hidden apps</string>
     <string name="unlock_subtitle">Confirm it\'s you</string>
     <string name="no_screen_lock">Set up a screen lock to protect hidden apps</string>
+    <string name="shade_unavailable">This phone does not allow it. Pull from the very top edge.</string>
     <string name="cannot_open">Can\'t open this</string>
     <string name="work_badge">Work</string>
     <string name="page_widgets">Widgets</string>
@@ -66,7 +67,7 @@
     <string name="mode_summary">Summary</string>
     <string name="mode_block">Block</string>
     <string name="app_notification_settings">Android notification settings for this app</string>
-    <string name="about_text">Cascade 5.0.0. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
+    <string name="about_text">Cascade 5.0.1. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
     <string name="notification_filter_name">Cascade notification filter</string>
     <string name="focus">Focus</string>
     <string name="focus_until">Focus until %1$s</string>

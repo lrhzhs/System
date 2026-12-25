@@ -16,6 +16,7 @@
     <string name="unlock_title">Versteckte Apps anzeigen</string>
     <string name="unlock_subtitle">Bestätige, dass du es bist</string>
     <string name="no_screen_lock">Richte eine Displaysperre ein, um versteckte Apps zu schützen</string>
+    <string name="shade_unavailable">Dein Handy erlaubt das nicht. Zieh ganz oben vom Rand.</string>
     <string name="cannot_open">Kann nicht geöffnet werden</string>
     <string name="work_badge">Arbeit</string>
     <string name="page_widgets">Widgets</string>
@@ -65,7 +66,7 @@
     <string name="mode_summary">Zusammenfassung</string>
     <string name="mode_block">Blockieren</string>
     <string name="app_notification_settings">Android-Benachrichtigungseinstellungen dieser App</string>
-    <string name="about_text">Cascade 5.0.0. Funktioniert komplett offline: keine Internet-Berechtigung, Einstellungen und Zusammenfassungen sind auf diesem Gerät verschlüsselt.</string>
+    <string name="about_text">Cascade 5.0.1. Funktioniert komplett offline: keine Internet-Berechtigung, Einstellungen und Zusammenfassungen sind auf diesem Gerät verschlüsselt.</string>
     <string name="notification_filter_name">Cascade-Benachrichtigungsfilter</string>
     <string name="focus">Fokus</string>
     <string name="focus_until">Fokus bis %1$s</string>

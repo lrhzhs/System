@@ -17,6 +17,8 @@ val keystoreProps = Properties().apply {
 }
 
 android {
+    // The touch tests need the merged resources and manifest.
+    testOptions { unitTests.isIncludeAndroidResources = true }
     namespace = "dev.cascade.launcher"
     compileSdk = 35
 
@@ -24,8 +26,8 @@ android {
         applicationId = "dev.cascade.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "5.0.0"
+        versionCode = 18
+        versionName = "5.0.1"
     }
 
     signingConfigs {
@@ -104,4 +106,17 @@ dependencies {
     // Installs the bundled baseline profiles (Compose + ours) for sideloaded APKs, so the UI
     // is ahead-of-time compiled instead of running interpreted/JIT on the first launches.
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+
+    // Touch tests: real finger movements on the real screens, without a phone.
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+}
+
+// Screenshot tests and touch tests each bring their own Android runtime, and only one fits into
+// a process: every test class gets a fresh one.
+tasks.withType<Test>().configureEach {
+    forkEvery = 1
+    maxParallelForks = 2
 }

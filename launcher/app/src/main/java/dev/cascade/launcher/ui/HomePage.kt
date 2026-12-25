@@ -5,6 +5,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -49,6 +51,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -67,6 +70,7 @@ import dev.cascade.launcher.UiState
 import dev.cascade.launcher.data.AppEntry
 import dev.cascade.launcher.data.HomeGesture
 import dev.cascade.launcher.data.HomeLayout
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 
 /** Home page: clock, date, battery, the summary (if any) and favorites only. */
@@ -97,14 +101,13 @@ internal fun HomePage(
     val evening = state.settings.eveningReview && minute >= EVENING_HOUR * 60
     val gesture by rememberUpdatedState(onGesture)
     val settings by rememberUpdatedState(state.settings)
-    val pull = rememberPullGesture { gesture(settings.swipeDown) }
     Box(
         Modifier.fillMaxSize().pointerInput(Unit) {
             // Only empty places: apps and cards take their own taps.
             detectTapGestures(onDoubleTap = { gesture(settings.doubleTap) })
         },
     ) {
-        LazyColumn(Modifier.fillMaxSize().nestedScroll(pull).imePadding(), contentPadding = PaddingValues(bottom = 112.dp)) {
+        LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(bottom = 112.dp)) {
             item(key = "clock") {
                 Box(Modifier.entrance(0)) {
                     ClockHeader(style = state.settings.clockStyle, battery = battery, onClick = actions::openClock, onLongClick = onOpenSettings)
@@ -357,42 +360,59 @@ private fun HomeTile(
     }
 }
 
-/** Pulling down where there is nothing left to scroll; fires once per touch. */
+/**
+ * Pulling down where there is nothing left to scroll, on any page; fires once per touch.
+ * A page that had to scroll up first asks for a longer pull, so scrolling back opens nothing.
+ * Starting right below the status bar always counts, however far the page is scrolled.
+ */
 @Composable
-private fun rememberPullGesture(onPull: () -> Unit): NestedScrollConnection {
+internal fun Modifier.pullGesture(onPull: () -> Unit): Modifier {
     val haptics = LocalHapticFeedback.current
-    val distance = with(LocalDensity.current) { 64.dp.toPx() }
+    val density = LocalDensity.current
     val fire by rememberUpdatedState(onPull)
-    return remember(distance) {
+    var fromEdge by remember { mutableStateOf(false) }
+    val connection = remember(density) {
+        val short = with(density) { 56.dp.toPx() }
+        val long = with(density) { 120.dp.toPx() }
+        val wobble = with(density) { 40.dp.toPx() }
         object : NestedScrollConnection {
             private var pulled = 0f
-
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (available.y < 0f && pulled > 0f) pulled = 0f
-                return Offset.Zero
-            }
+            private var scrolled = 0f
+            private var fired = false
 
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (source != NestedScrollSource.UserInput) return Offset.Zero
-                // Scrolled first: then arriving at the top is no pull, only the next touch is.
-                if (consumed.y != 0f) pulled = Float.NEGATIVE_INFINITY
-                if (available.y <= 0f || pulled < 0f) return Offset.Zero
-                pulled += available.y
-                if (pulled > distance) {
-                    pulled = Float.NEGATIVE_INFINITY // until the finger is lifted
+                if (source != NestedScrollSource.UserInput || fired) return Offset.Zero
+                if (consumed.y != 0f && !fromEdge) {
+                    scrolled += abs(consumed.y)
+                    pulled = 0f
+                }
+                pulled = (pulled + available.y + if (fromEdge) consumed.y else 0f).coerceAtLeast(0f)
+                if (pulled > if (scrolled > wobble && !fromEdge) long else short) {
+                    fired = true
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     fire()
                 }
                 return Offset.Zero
             }
 
+            // The finger is lifted.
             override suspend fun onPreFling(available: Velocity): Velocity {
                 pulled = 0f
+                scrolled = 0f
+                fired = false
                 return Velocity.Zero
             }
         }
     }
+    return nestedScroll(connection).pointerInput(Unit) {
+        awaitEachGesture {
+            fromEdge = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position.y < TOP_EDGE.toPx()
+        }
+    }
 }
+
+/** The status bar and a finger's width below it. */
+private val TOP_EDGE = 72.dp
 
 private const val GRID_COLUMNS = 4
 private val TILE = 60.dp

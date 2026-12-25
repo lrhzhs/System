@@ -225,7 +225,7 @@ class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
     override fun openNotificationShade() {
         runCatching {
             Class.forName("android.app.StatusBarManager").getMethod("expandNotificationsPanel").invoke(getSystemService("statusbar"))
-        }
+        }.onFailure { toast(R.string.shade_unavailable) } // never fail silently
     }
 
     // ---- LauncherActions -------------------------------------------------------------
