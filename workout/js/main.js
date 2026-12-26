@@ -4,6 +4,7 @@
    ============================================================ */
 $$('nav.tabs button').forEach(b => b.onclick = () => { if (b.dataset.v !== 'library') PICK = null; go(b.dataset.v); });
 $('#gearBtn').onclick = () => openSettings();
+$('#lvChip').onclick = () => { PTAB = 'awards'; go('progress'); };
 document.addEventListener('pointerdown', () => Native.unlock(), {once: true});
 /* a bundled photo that is missing falls back to the original on GitHub */
 document.addEventListener('error', e => {

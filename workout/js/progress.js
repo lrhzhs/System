@@ -7,6 +7,7 @@ RENDER.progress = function renderProgress() {
   const tabs = [['overview', 'OVERVIEW'], ['records', 'RECORDS'], ['body', 'BODY'], ['history', 'HISTORY'], ['awards', 'AWARDS']];
   $('#v-progress').innerHTML = `<div class="subtabs">${tabs.map(([k, n]) => `<button data-pt="${k}" class="${PTAB === k ? 'on' : ''}">${n}</button>`).join('')}</div><div id="ptBody"></div>`;
   $$('[data-pt]').forEach(b => b.onclick = () => { PTAB = b.dataset.pt; RENDER.progress(); });
+  const on = $('[data-pt].on'); if (on) on.scrollIntoView({block: 'nearest', inline: 'nearest'});
   ({overview: pOverview, records: pRecords, body: pBody, history: pHistory, awards: pAwards})[PTAB]($('#ptBody'));
 };
 
@@ -194,9 +195,15 @@ function editSession(id) {
 /* ---------------- awards ---------------- */
 function pAwards(el) {
   const x = xpInfo(), A = achievements(), got = A.filter(a => a.on).length;
-  el.innerHTML = `<div class="panel pad"><div class="ttl">Rank ladder</div>
-      <div class="row" style="gap:6px;flex-wrap:wrap">${RANKS.map(([r, lv]) => `<div class="kpi" style="flex:1;min-width:70px;${r === x.rank ? 'border-color:var(--gold)' : ''}"><div class="v rank-${r}" style="text-shadow:0 0 10px currentColor">${r}</div><div class="k">LV ${lv}+</div></div>`).join('')}</div>
-      <div class="dim sm mt">XP: each working set 5–15 (harder = more), finished session 50, record 25, daily quests 10–60, all quests in a day +50, achievement 100.</div></div>
-    <div class="panel pad mt"><div class="ttl">Achievements · ${got}/${A.length}</div>
-      <div class="ach">${A.map(a => `<div class="badge ${a.on ? 'on' : ''}"><div class="bi">${a.icon}</div><b>${esc(a.name)}</b><span>${esc(a.desc)}</span></div>`).join('')}</div></div>`;
+  const medal = on => { const id = 'md' + (++GID); return `<svg viewBox="0 0 100 100"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${on
+    ? '<stop offset="0" stop-color="#ffe08a"/><stop offset=".55" stop-color="#c98a1a"/><stop offset="1" stop-color="#7a4d0a"/>'
+    : '<stop offset="0" stop-color="#2a3a63"/><stop offset="1" stop-color="#121c38"/>'}</linearGradient></defs>
+    <polygon points="50,4 91,27 91,73 50,96 9,73 9,27" fill="url(#${id})" stroke="${on ? '#ffe9a8' : 'rgba(120,170,255,.25)'}" stroke-width="2.5" ${on ? 'style="filter:drop-shadow(0 0 6px rgba(255,207,90,.55))"' : ''}/>
+    <polygon points="50,15 81,33 81,67 50,85 19,67 19,33" fill="${on ? 'rgba(40,20,0,.35)' : 'rgba(0,0,0,.25)'}"/></svg>`; };
+  el.innerHTML = `<div class="panel pad hud"><div class="ttl">Rank ladder <span class="ct">LV ${x.level}</span></div>
+      <div class="ladder">${RANKS.map(([r, lv]) => `<div class="kpi ${r === x.rank ? 'cur' : ''}">${rankBadge(r, 40)}<div class="k">LV ${lv}+</div></div>`).join('')}</div>
+      <div class="dim sm mt">XP: working set 5–15 (harder = more) · session 50 · record 25 · daily quests 10–60 · all quests in a day +50 · achievement 100.</div></div>
+    <div class="panel pad mt"><div class="ttl">Achievements <span class="ct">${got} / ${A.length}</span></div>
+      <div class="meter" style="margin:-4px 0 14px"><i style="width:${got / A.length * 100}%;background:linear-gradient(90deg,#c98a1a,#ffcf5a)"></i></div>
+      <div class="ach">${A.slice().sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0)).map(a => `<div class="badge ${a.on ? 'on' : ''}"><div class="medal">${medal(a.on)}<span class="bi">${a.on ? a.icon : a.icon}</span></div><b>${esc(a.name)}</b><span>${esc(a.desc)}</span></div>`).join('')}</div></div>`;
 }

@@ -11,14 +11,16 @@
 <meta name="apple-mobile-web-app-title" content="Training">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
+<link rel="preload" href="fonts/rajdhani-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <div class="wrap">
-  <header class="hero">
-    <div class="sys-word">[ THE SYSTEM ]</div>
-    <h1>TRAINING</h1>
-    <button class="gear" id="gearBtn" aria-label="Settings">⚙</button>
+  <header class="appbar">
+    <div class="ab-l"><div class="sys-word">THE SYSTEM</div><h1 id="pageTitle">Home</h1></div>
+    <button class="lvchip" id="lvChip" aria-label="Level and rank"></button>
+    <button class="gear" id="gearBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </header>
 
   <div id="sessionBar"></div>
@@ -27,7 +29,7 @@
 
   <section class="view" id="v-body">
     <div class="body-grid">
-      <div class="panel pad">
+      <div class="panel pad hud">
         <div class="ttl">Muscle status</div>
         <div class="row" style="margin-bottom:8px">
           <div class="seg" id="bodyMode"><button data-m="rec" class="on">RECOVERY</button><button data-m="vol">WEEK SETS</button><button data-m="plain">MAP</button></div>
@@ -48,21 +50,20 @@
 
   <section class="view" id="v-library">
     <div id="pickBanner"></div>
-    <div class="filters">
-      <input class="f" id="q" placeholder="Search 873 exercises…" autocomplete="off">
-      <select class="f" id="fm"></select>
-      <select class="f" id="fe"></select>
-      <select class="f" id="fc"></select>
+    <div class="row" style="flex-wrap:nowrap">
+      <div class="search grow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input class="f" id="q" placeholder="Search 873 exercises…" autocomplete="off" type="search"></div>
+      <button class="btn" id="fToggle" aria-expanded="false">Filters</button>
     </div>
-    <div class="chips" id="gchips">
-      <label class="chip"><input type="checkbox" id="fp" checked> Primary muscle only</label>
-      <label class="chip"><input type="checkbox" id="fmy"> My equipment</label>
-      <label class="chip"><input type="checkbox" id="fr"> Recovered muscles</label>
-      <label class="chip"><input type="checkbox" id="ffav"> ★ Favourites</label>
-      <span class="grow"></span>
-      <button class="btn sm" id="newCustom">+ Own exercise</button>
-      <span class="sm dim mono" id="gcount"></span>
+    <div class="scrollx mt" id="mchips"></div>
+    <div id="fMore" hidden>
+      <div class="filters"><select class="f" id="fm"></select><select class="f" id="fe"></select><select class="f" id="fc"></select></div>
+      <div class="chips mt"><label class="chip"><input type="checkbox" id="fp" checked> Primary muscle only</label>
+        <label class="chip"><input type="checkbox" id="fmy"> My equipment</label>
+        <label class="chip"><input type="checkbox" id="fr"> Recovered muscles</label></div>
     </div>
+    <div class="row mt"><label class="chip"><input type="checkbox" id="ffav"> ★ Favourites</label><span class="grow"></span>
+      <span class="sm dim mono" id="gcount"></span><button class="btn sm" id="newCustom">+ Own exercise</button></div>
     <div class="grid" id="grid"></div>
     <div id="more" class="empty"></div>
   </section>
@@ -71,11 +72,11 @@
 </div>
 
 <nav class="tabs">
-  <button data-v="home" class="on"><span class="ic">◈</span>HOME</button>
-  <button data-v="body"><span class="ic">◎</span>BODY</button>
-  <button data-v="train"><span class="ic">⚔</span>TRAIN</button>
-  <button data-v="library"><span class="ic">▦</span>LIBRARY</button>
-  <button data-v="progress"><span class="ic">▲</span>PROGRESS</button>
+  <button data-v="home" class="on"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1z"/></svg></span>Home</button>
+  <button data-v="body"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.2" r="2.2"/><path d="M5 8.5c2.3.8 4.6 1.2 7 1.2s4.7-.4 7-1.2M12 9.7V15m-3.2 6L12 15l3.2 6"/></svg></span>Body</button>
+  <button data-v="train"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5v5M5.5 7v10M18.5 7v10M21.5 9.5v5M5.5 12h13"/></svg></span>Train</button>
+  <button data-v="library"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span>Library</button>
+  <button data-v="progress"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M6 16v-4M11 16V8M16 16v-6M20 5l-5 4-4-3-6 4"/></svg></span>Progress</button>
 </nav>
 
 <div class="modal" id="modal"><div class="box panel pad" id="mbox"></div></div>

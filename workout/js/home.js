@@ -15,74 +15,76 @@ RENDER.home = function renderHome() {
   const ffRun = FF.running();
   const hour = new Date().getHours(), hi = hour < 5 ? 'Late night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
+  const nextR = RANKS[RANKS.findIndex(r => r[0] === x.rank) + 1];
+  const kcalCol = f.kcal > g.kcal * 1.1 ? '#ff5468' : '#2fd583';
   $('#v-home').innerHTML = `<div class="home-grid"><div class="col">
-    <div class="panel pad">
-      <div class="hunter">${rankBadge(x.rank)}
+    <div class="panel pad hud hero-card">
+      <div class="hunter">${rankBadge(x.rank, 84)}
         <div class="grow" style="min-width:0"><div class="dim sm">${hi}${p.name ? ',' : ''}</div><h2>${esc(p.name || 'Hunter')}</h2>
-          <div class="mono sm" style="color:var(--cy2)">LV ${x.level} · RANK ${x.rank}${x.rank !== 'S' ? ` <span class="dim">→ ${RANKS[RANKS.findIndex(r => r[0] === x.rank) + 1][0]} at LV ${RANKS[RANKS.findIndex(r => r[0] === x.rank) + 1][1]}</span>` : ''}</div>
+          <div class="lvl">LV ${x.level} · RANK ${x.rank}${nextR ? ` <span class="dim">→ ${nextR[0]} at LV ${nextR[1]}</span>` : ''}</div>
           <div class="xpbar"><i style="width:${x.into / x.need * 100}%"></i></div>
           <div class="dim sm mono">${fmtNum(x.into)} / ${fmtNum(x.need)} XP · total ${fmtNum(x.xp)}</div></div></div>
-      <div class="kpis"><div class="kpi"><div class="v">${weekN}<span class="dim sm">/${p.days || 3}</span></div><div class="k">THIS WEEK</div></div>
-        <div class="kpi"><div class="v">${weekStreak()}🔥</div><div class="k">WEEK STREAK</div></div>
-        <div class="kpi"><div class="v">${dayStreak()}</div><div class="k">DAY STREAK</div></div></div>
+      <div class="kpis"><div class="kpi"><div class="v">${weekN}<span class="dim" style="font-size:15px">/${p.days || 3}</span></div><div class="k">This week</div></div>
+        <div class="kpi"><div class="v">${weekStreak()}<span style="font-size:17px"> 🔥</span></div><div class="k">Week streak</div></div>
+        <div class="kpi"><div class="v">${dayStreak()}<span style="font-size:17px"> ⚡</span></div><div class="k">Day streak</div></div></div>
     </div>
 
     <div class="panel pad today-card">
-      <div class="ttl">Today · ${new Date().toLocaleDateString([], {weekday: 'long', day: 'numeric', month: 'short'})}</div>
+      <div class="ttl">Today <span class="ct">${new Date().toLocaleDateString([], {weekday: 'long', day: 'numeric', month: 'short'})}</span></div>
       <div class="ringwrap">${ring(ready, ready + '%', 'READY')}
         <div class="grow" style="min-width:0">
           ${S.active ? `<h3>Session running</h3><div class="sm dim">${esc(S.active.name)}</div><button class="btn pri mt" onclick="go('train')">Continue</button>`
           : doneToday.length ? `<h3>Done for today ✓</h3><div class="sm dim">${doneToday.map(s => esc(s.name)).join(', ')} · ${doneToday.reduce((a, s) => a + s.sets.filter(z => !z.warm).length, 0)} sets</div>
-              <div class="sm mt">Recover: eat, drink, sleep. ${fresh} of 17 muscles are ready.</div>`
-          : plan ? `<h3>${esc(plan.name)}</h3><div class="sm dim">${plan.items.length} exercises · ${readiness(workoutMuscles(plan).p, F)}% of its muscles ready</div>
-              <div class="row mt"><button class="btn pri" id="hStart">Start</button><button class="btn" id="hGen">Something else</button></div>`
+              <div class="sm" style="margin-top:6px">Recover: eat, drink, sleep. ${fresh} of 17 muscles are ready.</div>`
+          : plan ? `<div class="dim sm">Planned</div><h3>${esc(plan.name)}</h3><div class="sm dim">${plan.items.length} exercises · ${readiness(workoutMuscles(plan).p, F)}% of its muscles ready</div>
+              <div class="row mt"><button class="btn pri" id="hStart">▶ Start</button><button class="btn" id="hGen">Something else</button></div>`
           : `<h3>${Object.keys(S.schedule).some(d => S.schedule[d]) ? 'Rest day' : 'Free day'}</h3><div class="sm dim">${fresh} of 17 muscle groups are ready${ready < 50 ? ' — take it easy.' : '.'}</div>
-              <div class="row mt"><button class="btn pri" id="hGen">Generate workout</button></div>`}
+              <div class="row mt"><button class="btn pri" id="hGen">⚡ Generate workout</button></div>`}
         </div></div>
-      ${ffRun ? `<div class="box2" style="border-color:#2ecc71;margin-top:10px"><div class="row" style="flex-wrap:nowrap"><span style="font-size:22px">🌲</span>
-          <div class="grow" style="min-width:0"><b>${esc(ffRun.task)}</b><div class="sm dim">Running in FocusForest${ffRun.paused ? ' · paused' : ''} · <span class="mono" style="color:#fff">${Math.floor(ffRun.ms / 60e3)} min</span></div></div>
-          ${S.active ? '' : '<button class="btn sm pri" id="ffLog">Log sets</button>'}</div></div>` : ''}
+      ${ffRun ? `<div class="ff-live"><span class="pulse"></span>
+          <div class="grow" style="min-width:0"><b>🌲 ${esc(ffRun.task)}</b><div class="sm dim">Running in FocusForest${ffRun.paused ? ' · paused' : ''} · <span class="mono" style="color:#fff">${Math.floor(ffRun.ms / 60e3)} min</span></div></div>
+          ${S.active ? '' : '<button class="btn sm pri" id="ffLog">Log sets</button>'}</div>` : ''}
       ${S.ff.on ? `<div class="sm dim mt">🌲 FocusForest ${S.ff.err ? `<span class="down">⚠ ${esc(S.ff.err)}</span>` : `linked · synced ${S.ff.last ? ago(S.ff.last) : '…'}`}</div>` : ''}
-      ${c ? `<div class="sm dim mt">Check-in: slept ${c.sleep} h · energy ${c.energy}/5 · soreness ${c.sore}/5 <a href="#" id="redoCheck">edit</a></div>`
+      ${c ? `<div class="sm dim mt">Slept ${c.sleep} h · energy ${c.energy}/5 · soreness ${c.sore}/5 · <a href="#" id="redoCheck">edit</a></div>`
         : `<details class="box2 checkin" open><summary>DAILY CHECK-IN</summary>
           <label>Sleep last night: <b id="slv">7.5</b> h</label><input type="range" id="sl" min="3" max="11" step=".5" value="7.5">
           <label>Energy: <b id="env">3</b>/5</label><input type="range" id="en" min="1" max="5" value="3">
           <label>Soreness: <b id="sov">2</b>/5</label><input type="range" id="so" min="1" max="5" value="2">
-          <button class="btn pri mt" id="saveCheck" style="width:100%">Save check-in · +10 XP</button></details>`}
+          <button class="btn pri block mt" id="saveCheck">Save check-in · +10 XP</button></details>`}
     </div>
 
-    <div class="panel pad"><div class="ttl">Recovery</div>
-      <div class="row" style="align-items:flex-start;flex-wrap:nowrap"><div id="homeMap" style="width:46%;max-width:220px;cursor:pointer" onclick="go('body')"></div>
-      <div class="grow sm">${ANATOMY.ALL.slice().sort((a, b) => F[b] - F[a]).slice(0, 6).map(m => `<div class="row" style="gap:6px;margin:3px 0;flex-wrap:nowrap"><span class="dot" style="background:${fcol(F[m])}"></span><span class="grow">${ANATOMY.NAMES[m]}</span><span class="mono" style="color:${status(F[m]).c}">${Math.round(F[m])}%</span></div>`).join('')}
-      <button class="btn sm mt" onclick="go('body')">Full body map →</button></div></div></div>
+    <div class="panel pad"><div class="ttl">Recovery <span class="ct">${fresh}/17 ready</span></div>
+      <div class="row" style="align-items:center;flex-wrap:nowrap"><div id="homeMap" style="width:48%;max-width:230px;cursor:pointer" onclick="go('body')"></div>
+      <div class="grow sm">${ANATOMY.ALL.slice().sort((a, b) => F[b] - F[a]).slice(0, 6).map(m => `<div class="row" style="gap:7px;margin:5px 0;flex-wrap:nowrap"><span class="dot" style="background:${fcol(F[m])};box-shadow:0 0 6px ${fcol(F[m])}"></span><span class="grow">${ANATOMY.NAMES[m]}</span><span class="mono" style="color:${status(F[m]).c}">${Math.round(F[m])}%</span></div>`).join('')}
+      <button class="btn sm mt" onclick="go('body')">Body map →</button></div></div></div>
   </div>
 
   <div class="col">
-    <div class="panel pad"><div class="ttl">Daily quests · ${qDone}/${q.length}</div>
+    <div class="panel pad">
+      <div class="qhead">${ring(qDone / q.length * 100, qDone + '/' + q.length, '', '#8b6cff', {w: 10, fs: 27})}
+        <div class="grow"><div class="ttl" style="margin:0">Daily quests</div><div class="sm dim">${qDone === q.length ? 'All done — bonus earned.' : `Finish all ${q.length} for a +50 XP bonus.`}</div></div></div>
       ${q.map(z => `<div class="quest ${z.done ? 'done' : ''}" data-q="${z.id}"><div class="qbox" ${z.manual ? 'data-tick' : ''}>✓</div>
         <div class="grow" style="min-width:0"><div class="qn">${esc(z.n)}</div>${z.prog !== undefined && !z.done ? `<div class="qbar"><i style="width:${clamp(z.prog * 100, 0, 100)}%"></i></div>` : ''}</div>
         <span class="qx">+${z.xp} XP</span></div>`).join('')}
-      ${qDone === q.length ? '<div class="allq">✦ ALL QUESTS COMPLETE · +50 XP ✦</div>' : '<div class="dim sm mt">Finish every quest today for a +50 XP bonus.</div>'}
+      ${qDone === q.length ? '<div class="allq">✦ ALL QUESTS COMPLETE · +50 XP ✦</div>' : ''}
     </div>
 
     <div class="panel pad"><div class="ttl">Fuel</div>
-      <div class="track"><span class="nm">💧 Water</span><span class="val">${round(f.water / 1000, 2)} / ${round(g.water / 1000, 1)} L</span>
-        <div class="meter"><i style="width:${clamp(f.water / g.water * 100, 0, 100)}%;background:#5eb8ff"></i></div>
-        <div class="btns"><button class="btn sm" data-water="250">+250 ml</button><button class="btn sm" data-water="500">+500 ml</button><button class="btn sm" data-water="-250">−250</button></div></div>
-      <div class="track"><span class="nm">🥩 Protein</span><span class="val">${round(f.prot)} / ${g.prot} g</span>
-        <div class="meter"><i style="width:${clamp(f.prot / g.prot * 100, 0, 100)}%;background:#ff9f43"></i></div></div>
-      <div class="track"><span class="nm">🔥 Calories</span><span class="val">${fmtNum(f.kcal)} / ${fmtNum(g.kcal)} kcal</span>
-        <div class="meter"><i style="width:${clamp(f.kcal / g.kcal * 100, 0, 100)}%;background:${f.kcal > g.kcal * 1.1 ? '#ff4d4d' : '#2ecc71'}"></i></div>
-        <div class="btns">${S.foods.map(fd => `<button class="btn sm" data-food="${fd.id}" title="${fd.kcal} kcal · ${fd.p} g protein">+ ${esc(fd.n)}</button>`).join('')}
+      <div class="fuel">
+        <div>${ring(f.water / g.water * 100, '', '', '#4da3ff', {icon: '💧'})}<div class="fv">${round(f.water / 1000, 2)}<span class="dim"> / ${round(g.water / 1000, 1)} L</span></div><div class="fl">Water</div></div>
+        <div>${ring(f.prot / g.prot * 100, '', '', '#ff9f43', {icon: '🥩'})}<div class="fv">${round(f.prot)}<span class="dim"> / ${g.prot} g</span></div><div class="fl">Protein</div></div>
+        <div>${ring(f.kcal / g.kcal * 100, '', '', kcalCol, {icon: '🔥'})}<div class="fv">${fmtNum(f.kcal)}<span class="dim"> / ${fmtNum(g.kcal)}</span></div><div class="fl">Calories</div></div>
+      </div>
+      <div class="quick"><div class="scrollx"><button class="btn sm" data-water="250">💧 +250 ml</button><button class="btn sm" data-water="500">💧 +500 ml</button><button class="btn sm ghost" data-water="-250">−250</button></div>
+        <div class="scrollx" style="margin-top:6px">${S.foods.map(fd => `<button class="btn sm" data-food="${fd.id}" title="${fd.kcal} kcal · ${fd.p} g protein">+ ${esc(fd.n)}</button>`).join('')}
           <button class="btn sm pri" id="addFood">+ Custom</button></div></div>
-      ${f.items.length ? `<details class="box2"><summary>TODAY'S FOOD · ${f.items.length}</summary>${f.items.map(it => `<div class="row sm" style="padding:4px 0">
-        <span class="grow">${esc(it.n)}</span><span class="mono dim">${it.kcal} kcal · ${it.p} g</span><button class="ib" data-delfood="${it.id}">✕</button></div>`).join('')}</details>` : ''}
+      ${f.items.length ? `<details class="box2"><summary>TODAY'S FOOD · ${f.items.length}</summary>${f.items.map(it => `<div class="row sm" style="padding:5px 0;flex-wrap:nowrap">
+        <span class="grow">${esc(it.n)}</span><span class="mono dim">${it.kcal} kcal · ${it.p} g</span><button class="ib" data-delfood="${it.id}" aria-label="Remove">✕</button></div>`).join('')}</details>` : ''}
     </div>
 
-    <div class="panel pad"><div class="ttl">Bodyweight</div>
-      <div class="row"><input class="f grow" id="bwIn" type="number" inputmode="decimal" step="0.1" placeholder="${bw || 'e.g. 80'}" value="${bwToday ? bwToday.w : ''}" style="max-width:150px"><span class="dim">${unit()}</span>
-        <button class="btn pri" id="bwSave">${bwToday ? 'Update' : 'Log'}</button><span class="grow"></span>
-        ${bw ? `<span class="mono sm ${trend < 0 ? 'down' : trend > 0 ? 'up' : 'dim'}">${trend > 0 ? '▲' : trend < 0 ? '▼' : '='} ${Math.abs(round(trend, 1))} ${unit()} / week</span>` : ''}</div>
+    <div class="panel pad"><div class="ttl">Bodyweight ${bw ? `<span class="ct ${trend < 0 ? 'down' : trend > 0 ? 'up' : ''}">${trend > 0 ? '▲' : trend < 0 ? '▼' : '='} ${Math.abs(round(trend, 1))} ${unit()} / week</span>` : ''}</div>
+      <div class="row" style="flex-wrap:nowrap"><input class="f grow" id="bwIn" type="number" inputmode="decimal" step="0.1" placeholder="${bw || 'e.g. 80'}" value="${bwToday ? bwToday.w : ''}"><span class="dim">${unit()}</span>
+        <button class="btn pri" id="bwSave">${bwToday ? 'Update' : 'Log'}</button></div>
       <div id="bwMini" class="mt"></div>
     </div>
   </div></div>`;
@@ -145,6 +147,10 @@ function customFood() {
 }
 
 function rankBadge(r, size = 74) {
-  return `<svg class="rank rank-${r}" width="${size}" height="${size}" viewBox="0 0 100 100"><polygon points="50,4 92,27 92,73 50,96 8,73 8,27" fill="rgba(10,20,45,.8)" stroke="currentColor" stroke-width="4" style="filter:drop-shadow(0 0 6px currentColor)"/>
-    <text x="50" y="66" text-anchor="middle" fill="currentColor" font-size="46" font-weight="700" font-family="monospace">${r}</text></svg>`;
+  const id = 'rk' + (++GID);
+  return `<svg class="rank rank-${r}" width="${size}" height="${size}" viewBox="0 0 100 100" aria-label="Rank ${r}">
+    <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(40,60,120,.9)"/><stop offset="1" stop-color="rgba(8,14,34,.95)"/></linearGradient></defs>
+    <polygon points="50,3 93,26 93,74 50,97 7,74 7,26" fill="url(#${id})" stroke="currentColor" stroke-width="3.5" style="filter:drop-shadow(0 0 7px currentColor)"/>
+    <polygon points="50,14 83,32 83,68 50,86 17,68 17,32" fill="none" stroke="currentColor" stroke-width="1" opacity=".45"/>
+    <text x="50" y="52" text-anchor="middle" dominant-baseline="central" fill="currentColor" font-size="48" font-weight="700" font-family="Rajdhani,sans-serif">${r}</text></svg>`;
 }

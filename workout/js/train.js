@@ -10,26 +10,29 @@ RENDER.train = function renderTrain() {
   const days = [1, 2, 3, 4, 5, 6, 0];
   const doneDays = new Set(S.sessions.filter(s => s.start >= ws).map(s => new Date(s.start).getDay()));
   $('#v-train').innerHTML = `
-    <div class="panel pad"><div class="ttl">This week</div>
+    <div class="panel pad hud"><div class="ttl">This week <span class="ct">${doneDays.size} done</span></div>
       <div class="week">${days.map(d => { const w = S.workouts.find(x => x.id === S.schedule[d]);
-        return `<div class="day ${new Date().getDay() === d ? 'today' : ''} ${doneDays.has(d) ? 'done' : ''}" data-day="${d}"><span class="dn">${DOW[d]}${doneDays.has(d) ? ' ✓' : ''}</span><span class="dw">${w ? esc(w.name) : '<span class="dim">rest</span>'}</span></div>`; }).join('')}</div>
-      <div class="dim sm" style="margin-top:6px">Tap a day to plan it. The Home screen and reminders follow this plan.</div></div>
-    <div class="row mt" style="gap:8px">
-      <button class="btn pri" id="genBtn">⚡ Generate</button><button class="btn" id="newWorkout">+ New workout</button>
-      <button class="btn" id="quickStart">Free session</button><button class="btn" id="timerBtn">⏱ Timer</button><button class="btn" id="toolsBtn">🧮 Tools</button>
+        return `<div class="day ${new Date().getDay() === d ? 'today' : ''} ${doneDays.has(d) ? 'done' : ''}" data-day="${d}"><span class="dn">${DOW[d]}${doneDays.has(d) ? ' ✓' : ''}</span><span class="dw">${w ? esc(w.name.replace(/ body/i, '')) : '<span class="dim">rest</span>'}</span></div>`; }).join('')}</div>
+      <div class="dim sm" style="margin-top:8px">Tap a day to plan it. Home and reminders follow this plan.</div></div>
+    <div class="actions mt">
+      <button class="btn pri" id="genBtn">⚡ Generate</button><button class="btn" id="quickStart">▶ Free session</button>
+      <button class="btn" id="newWorkout">＋ New workout</button><button class="btn" id="timerBtn">⏱ Interval timer</button>
     </div>
-    <div class="ttl mt">Your workouts</div>
+    <div class="row" style="margin-top:8px"><button class="btn sm ghost" id="toolsBtn">🧮 1RM &amp; plate calculator</button><span class="grow"></span><button class="btn sm ghost" id="progBtn">Build a program</button></div>
+    <div class="ttl mt">Your workouts <span class="ct">${S.workouts.length}</span></div>
     <div class="wcards">${S.workouts.length ? S.workouts.map(w => {
       const {p, s} = workoutMuscles(w), r = readiness(p, F), lastS = S.sessions.filter(x => x.wid === w.id).pop();
       const dayNames = Object.keys(S.schedule).filter(d => S.schedule[d] === w.id).map(d => DOW[d]).join(' · ');
-      return `<div class="panel pad wcard">${miniMap(p, s)}<div class="grow" style="min-width:0"><h3>${esc(w.name)}</h3>
-        <div class="ready" style="color:${fcol(100 - r)}">${r}% READY${r < 60 ? ' · let it recover' : ''}</div>
-        <div class="sm dim" style="margin:4px 0">${w.items.length} exercises · ${w.items.reduce((a, i) => a + (+i.sets || 0), 0)} sets${dayNames ? ' · ' + dayNames : ''}${lastS ? ' · last ' + fmtDate(lastS.start) : ''}</div>
-        <div class="sm" style="line-height:1.5">${w.items.slice(0, 5).map(i => esc(ex(i.ex)?.n || '?')).join(' · ')}${w.items.length > 5 ? ' …' : ''}</div>
-        <div class="row mt"><button class="btn pri sm" data-start="${w.id}" ${w.items.length ? '' : 'disabled'}>Start</button>
-          <button class="btn sm" data-edit="${w.id}">Edit</button><button class="btn sm" data-addex="${w.id}">+ Exercises</button></div></div></div>`;
+      const rc = fcol(100 - r);
+      return `<div class="panel pad wcard"><span class="rdy" style="background:${rc};box-shadow:0 0 10px ${rc}"></span>${miniMap(p, s)}<div class="grow" style="min-width:0">
+        <div class="row" style="flex-wrap:nowrap;align-items:flex-start"><h3 class="grow">${esc(w.name)}</h3><span class="pill" style="color:${rc}">${r}%</span></div>
+        <div class="meta">${w.items.length} exercises · ${w.items.reduce((a, i) => a + (+i.sets || 0), 0)} sets${dayNames ? ' · ' + dayNames : ''}${lastS ? ' · last ' + fmtDate(lastS.start) : ''}</div>
+        <div>${p.slice(0, 4).map(m => `<span class="tag tp">${ANATOMY.NAMES[m]}</span>`).join('')}${p.length > 4 ? `<span class="tag te">+${p.length - 4}</span>` : ''}</div>
+        ${r < 60 ? `<div class="sm" style="color:${rc};margin-top:6px">Muscles still recovering</div>` : ''}
+        <div class="row mt" style="gap:6px"><button class="btn pri sm" data-start="${w.id}" ${w.items.length ? '' : 'disabled'}>▶ Start</button>
+          <button class="btn sm" data-edit="${w.id}">Edit</button><button class="btn sm ghost" data-addex="${w.id}">＋ Exercises</button></div></div></div>`;
     }).join('') : `<div class="empty">No workouts yet. Tap <b>⚡ Generate</b> or <b>+ New workout</b>.</div>`}</div>
-    <div class="row mt"><button class="btn sm" id="progBtn">Build a full program from my profile</button></div>`;
+`;
   $$('[data-day]').forEach(el => el.onclick = () => planDay(+el.dataset.day));
   $('#genBtn').onclick = () => openGenerator();
   $('#newWorkout').onclick = () => askNumber('Workout name', 'Upper body', n => editWorkout(newWorkout(n || 'Workout').id), {text: true});
@@ -188,19 +191,30 @@ function restFor(id) { const e = ex(id); return S.active.rest[id] || (e && e.m =
 function renderActive() {
   const a = S.active, u = unit(), F = fatigue();
   const box = $('#v-train');
-  box.innerHTML = `<div class="session-bar"><span class="timer" data-since="${a.start}"></span><span class="grow sm">${esc(a.name)}</span>
-      <button class="btn sm warn" id="sCancel">Discard</button><button class="btn pri sm" id="sFinish">Finish</button></div>
+  const work = a.sets.filter(x => !x.warm), wdone = work.filter(x => x.done).length;
+  const nowId = a.order.find(id => a.sets.some(x => x.ex === id && !x.done));
+  box.innerHTML = `<div class="session-bar"><div class="grow" style="min-width:0"><span class="timer" data-since="${a.start}"></span><div class="sm dim" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.name)} · ${wdone}/${work.length} sets</div></div>
+      <button class="btn sm warn" id="sCancel">Discard</button><button class="btn pri sm" id="sFinish">✓ Finish</button>
+      <span class="sprog"><i style="width:${work.length ? wdone / work.length * 100 : 0}%"></i></span></div>
     <div class="body-grid" style="margin-bottom:16px"><div>
       ${a.order.map(id => {
         const e = ex(id), k = kindOf(e), sets = a.sets.filter(s => s.ex === id), last = lastPerformance(id, a.start);
         const plannedReps = (S.workouts.find(w => w.id === a.wid)?.items.find(i => i.ex === id) || {}).reps;
         const sg = suggestion(id, plannedReps), cols = KIND_COLS[k];
         let wn = 0;
-        return `<div class="panel pad sx" data-card="${esc(id)}">
-        <div class="sx-head">${img(e) ? `<img src="${img(e)}" alt="">` : ''}<div class="grow" style="min-width:0"><b data-info="${esc(id)}">${esc(e?.n || '?')}</b><br>
+        const allDone = sets.length && sets.every(x => x.done), isNow = id === nowId;
+        if (allDone && !(a.open || {})[id]) {   // finished: one line with what was done
+          const ws = sets.filter(x => !x.warm), same = ws.every(x => x.reps === ws[0].reps && x.w === ws[0].w);
+          const sum = k === 'reps' ? (same && ws.length ? `${ws.length} × ${ws[0].reps}${+ws[0].w ? ' @ ' + ws[0].w + ' ' + u : ''}` : ws.map(x => `${x.reps}×${+x.w || 0}`).join(', '))
+            : ws.map(x => x.reps + (k === 'cardio' ? ' min' : ' s')).join(', ');
+          return `<div class="panel sx folded complete" data-card="${esc(id)}" data-unfold="${esc(id)}"><div class="sx-head">${img(e) ? `<img src="${img(e)}" alt="">` : ''}
+            <div class="grow" style="min-width:0"><b>${esc(e?.n || '?')}</b><div class="sum">✓ ${sum}${ws.some(x => x.pr) ? ' · ★ record' : ''}</div></div><span class="dim">▾</span></div></div>`;
+        }
+        return `<div class="panel pad sx ${allDone ? 'complete' : ''} ${isNow ? 'now' : ''}" data-card="${esc(id)}">
+        <div class="sx-head">${img(e) ? `<img src="${img(e)}" alt="">` : ''}<div class="grow" style="min-width:0"><b data-info="${esc(id)}">${esc(e?.n || '?')}</b>${isNow ? '<span class="nowtag">NOW</span>' : ''}<br>
           ${(e?.p || []).map(m => `<span class="tag tp">${ANATOMY.NAMES[m]}</span>`).join('')}
           ${last ? `<div class="prev">Last: ${last.sets.map(x => k === 'reps' ? `${x.reps}×${+x.w || 0}` : `${x.reps}${k === 'cardio' ? ' min' : ' s'}`).join(', ')}${k === 'reps' ? ' ' + u : ''}</div>` : '<div class="prev">First time — find a weight you can do with good form.</div>'}
-          ${sg && sg.w ? `<span class="sugg">TARGET ${sg.w} ${u} × ${sg.reps} · ${sg.why}</span>` : sg ? `<span class="sugg">TARGET ${sg.reps} reps · ${sg.why}</span>` : ''}</div>
+          ${sg && sg.w ? `<span class="sugg">🎯 ${sg.w} ${u} × ${sg.reps} · ${sg.why}</span>` : sg ? `<span class="sugg">🎯 ${sg.reps} reps · ${sg.why}</span>` : ''}</div>
           <button class="ib" data-rmex="${esc(id)}" title="Remove from session">✕</button></div>
         <table class="sets"><tr><th>SET</th><th>${cols[0]}</th><th>${cols[1] === 'W' ? u.toUpperCase() : cols[1]}</th><th>RPE</th><th></th></tr>
         ${sets.map(s => { if (!s.warm) wn++; return `<tr class="${s.done ? 'done' : ''} ${s.warm ? 'warm' : ''}"><td class="mono">${s.warm ? 'W' : wn}${s.pr ? '<span class="prtag">PR</span>' : ''}</td>
@@ -209,10 +223,10 @@ function renderActive() {
           <td><select class="f" data-s="${s.id}" data-k="rpe">${[6, 7, 8, 9, 10].map(r => `<option ${+s.rpe === r ? 'selected' : ''}>${r}</option>`).join('')}</select></td>
           <td><button class="chk ${s.done ? 'on' : ''}" data-done="${s.id}" aria-label="Done">✓</button></td></tr>`; }).join('')}</table>
         <div class="sx-tools"><button class="btn sm" data-more="${esc(id)}">+ Set</button>
-          ${k === 'reps' ? `<button class="btn sm" data-warm="${esc(id)}">+ Warm-up</button>` : ''}
-          <button class="btn sm" data-swapx="${esc(id)}">⇄ Swap</button>
-          ${k === 'reps' && e.e === 'barbell' ? `<button class="btn sm" data-plates="${esc(id)}">Plates</button>` : ''}
-          <button class="btn sm" data-note="${esc(id)}">✎ Note</button></div>
+          ${k === 'reps' ? `<button class="btn sm ghost" data-warm="${esc(id)}">+ Warm-up</button>` : ''}
+          <button class="btn sm ghost" data-swapx="${esc(id)}">⇄ Swap</button>
+          ${k === 'reps' && e.e === 'barbell' ? `<button class="btn sm ghost" data-plates="${esc(id)}">Plates</button>` : ''}
+          <button class="btn sm ghost" data-note="${esc(id)}">✎ Note</button></div>
         ${a.notes[id] !== undefined ? `<textarea class="f note-in" rows="2" data-notein="${esc(id)}" placeholder="Seat height, grip, how it felt…">${esc(a.notes[id])}</textarea>` : ''}
       </div>`; }).join('')}
       <div class="panel pad"><input class="f" id="sAdd" placeholder="+ Add an exercise to this session…" style="width:100%" autocomplete="off"><div class="results" id="sRes" style="display:none"></div></div>
@@ -230,6 +244,7 @@ function renderActive() {
     save(); if (s.done) { s.pr = !!checkPR(s); save(); } renderActive();
   });
   $$('[data-done]', box).forEach(b => b.onclick = () => toggleSet(find(b.dataset.done)));
+  $$('[data-unfold]', box).forEach(c => c.onclick = () => { a.open = a.open || {}; a.open[c.dataset.unfold] = true; save(); renderActive(); });
   $$('[data-more]', box).forEach(b => b.onclick = () => {
     const id = b.dataset.more, prev = a.sets.filter(s => s.ex === id).pop();
     a.sets.splice(a.sets.lastIndexOf(prev) + 1, 0, {id: uid(), ex: id, reps: prev ? prev.reps : 10, w: prev ? prev.w : '', rpe: prev ? prev.rpe : 8, done: false, t: 0, warm: false});
@@ -260,6 +275,8 @@ function renderActive() {
 function toggleSet(s) {
   const a = S.active;
   s.done = !s.done; s.t = s.done ? Date.now() : 0; s.pr = false;
+  const finishedNow = s.done && a.sets.filter(x => x.ex === s.ex).every(x => x.done);
+  if (!s.done && a.open) delete a.open[s.ex];
   if (s.done) {
     const pr = checkPR(s);
     if (pr) { s.pr = true; Native.vibrate('heavy'); Native.beep(880, 90, 2); toast('★ NEW RECORD · ' + pr.toUpperCase() + ' · +25 XP'); }
@@ -269,6 +286,8 @@ function toggleSet(s) {
     else if (s.warm) { a.restEnd = Date.now() + 45000; scheduleRestNote(); }
   }
   save(); renderActive();
+  if (finishedNow) { const next = a.order.find(id => a.sets.some(x => x.ex === id && !x.done)); const el = next && $(`[data-card="${CSS.escape(next)}"]`);
+    if (el) setTimeout(() => el.scrollIntoView({behavior: 'smooth', block: 'start'}), 250); }
 }
 function swapDialog(id) {
   const alts = alternatives(id, 12);

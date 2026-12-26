@@ -18,6 +18,8 @@ function setFilters(o) { if ('m' in o) $('#fm').value = o.m; if ('q' in o) $('#q
 function initLibrary() {
   initFilters();
   ['#q', '#fm', '#fe', '#fc', '#fp', '#fr', '#fmy', '#ffav'].forEach(s => $(s).addEventListener('input', () => RENDER.library(true)));
+  $('#fToggle').onclick = () => { const m = $('#fMore'), open = m.hidden; m.hidden = !open; $('#fToggle').classList.toggle('pri', open); $('#fToggle').setAttribute('aria-expanded', open); };
+  $('#mchips').addEventListener('click', e => { const c = e.target.closest('[data-mc]'); if (!c) return; $('#fm').value = c.dataset.mc; RENDER.library(true); });
   $('#grid').addEventListener('click', e => {
     const add = e.target.closest('[data-add]');
     if (add) {
@@ -40,6 +42,11 @@ RENDER.library = function renderLibrary(reset = true) {
     <button class="btn pri sm" id="pickDone">Done</button></div>` : '';
   if (pw) $('#pickDone').onclick = () => { const id = PICK; PICK = null; go('train'); editWorkout(id); };
   if (reset !== false) {
+    const cur = $('#fm').value;
+    $('#mchips').innerHTML = [['', 'All']].concat(ANATOMY.ALL.map(m => [m, ANATOMY.NAMES[m]])).map(([m, n]) => `<button class="chip ${cur === m ? 'on' : ''}" data-mc="${m}">${esc(n)}</button>`).join('');
+    const onc = $('#mchips .chip.on'); if (onc && cur) onc.scrollIntoView({block: 'nearest', inline: 'center'});
+    const extra = ['#fe', '#fc'].filter(x => $(x).value).length + ($('#fmy').checked ? 1 : 0) + ($('#fr').checked ? 1 : 0) + ($('#fp').checked ? 0 : 1);
+    $('#fToggle').textContent = 'Filters' + (extra ? ' · ' + extra : '');
     const q = $('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const m = $('#fm').value, eq = $('#fe').value, c = $('#fc').value, po = $('#fp').checked, fr = $('#fr').checked, my = $('#fmy').checked, fav = $('#ffav').checked;
     const F = fatigue();
@@ -61,11 +68,10 @@ RENDER.library = function renderLibrary(reset = true) {
   $('#grid').insertAdjacentHTML('beforeend', chunk.map(e => {
     const r = readiness(e.p, F), st = status(100 - r), a = img(e, 0), b = e.custom ? '' : img(e, 1);
     return `<div class="card" data-ex="${esc(e.id)}">
-      <div class="ph">${a ? `<img src="${a}" loading="lazy" alt="">${b ? `<img class="b" src="${b}" loading="lazy" alt="">` : ''}` : '<div class="noimg">NO PHOTO</div>'}
-        <span class="fresh-pill" style="color:${st.c}">${r}% READY</span>
-        ${pw ? `<button class="btn sm ${inPick.has(e.id) ? '' : 'pri'} add" data-add="${esc(e.id)}">${inPick.has(e.id) ? '✓ Added' : '+ Add'}</button>` : S.favs.includes(e.id) ? '<span class="add" style="color:var(--gold);font-size:18px">★</span>' : ''}</div>
-      <div class="info">${miniMap(e.p, e.s)}<div><b>${esc(e.n)}</b>${tags(e)}
-        <br><span class="tag te">${esc(e.e || 'none')}</span><span class="tag te">${LEVEL[e.l] || e.l || ''}</span>${e.custom ? '<span class="tag te">yours</span>' : ''}</div></div></div>`;
+      <div class="ph">${a ? `<img src="${a}" loading="lazy" alt="">${b ? `<img class="b" src="${b}" loading="lazy" alt="">` : ''}` : '<div class="noimg">NO PHOTO</div>'}</div>
+      <span class="fresh-pill" style="color:${st.c}"><i style="background:${st.c}"></i>${r}%</span>
+      ${pw ? `<button class="btn sm ${inPick.has(e.id) ? '' : 'pri'} add" data-add="${esc(e.id)}">${inPick.has(e.id) ? '✓ Added' : '+ Add'}</button>` : S.favs.includes(e.id) ? '<span class="fav">★</span>' : ''}
+      <div class="cap"><b>${esc(e.n)}</b><span class="tag tp">${ANATOMY.NAMES[e.p[0]] || ''}</span><span class="tag te">${esc(e.e || 'none')}</span>${e.custom ? '<span class="tag ts">yours</span>' : ''}</div></div>`;
   }).join(''));
   $('#more').textContent = GSHOWN < GLIST.length ? 'Scroll for more…' : (GLIST.length ? '' : 'No exercises match. Clear a filter.');
 };

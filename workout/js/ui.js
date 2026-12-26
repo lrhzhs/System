@@ -12,7 +12,14 @@ function go(v, keepScroll) {
   render();
   if (!keepScroll) window.scrollTo({top: 0});
 }
+const TITLES = {home: 'Home', body: 'Body', train: 'Train', library: 'Library', progress: 'Progress'};
+function renderAppbar() {
+  $('#pageTitle').textContent = S.active && VIEW === 'train' ? 'Session' : TITLES[VIEW];
+  const x = xpInfo();
+  $('#lvChip').innerHTML = `${rankBadge(x.rank, 30)}<span><span class="t">LV ${x.level}</span><span class="xp"><i style="width:${x.into / x.need * 100}%"></i></span></span>`;
+}
 function render() {
+  renderAppbar();
   renderSessionBar();
   if (RENDER[VIEW]) RENDER[VIEW]();
   checkMilestones();
@@ -59,14 +66,15 @@ const thumb = (e, cls = '') => img(e) ? `<img class="${cls}" src="${img(e)}" loa
 const unit = () => S.settings.unit;
 
 /* ring gauge */
-function ring(pct, label, sub, col = fcol(100 - pct)) {
-  const r = 40, c = 2 * Math.PI * r, v = clamp(pct, 0, 100) / 100;
-  return `<svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="${r}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="8"/>
-    <circle cx="50" cy="50" r="${r}" fill="none" stroke="${col}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c * v} ${c}" transform="rotate(-90 50 50)" style="filter:drop-shadow(0 0 4px ${col})"/>
-    <text x="50" y="50" text-anchor="middle" fill="#fff" font-size="22" font-weight="700">${label}</text>
-    <text x="50" y="66" text-anchor="middle" fill="#7d92b8" font-size="9" letter-spacing="1.5">${sub}</text></svg>`;
+function ring(pct, label, sub, col = fcol(100 - pct), o = {}) {
+  const r = 41, c = 2 * Math.PI * r, v = clamp(pct, 0, 100) / 100, w = o.w || 9;
+  return `<svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="${r}" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="${w}"/>
+    <circle cx="50" cy="50" r="${r}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${Math.max(.01, c * v)} ${c}" transform="rotate(-90 50 50)" style="filter:drop-shadow(0 0 5px ${col})"/>
+    ${o.icon ? `<text x="50" y="${sub ? 44 : 50}" text-anchor="middle" dominant-baseline="central" font-size="22">${o.icon}</text>` : `<text class="rv" x="50" y="${sub ? 49 : 52}" text-anchor="middle" dominant-baseline="central" fill="#fff" font-size="${o.fs || 25}">${label}</text>`}
+    ${sub ? `<text x="50" y="${o.icon ? 68 : 70}" text-anchor="middle" fill="#8395b8" font-size="10" font-weight="700" letter-spacing="1.6">${sub}</text>` : ''}</svg>`;
 }
 
+let GID = 0;   // unique ids for SVG gradients (one inside a hidden view would not render elsewhere)
 /* line chart: pts [{t, v}], drawn at the element's real width */
 function lineChart(el, pts, o = {}) {
   const W = Math.max(260, el.clientWidth || 320), Hh = o.h || 170, L = 38, R = 10, T = 10, B = 22;
@@ -77,11 +85,13 @@ function lineChart(el, pts, o = {}) {
   if (o.zero) y0 = Math.min(0, y0);
   const X = t => L + (t - x0) / (x1 - x0) * (W - L - R), Y = v => T + (1 - (v - y0) / (y1 - y0)) * (Hh - T - B);
   const path = arr => arr.map((p, i) => (i ? 'L' : 'M') + X(p.t).toFixed(1) + ',' + Y(p.v).toFixed(1)).join('');
-  let g = `<defs><linearGradient id="cgrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(94,184,255,.35)"/><stop offset="1" stop-color="rgba(94,184,255,0)"/></linearGradient></defs>`;
+  const id = 'c' + (++GID);
+  let g = `<defs><linearGradient id="${id}a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(110,120,255,.38)"/><stop offset="1" stop-color="rgba(77,163,255,0)"/></linearGradient>
+    <linearGradient id="${id}l" gradientUnits="userSpaceOnUse" x1="${L}" y1="0" x2="${W - R}" y2="0"><stop offset="0" stop-color="#4da3ff"/><stop offset="1" stop-color="#8b6cff"/></linearGradient></defs>`;
   for (let i = 0; i <= 3; i++) { const v = y0 + (y1 - y0) * i / 3, y = Y(v); g += `<line class="ax" x1="${L}" x2="${W - R}" y1="${y}" y2="${y}"/><text class="lb" x="${L - 5}" y="${y + 3}" text-anchor="end">${round(v, v < 10 ? 1 : 0)}</text>`; }
   const ticks = W < 420 ? 3 : 5;
   for (let i = 0; i < ticks; i++) { const t = x0 + (x1 - x0) * i / (ticks - 1); g += `<text class="lb" x="${X(t)}" y="${Hh - 6}" text-anchor="${i === 0 ? 'start' : i === ticks - 1 ? 'end' : 'middle'}">${fmtDate(t)}</text>`; }
-  if (pts.length > 1) g += `<path class="ar" d="${path(pts)}L${X(pts[pts.length - 1].t)},${Y(y0)}L${X(pts[0].t)},${Y(y0)}Z"/><path class="ln" d="${path(pts)}"/>`;
+  if (pts.length > 1) g += `<path class="ar" fill="url(#${id}a)" d="${path(pts)}L${X(pts[pts.length - 1].t)},${Y(y0)}L${X(pts[0].t)},${Y(y0)}Z"/><path class="ln" stroke="url(#${id}l)" d="${path(pts)}"/>`;
   if (o.avg && o.avg.length > 1) g += `<path class="ln2" d="${path(o.avg)}"/>`;
   if (pts.length <= 40) pts.forEach(p => g += `<circle class="pt" cx="${X(p.t)}" cy="${Y(p.v)}" r="3"><title>${fmtDate(p.t)}: ${round(p.v, 1)}</title></circle>`);
   el.innerHTML = `<svg class="chart" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}">${g}</svg>`;
@@ -90,11 +100,12 @@ function lineChart(el, pts, o = {}) {
 function barChart(el, bars, o = {}) {
   const W = Math.max(260, el.clientWidth || 320), Hh = o.h || 150, L = 34, B = 20, T = 8;
   const mx = Math.max(1, ...bars.map(b => b.v)), bw = (W - L - 6) / bars.length;
-  let g = '';
+  const id = 'b' + (++GID);
+  let g = '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b6cff"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs>';
   for (let i = 0; i <= 2; i++) { const v = mx * i / 2, y = T + (1 - i / 2) * (Hh - T - B); g += `<line class="ax" x1="${L}" x2="${W}" y1="${y}" y2="${y}"/><text class="lb" x="${L - 5}" y="${y + 3}" text-anchor="end">${v >= 1000 ? round(v / 1000, 1) + 'k' : round(v)}</text>`; }
   bars.forEach((b, i) => {
     const h = b.v / mx * (Hh - T - B), x = L + i * bw + bw * .15;
-    g += `<rect class="bar ${b.hi ? 'hi' : ''}" x="${x}" y="${Hh - B - h}" width="${bw * .7}" height="${Math.max(0, h)}"><title>${b.label}: ${fmtNum(b.v)}</title></rect>`;
+    g += `<rect class="bar ${b.hi ? 'hi' : ''}" fill="url(#${id})" x="${x}" y="${Hh - B - h}" width="${bw * .7}" height="${Math.max(0, h)}" rx="${Math.min(4, bw * .2)}"><title>${b.label}: ${fmtNum(b.v)}</title></rect>`;
     if (bars.length <= 8 || i % Math.ceil(bars.length / 6) === 0) g += `<text class="lb" x="${x + bw * .35}" y="${Hh - 6}" text-anchor="middle">${b.label}</text>`;
   });
   el.innerHTML = `<svg class="chart" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}">${g}</svg>`;

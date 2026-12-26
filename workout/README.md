@@ -1,4 +1,4 @@
-# THE SYSTEM — Training (v2.1)
+# THE SYSTEM — Training (v2.2)
 
 All-in-one training app in THE SYSTEM style. Static files, works offline, also ships as an
 Android app (`apk/`, built from `android/`).
@@ -69,8 +69,18 @@ CORS, which it does not by default.
 Stored on the device (`localStorage`, key `system_training_v1`; progress photos in
 IndexedDB). v1 data is migrated automatically. Use **Settings → Data → Export backup**.
 
+## Look (v2.2)
+
+`app.css` is the design system: Rajdhani for headings, numbers and labels, Inter for text (both
+bundled in `fonts/`, SIL Open Font License), a deep-navy HUD backdrop, rounded glass panels
+(corner brackets only on `.panel.hud`), gradient primary buttons, an app bar with the screen title
+and level chip, and SVG navigation icons. The anatomy (`anatomy.js`) is drawn with curves, detail
+lines and a light sheen. Motion (screen fade, button press, check pop, XP shimmer) is switched
+off when the phone asks for reduced motion. Every SVG gradient gets its own id, because Chrome
+does not render a gradient that is defined inside a hidden screen.
+
 ## Credits
 
 Exercise photos and instructions: [free-exercise-db](https://github.com/yuhonas/free-exercise-db),
-public domain. A 480 px copy of every photo is bundled in `img/`; a missing photo falls back
+public domain. Fonts: Rajdhani (Indian Type Foundry) and Inter (Rasmus Andersson), SIL OFL 1.1. A 480 px copy of every photo is bundled in `img/`; a missing photo falls back
 to the original on GitHub. `capacitor.js` is Capacitor's MIT-licensed runtime.

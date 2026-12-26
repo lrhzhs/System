@@ -82,7 +82,7 @@ function openSettings(tab = 'profile') {
       <div class="row mt"><label class="btn" style="display:inline-flex;align-items:center">Import backup<input type="file" id="impF" accept=".json,application/json" hidden></label></div>
       <div class="row mt"><button class="btn sm" id="reOnb">Run setup again</button><button class="btn sm warn" id="resetAll">Reset everything</button></div>
       <div class="dim sm mt">Exercise photos and instructions: <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">free-exercise-db</a> (public domain). Progress photos are not included in backups.</div>
-      <div class="dim sm mono mt">THE SYSTEM — Training v2.1 · ${EX.length} exercises · ${S.sessions.length} sessions</div>`;
+      <div class="dim sm mono mt">THE SYSTEM — Training v2.2 · ${EX.length} exercises · ${S.sessions.length} sessions</div>`;
     $('#expJ', B).onclick = () => Native.shareFile('training-backup-' + todayKey() + '.json', JSON.stringify(S, null, 1)).catch(e => { if (!/cancel/i.test(e && e.message)) toast('EXPORT FAILED'); });
     $('#expC', B).onclick = () => {
       const rows = [['date', 'session', 'exercise', 'set_type', 'reps_or_time', 'weight_or_km', 'unit', 'rpe', 'record']];
