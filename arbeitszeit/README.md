@@ -4,14 +4,20 @@ Ein- und ausstempeln, die Arbeitszeit live mitlaufen sehen und erinnert werden,
 wenn du deine **Tages-** oder **Wochengrenze** erreichst oder überschreitest.
 
 ## Funktionen
-- **Einstempeln / Pause / Ausstempeln** mit einem Tipp – die Zeit läuft sofort sichtbar mit (heute, Woche, aktuelle Sitzung).
+- **Einstempeln / Pause / Ausstempeln** mit einem Tipp – die Zeit läuft sofort sichtbar mit:
+  Doppel-Ring (außen Tag, innen Woche), Kennzahlen (Sitzung, Pausen, Beginn, Woche) und eine farbige Zeitleiste des Tages.
+- **Aufgaben**: anlegen, mit ▶ starten, während der Arbeit nahtlos wechseln, abhaken. Pro Aufgabe siehst du
+  Zeit heute und gesamt, optional mit geplanter Zeit und Fortschrittsbalken.
+- **Verlauf** pro Woche als Säulendiagramm (gestapelt nach Aufgaben, mit Linie für die Tagesgrenze),
+  Wochen-Kennzahlen, Tagesdetail mit Zeitleiste und ein Ring-Diagramm „Woche nach Aufgaben“.
+- **Aussehen**: Hell, Dunkel oder automatisch, fünf Akzentfarben.
 - **Eigene Grenzen**: täglich (z. B. `8:00`) und wöchentlich (z. B. `40:00`), einstellbar unter *Einstellungen*.
 - **Erinnerungen**: Vorwarnung X Minuten vorher, Meldung beim Überschreiten, auf Wunsch alle X Minuten wiederholt,
   solange du über der Grenze eingestempelt bist. Mit Benachrichtigung, Ton und Vibration.
 - **Prognose**: „Tagesgrenze erreicht um 16:42“.
 - **Kalender-Wecker**: Ein Tipp legt einen Termin mit Alarm für den Zeitpunkt der Tagesgrenze an.
-- **Verlauf** pro Woche mit Balken je Tag, Einträge ändern, löschen oder nachtragen.
-- **Export** als CSV (Excel) und Backup/Wiederherstellen als JSON. Alle Daten bleiben auf dem Gerät.
+- Einträge ändern (auch die Aufgabe), löschen oder nachtragen.
+- **Export** als CSV (Excel, mit Spalte „Aufgabe“) und Backup/Wiederherstellen als JSON. Alle Daten bleiben auf dem Gerät.
 
 ## Aufs Handy bringen
 1. Den Ordner `arbeitszeit/` per HTTPS bereitstellen, z. B. mit GitHub Pages

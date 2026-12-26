@@ -1,5 +1,5 @@
 /* Arbeitszeit – Offline-Hülle */
-const CACHE = 'arbeitszeit-v2';
+const CACHE = 'arbeitszeit-v3';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

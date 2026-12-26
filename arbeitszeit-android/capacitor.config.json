@@ -3,7 +3,7 @@
   "appName": "Arbeitszeit",
   "webDir": "../arbeitszeit",
   "android": {
-    "backgroundColor": "#0f172a"
+    "backgroundColor": "#070b14"
   },
   "plugins": {
     "LocalNotifications": {
