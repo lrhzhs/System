@@ -204,6 +204,19 @@ keyPassword=...
    Or: Settings → Apps → Default apps → Home app → Cascade.
 3. Long-press any app to add it to favorites.
 
+## Updates
+
+Released versions are under [Releases](https://github.com/lrhzhs/System/releases). Cascade has no internet
+access, so it can't look there itself; an updater such as [Obtainium](https://github.com/ImranR98/Obtainium)
+can: add `https://github.com/lrhzhs/System` once, and it offers every new version.
+
+For a new release:
+
+1. Raise `versionCode` and `versionName`, run the tests.
+2. `./gradlew :app:assembleRelease -PwithoutNotificationFilter`: without notification access, because Play
+   Protect blocks APKs from outside the Play Store that ask for it. Signed with the same key as always.
+3. Tag `v<versionName>`, one APK named `Cascade-<versionName>.apk`. The signing key is never uploaded.
+
 ## Test checklist
 
 - [ ] Set as default home; Home button returns to top of the list
