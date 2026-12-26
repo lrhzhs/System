@@ -90,6 +90,8 @@ data class LauncherSettings(
     val showGoals: Boolean = true,
     /** A–Z rail on the left edge instead of the right. */
     val railLeft: Boolean = false,
+    /** The A–Z rail is on the home page too, not only beside the app list. */
+    val railOnHome: Boolean = true,
     /** With a scene: accent colour picked to match the background. */
     val sceneAccent: Boolean = true,
     /** Widget shown as the home "Today" card instead of own tasks (e.g. ForestTask); 0 = own tasks. */
@@ -222,6 +224,7 @@ internal fun encodeSettings(s: LauncherSettings): JSONObject = JSONObject()
     .put("mindfulApps", JSONArray(s.mindfulApps.toList()))
     .put("showGoals", s.showGoals)
     .put("railLeft", s.railLeft)
+    .put("railOnHome", s.railOnHome)
     .put("sceneAccent", s.sceneAccent)
     .put("todayWidget", s.todayWidget)
     .put("goals", JSONArray(s.goals.map { JSONObject().put("t", it.text).put("d", it.done).put("f", it.frog) }))
@@ -314,6 +317,7 @@ internal fun decodeSettings(o: JSONObject): LauncherSettings {
         mindfulApps = o.optJSONArray("mindfulApps").strings().toSet(),
         showGoals = o.optBoolean("showGoals", true),
         railLeft = o.optBoolean("railLeft", false),
+        railOnHome = o.optBoolean("railOnHome", true),
         sceneAccent = o.optBoolean("sceneAccent", true),
         todayWidget = o.optInt("todayWidget", 0),
         goals = o.optJSONArray("goals")?.let { a ->

@@ -5,6 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -14,6 +18,7 @@ import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.text.Collator
 import java.text.Normalizer
@@ -39,11 +44,14 @@ class AppEntry(
     val isWorkProfile: Boolean,
     /** The user's own icon for this app: an emoji or [ICON_ORIGINAL]; null = follow the style. */
     val customIcon: String? = null,
-    /** Counts up when the app is updated, so its icon is drawn again, and only its icon. */
-    val revision: Int = 0,
+    /** Different after every update of the app: rows then fetch the icon again. */
+    val revision: String = "",
 ) {
     /** Lower-case, accent-free label used for matching. */
     val searchKey: String = normalize(label)
+
+    /** The name as [searchApps] compares it, prepared once. */
+    internal val names: List<SearchName> = searchNames(label)
 
     /** Section letter for the alphabet rail. */
     val letter: String = searchKey.firstOrNull()
@@ -52,7 +60,8 @@ class AppEntry(
         ?.toString()
         ?: "#"
 
-    override fun equals(other: Any?) = other is AppEntry && other.key == key && other.label == label && other.customIcon == customIcon && other.revision == revision
+    override fun equals(other: Any?) = other is AppEntry && other.key == key && other.label == label &&
+        other.customIcon == customIcon && other.revision == revision
     override fun hashCode() = key.hashCode()
 
     /** With the user's own name and icon; keeps the instance when nothing changes. */
@@ -63,7 +72,7 @@ class AppEntry(
 
 private val MARKS = Regex("\\p{Mn}+")
 fun normalize(s: String): String =
-    Normalizer.normalize(s, Normalizer.Form.NFD).replace(MARKS, "").lowercase().trim()
+    Normalizer.normalize(s, Normalizer.Form.NFD).replace(MARKS, "").lowercase().replace("ß", "ss").trim()
 
 /**
  * Reads launchable activities through [LauncherApps] (works for the main and work profile
@@ -77,6 +86,8 @@ class AppRepository(context: Context) {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val iconThreads = Dispatchers.Default.limitedParallelism(2)
     private val infos = ConcurrentHashMap<String, LauncherActivityInfo>()
+    private val disk = IconDiskCache(File(appContext.cacheDir, "icons"))
+
     // Sized by memory (1/8 of the app's heap, at most 48 MB) instead of a fixed count, so icons
     // at every size (rows, folders, tiles) stay cached while scrolling.
     private val iconCache = object : LruCache<String, ImageBitmap>(
@@ -103,14 +114,14 @@ class AppRepository(context: Context) {
         return saved.mapNotNull { s ->
             val user = users[s.profile] ?: return@mapNotNull null
             val component = ComponentName.unflattenFromString(s.component) ?: return@mapNotNull null
-            AppEntry("${s.component}@${s.profile}", s.label, component, user, user != me)
+            AppEntry("${s.component}@${s.profile}", s.label, component, user, user != me, revision = s.revision)
         }
     }
 
     private fun remember(apps: List<AppEntry>) {
         val before = latest
         latest = apps
-        if (before != apps) listCache.write(apps.map { AppListCache.Saved(it.component.flattenToShortString(), it.label, userManager.getSerialNumberForUser(it.user)) })
+        if (before != apps) listCache.write(apps.map { AppListCache.Saved(it.component.flattenToShortString(), it.label, userManager.getSerialNumberForUser(it.user), it.revision) })
     }
 
     private fun freshApps(): Flow<List<AppEntry>> = callbackFlow {
@@ -160,7 +171,10 @@ class AppRepository(context: Context) {
                         component = info.componentName,
                         user = user,
                         isWorkProfile = user != me,
-                        revision = revisions[info.componentName.packageName] ?: 0,
+                        // Android installs every update into a new folder. That also holds after a
+                        // restart, when the count of changes starts again.
+                        revision = info.applicationInfo.sourceDir.orEmpty() +
+                            (revisions[info.componentName.packageName]?.let { "#$it" } ?: ""),
                     )
                 }
         }
@@ -184,12 +198,29 @@ class AppRepository(context: Context) {
             val info = infos[app.key]
                 ?: runCatching { launcherApps.resolveActivity(Intent().setComponent(app.component), app.user) }.getOrNull()
                 ?: return@withContext null
-            // Unbadged: the tile can't show the work badge, so rows show a "Work" label.
-            val icon = runCatching { info.getIcon(0) }.getOrNull() ?: return@withContext null
-            IconRenderer.render(icon, look, sizePx, app.customIcon).asImageBitmap()
-                .also { iconCache.put(iconKey(app, sizePx, look), it) }
+            val night = appContext.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+            val saved = "$ICON_VERSION|${Build.TIME}|$night|${iconKey(app, sizePx, look)}"
+            val bitmap = disk.get(saved)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                ?.takeIf { it.width == sizePx && it.height == sizePx }
+                ?: draw(info, app, sizePx, look)?.also { save(saved, it) }
+                ?: return@withContext null
+            bitmap.asImageBitmap().also { iconCache.put(iconKey(app, sizePx, look), it) }
         }
     }
+
+    private fun draw(info: LauncherActivityInfo, app: AppEntry, sizePx: Int, look: IconLook): Bitmap? {
+        // Unbadged: the tile can't show the work badge, so rows show a "Work" label.
+        val icon = runCatching { info.getIcon(0) }.getOrNull() ?: return null
+        return IconRenderer.render(icon, look, sizePx, app.customIcon)
+    }
+
+    private fun save(key: String, bitmap: Bitmap) {
+        val bytes = ByteArrayOutputStream()
+        if (bitmap.compress(Bitmap.CompressFormat.PNG, 100, bytes)) disk.put(key, bytes.toByteArray())
+    }
+
+    /** Clears out icons of old looks and old app versions. */
+    suspend fun tidyIcons() = withContext(iconThreads) { disk.trim(MAX_SAVED_ICONS) }
 
     // ---- app shortcuts ("New message", …) --------------------------------------------
 
@@ -234,3 +265,9 @@ class AppRepository(context: Context) {
 data class AppShortcut(val id: String, val label: String)
 
 private const val MAX_SHORTCUTS = 4
+
+/** Raise when [IconRenderer] draws differently, so saved icons are drawn anew. */
+private const val ICON_VERSION = 1
+
+/** About four looks of 200 apps; a few KB each. */
+private const val MAX_SAVED_ICONS = 1_000

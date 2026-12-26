@@ -58,6 +58,7 @@
     <string name="filter_manage">Verwalten</string>
     <string name="filter_restricted_hint">Android fragt dich, ob Cascade Zugriff auf Benachrichtigungen bekommt. Ist der Schalter ausgegraut (Android 13+, App aus einer Datei installiert): App-Info von Cascade öffnen → ⋮ → Eingeschränkte Einstellungen zulassen, dann erneut versuchen.</string>
     <string name="post_permission_hint">Erlaube Cascade, die Zusammenfassung als Benachrichtigung zu zeigen.</string>
+    <string name="post_permission_focus_hint">Erlaube Cascade, dir das Ende einer Fokus-Runde oder Pause zu melden.</string>
     <string name="allow">Erlauben</string>
     <string name="summary_times">Zeiten für die Zusammenfassung</string>
     <string name="add_time">Zeit hinzufügen</string>
@@ -66,7 +67,7 @@
     <string name="mode_summary">Zusammenfassung</string>
     <string name="mode_block">Blockieren</string>
     <string name="app_notification_settings">Android-Benachrichtigungseinstellungen dieser App</string>
-    <string name="about_text">Cascade 5.1.0. Funktioniert komplett offline: keine Internet-Berechtigung, Einstellungen und Zusammenfassungen sind auf diesem Gerät verschlüsselt.</string>
+    <string name="about_text">Cascade 5.2.0. Funktioniert komplett offline: keine Internet-Berechtigung, Einstellungen und Zusammenfassungen sind auf diesem Gerät verschlüsselt.</string>
     <string name="notification_filter_name">Cascade-Benachrichtigungsfilter</string>
     <string name="focus">Fokus</string>
     <string name="focus_until">Fokus bis %1$s</string>
@@ -167,6 +168,9 @@
     <string name="rail_side">A–Z-Buchstaben</string>
     <string name="rail_right">Rechts</string>
     <string name="rail_left">Links</string>
+    <string name="rail_where">A–Z-Buchstaben zeigen</string>
+    <string name="rail_on_home">Auch auf der Startseite</string>
+    <string name="rail_only_list">Nur in der Liste</string>
     <string name="scene_snow">Winterwald</string>
     <string name="scene_sakura">Kirschblüte</string>
     <string name="scene_desert">Wüste</string>

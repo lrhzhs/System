@@ -59,6 +59,7 @@
     <string name="filter_manage">Manage</string>
     <string name="filter_restricted_hint">Android asks you to give Cascade notification access. If the switch is greyed out (Android 13+, app installed from a file): open App info for Cascade → ⋮ → Allow restricted settings, then try again.</string>
     <string name="post_permission_hint">Allow Cascade to show the summary as a notification.</string>
+    <string name="post_permission_focus_hint">Allow Cascade to tell you when a focus session or break is over.</string>
     <string name="allow">Allow</string>
     <string name="summary_times">Summary times</string>
     <string name="add_time">Add time</string>
@@ -67,7 +68,7 @@
     <string name="mode_summary">Summary</string>
     <string name="mode_block">Block</string>
     <string name="app_notification_settings">Android notification settings for this app</string>
-    <string name="about_text">Cascade 5.1.0. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
+    <string name="about_text">Cascade 5.2.0. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
     <string name="notification_filter_name">Cascade notification filter</string>
     <string name="focus">Focus</string>
     <string name="focus_until">Focus until %1$s</string>
@@ -168,6 +169,9 @@
     <string name="rail_side">A–Z letters</string>
     <string name="rail_right">Right</string>
     <string name="rail_left">Left</string>
+    <string name="rail_where">Show A–Z letters</string>
+    <string name="rail_on_home">Also on home</string>
+    <string name="rail_only_list">Only in the list</string>
     <string name="scene_snow">Winter</string>
     <string name="scene_sakura">Blossom</string>
     <string name="scene_desert">Desert</string>

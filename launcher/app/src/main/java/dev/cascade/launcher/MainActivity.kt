@@ -194,13 +194,17 @@ class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
         vm.setQuery("")
     }
 
+    /** Several questions to the system on every way home: asked beside the animation, not in it. */
     private fun refreshAccess() {
-        vm.setAccess(
-            listener = packageName in NotificationManagerCompat.getEnabledListenerPackages(this),
-            post = DigestScheduler.canPost(this),
-            defaultHome = isDefaultHome(),
-            wallpaper = runCatching { WallpaperManager.getInstance(this).wallpaperInfo?.packageName == packageName }.getOrDefault(false),
-        )
+        lifecycleScope.launch(Dispatchers.Default) {
+            val context = applicationContext
+            vm.setAccess(
+                listener = packageName in NotificationManagerCompat.getEnabledListenerPackages(context),
+                post = DigestScheduler.canPost(context),
+                defaultHome = isDefaultHome(),
+                wallpaper = runCatching { WallpaperManager.getInstance(context).wallpaperInfo?.packageName == packageName }.getOrDefault(false),
+            )
+        }
     }
 
     private fun isDefaultHome(): Boolean {

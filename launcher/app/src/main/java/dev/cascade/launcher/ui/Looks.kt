@@ -307,6 +307,11 @@ internal fun LazyListScope.appearanceItems(state: UiState, edits: LauncherEdits)
                 Pill(stringResource(R.string.rail_right), selected = !s.railLeft) { edits.setRailLeft(false) }
                 Pill(stringResource(R.string.rail_left), selected = s.railLeft) { edits.setRailLeft(true) }
             }
+            GroupDivider()
+            OptionRow(stringResource(R.string.rail_where)) {
+                Pill(stringResource(R.string.rail_on_home), selected = s.railOnHome) { edits.change { it.copy(railOnHome = true) } }
+                Pill(stringResource(R.string.rail_only_list), selected = !s.railOnHome) { edits.change { it.copy(railOnHome = false) } }
+            }
         }
     }
     item { SheetGroup(stringResource(R.string.theme)) { ThemePicker(s.theme) { t -> edits.change { it.copy(theme = t) } } } }
@@ -404,11 +409,12 @@ private class SetupStep(val title: Int, val help: Int, val action: Int, val done
 
 @Composable
 internal fun SetupScreen(state: UiState, actions: LauncherActions, edits: LauncherEdits, onLooks: () -> Unit, onClose: () -> Unit) {
-    val steps = listOf(
+    val steps = listOfNotNull(
         SetupStep(R.string.setup_home, R.string.setup_home_help, R.string.setup_home_action, state.isDefaultHome, false, actions::requestDefaultHome),
         SetupStep(R.string.setup_look, R.string.setup_look_help, R.string.setup_look_action, state.settings.currentLook != null, false, onLooks),
         SetupStep(R.string.setup_wallpaper, R.string.setup_wallpaper_help, R.string.setup_wallpaper_action, state.wallpaperActive, false, actions::setLiveWallpaper),
-        SetupStep(R.string.setup_dots, R.string.setup_dots_help, R.string.allow, state.notificationAccess, true, actions::openNotificationAccess),
+        SetupStep(R.string.setup_dots, R.string.setup_dots_help, R.string.allow, state.notificationAccess, true, actions::openNotificationAccess)
+            .takeIf { state.hasNotificationFilter },
         SetupStep(R.string.setup_usage, R.string.setup_usage_help, R.string.allow, state.usageAccess, true, actions::openUsageAccess),
     )
     FullScreenOverlay(title = stringResource(R.string.setup_title), onClose = onClose) {

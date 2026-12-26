@@ -426,8 +426,7 @@ class LauncherScreenshotTest {
 
     @Test
     fun search() {
-        val results = listOf("Maps", "Gmail").map { byLabel.getValue(it) }
-        shot(fullState.copy(results = results), page = Pages.ALL_APPS, query = "ma")
+        shot(fullState, page = Pages.ALL_APPS, query = "ma")
     }
 
     @Test
@@ -720,7 +719,7 @@ class LauncherScreenshotTest {
     )
 
     @Test
-    fun searchCapture() = shot(fullState.copy(results = emptyList()), page = Pages.ALL_APPS, query = "buy birthday gift for Leo")
+    fun searchCapture() = shot(fullState, page = Pages.ALL_APPS, query = "buy birthday gift for Leo")
 
     // 5.0: looks, icon theme, typefaces, clocks, set-up
 

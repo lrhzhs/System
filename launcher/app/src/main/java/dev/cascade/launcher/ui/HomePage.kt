@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -114,17 +115,33 @@ internal fun HomePage(
             detectTapGestures(onDoubleTap = { gesture(settings.doubleTap) })
         },
     ) {
-        LazyColumn(Modifier.fillMaxSize().imePadding().homeDrag(drag), state = listState, contentPadding = PaddingValues(bottom = 112.dp)) {
+        // Room for the A–Z rail, so it never lies over the buttons of a card.
+        val rail = if (state.settings.railOnHome) RAIL_ROOM else 0.dp
+        with(LocalDensity.current) {
+            drag.left = if (state.settings.railLeft) rail.toPx() else 0f
+            drag.right = if (state.settings.railLeft) 0f else rail.toPx()
+        }
+        LazyColumn(
+            Modifier.fillMaxSize().imePadding().homeDrag(drag),
+            state = listState,
+            contentPadding = PaddingValues(
+                start = if (state.settings.railLeft) rail else 0.dp,
+                end = if (state.settings.railLeft) 0.dp else rail,
+                bottom = 112.dp,
+            ),
+        ) {
             item(key = "clock") {
                 Box(Modifier.entrance(0)) {
                     ClockHeader(style = state.settings.clockStyle, battery = battery, onClick = actions::openClock, onLongClick = onOpenSettings)
                 }
             }
             item(key = "chips") {
-                Row(
-                    Modifier.entrance(1).padding(start = 24.dp, end = 24.dp, bottom = 14.dp),
+                // Beside the rail there is less room: a chip that doesn't fit moves to a second row in one piece.
+                FlowRow(
+                    Modifier.entrance(1).padding(start = 24.dp, end = 16.dp, bottom = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (state.digest.delivered.isNotEmpty()) DigestChip(state.digest.delivered.size, onOpenDigest)
                     FocusChip(state.settings, edits)
@@ -425,4 +442,7 @@ internal fun Modifier.pullGesture(onPull: () -> Unit): Modifier {
 private val TOP_EDGE = 72.dp
 
 private const val GRID_COLUMNS = 4
+
+/** With the 16 dp every card keeps to the edge, this clears the 44 dp wide rail. */
+private val RAIL_ROOM = 28.dp
 private val TILE = 60.dp

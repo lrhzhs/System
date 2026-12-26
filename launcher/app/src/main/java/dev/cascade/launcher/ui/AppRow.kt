@@ -60,6 +60,9 @@ import dev.cascade.launcher.data.AppShortcut
 import dev.cascade.launcher.data.IconLook
 import dev.cascade.launcher.data.IconStyle
 
+/** Icon size in the app list. */
+internal val ROW_ICON = 36.dp
+
 /** Loads an app icon: (app, size in px, how to draw it). */
 typealias IconLoader = suspend (AppEntry, Int, IconLook) -> ImageBitmap?
 
@@ -104,7 +107,7 @@ fun AppRow(
 ) {
     val haptics = LocalHapticFeedback.current
     var menuOpen by rememberMenuOpen()
-    val iconSize = if (large) 44.dp else 36.dp
+    val iconSize = if (large) 44.dp else ROW_ICON
     val iconPx = with(LocalDensity.current) { iconSize.roundToPx() }
     val look = LocalIconLook.current
     val peek = LocalIconPeek.current

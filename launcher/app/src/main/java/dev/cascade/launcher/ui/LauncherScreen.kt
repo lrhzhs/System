@@ -20,7 +20,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -35,12 +37,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -440,9 +444,12 @@ private fun LauncherLayers(
     // Apps whose daily limit is used up show the limit screen; during focus, distracting apps
     // (with a limit or a pause) show the focus reminder; apps marked "pause before opening" —
     // and, during wind-down, every distracting app — go through the breathing overlay first.
-    val gated = remember(actions, state.settings, state.usage, today, clock) {
+    // Reads the state when tapped; so it never has to be made anew and rows stay as they are.
+    val latest by rememberUpdatedState(state)
+    val gated = remember(actions, today, clock) {
         object : LauncherActions by actions {
             override fun launch(app: AppEntry) {
+                val state = latest
                 val pkg = app.component.packageName
                 val s = state.settings
                 val now = clock()
@@ -458,6 +465,7 @@ private fun LauncherLayers(
 
             /** A shortcut into an app that is blocked right now meets the same screen as the app. */
             override fun launchShortcut(app: AppEntry, shortcut: AppShortcut) {
+                val state = latest
                 val pkg = app.component.packageName
                 val s = state.settings
                 val open = state.minutesLeft(pkg, today) != 0 && pkg !in s.mindfulApps && !(pkg in s.usageLimits && s.focusActive(clock()))
@@ -467,17 +475,24 @@ private fun LauncherLayers(
     }
     val minLeftText = stringResource(R.string.usage_left)
     val limitDoneText = stringResource(R.string.usage_limit_done)
-    // Remembered: a new lambda on every recomposition made every visible row look "changed".
+    // Only what a row or its menu really shows: a new minute of screen time or a ticked-off task
+    // must not make every visible row look "changed".
+    val hiddenKeys = remember(state.hiddenApps) { state.hiddenApps.mapTo(HashSet()) { it.key } }
+    val minutesLeft = state.settings.usageLimits.keys.associateWith { state.minutesLeft(it, today) }
+    val lastHomeIndex = state.homeItems.lastIndex
+    val folders = state.settings.folders
     val menuFor: (AppEntry, Int) -> AppMenu = remember(
-        state, actions, gated, edits, onOverlayChange, mindfulApps, today, minLeftText, limitDoneText,
+        hiddenKeys, state.favoriteKeys, lastHomeIndex, folders, minutesLeft, state.dots,
+        actions, gated, edits, onOverlayChange, mindfulApps, minLeftText, limitDoneText,
     ) { { app: AppEntry, favIndex: Int ->
-        val isHidden = state.hiddenApps.any { it.key == app.key }
+        val isHidden = app.key in hiddenKeys
+        val left = minutesLeft[app.component.packageName]
         AppMenu(
             isFavorite = app.key in state.favoriteKeys,
             isHidden = isHidden,
             onToggleFavorite = { edits.toggleFavorite(app) },
             onMoveUp = if (favIndex > 0) ({ edits.moveHomeItem(app.key, -1) }) else null,
-            onMoveDown = if (favIndex >= 0 && favIndex < state.homeItems.lastIndex) ({ edits.moveHomeItem(app.key, +1) }) else null,
+            onMoveDown = if (favIndex >= 0 && favIndex < lastHomeIndex) ({ edits.moveHomeItem(app.key, +1) }) else null,
             onToggleHidden = { edits.setHidden(app, !isHidden) },
             onAppInfo = { actions.openAppInfo(app) },
             // Uninstall via ACTION_DELETE only works for the current user's apps;
@@ -485,7 +500,7 @@ private fun LauncherLayers(
             onUninstall = if (!app.isWorkProfile) ({ actions.uninstall(app) }) else null,
             isMindful = app.component.packageName in mindfulApps,
             onToggleMindful = { edits.toggleMindful(app.component.packageName) },
-            folders = state.settings.folders.filter { app.key !in it.apps }.map { it.id to it.name },
+            folders = folders.filter { app.key !in it.apps }.map { it.id to it.name },
             onAddToFolder = { id ->
                 if (id == null) onOverlayChange(Overlay.FolderEdit(null, app.key)) else edits.addToFolder(id, app.key)
             },
@@ -493,11 +508,9 @@ private fun LauncherLayers(
             shortcuts = { actions.shortcuts(app) },
             onShortcut = { gated.launchShortcut(app, it) },
             onSetLimit = { onOverlayChange(Overlay.Usage(focus = app.component.packageName)) },
-            note = state.minutesLeft(app.component.packageName, today)?.let { left ->
-                if (left == 0) limitDoneText else minLeftText.format(left)
-            },
+            note = left?.let { if (it == 0) limitDoneText else minLeftText.format(it) },
             dot = app.component.packageName in state.dots,
-            noteWarning = state.minutesLeft(app.component.packageName, today)?.let { it <= 5 } == true,
+            noteWarning = left != null && left <= 5,
         )
     } }
     val openQuick = {
@@ -647,7 +660,6 @@ private fun LauncherLayers(
                     menuFor = menuFor,
                     onLockHidden = edits::lockHidden,
                     onOpenSettings = { onOverlayChange(Overlay.Settings()) },
-                    initialActiveLetter = initialActiveLetter,
                     searchRequests = searchRequests,
                     // Quick capture from search lands on home, where the result is visible.
                     onCaptureTask = { text ->
@@ -662,6 +674,11 @@ private fun LauncherLayers(
                     },
                 )
             }
+        }
+
+        // One rail for both pages: a finger that starts on home simply carries on in the list.
+        if (query.isBlank()) {
+            HomeAndListRail(state, pagerState, pageOffset, allAppsListState, initialActiveLetter)
         }
 
         PageDots(
@@ -787,6 +804,54 @@ private fun LauncherLayers(
         // Live frame read-out (only visible when switched on in Settings → About).
         PerfOverlay(Modifier.align(Alignment.TopEnd))
     }
+    }
+}
+
+/**
+ * The A–Z rail beside the app list and, if wanted, on home: touching a letter there slides the
+ * list in, already at that letter, without lifting the finger.
+ */
+@Composable
+private fun HomeAndListRail(
+    state: UiState,
+    pagerState: PagerState,
+    pageOffset: () -> Float,
+    listState: LazyListState,
+    initialActiveLetter: String?,
+) {
+    val index = remember(state.apps) { LetterIndex(state.apps) }
+    if (index.letters.size < 2) return
+    val onHome = state.settings.railOnHome
+    val left = state.settings.railLeft
+    val scope = rememberCoroutineScope()
+    var active by remember { mutableStateOf(initialActiveLetter) }
+    // 0 = away. Fades with the swipe towards the widgets (or home, if it isn't wanted there).
+    val shown = { (if (onHome) 1f + pageOffset() * 1.6f else pageOffset() * 1.6f - 0.6f).coerceIn(0f, 1f) }
+    val present by remember(onHome) { derivedStateOf { shown() > 0.05f } }
+    if (!present) return
+    Box(
+        // Above the search field and the round button.
+        Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(bottom = 92.dp),
+        contentAlignment = if (left) Alignment.CenterStart else Alignment.CenterEnd,
+    ) {
+        AlphabetRail(
+            letters = index.letters,
+            active = active,
+            onActiveChange = { letter ->
+                if (letter != null && active == null && pagerState.currentPage != Pages.ALL_APPS) {
+                    scope.launch { pagerState.animateScrollToPage(Pages.ALL_APPS, animationSpec = spring(dampingRatio = 1f, stiffness = 900f)) }
+                }
+                active = letter
+            },
+            // Glide through the apps of a letter as the finger moves, instead of jumping per letter.
+            onScrub = { letter, fraction ->
+                val row = index.row(letter, fraction)
+                // Takes effect with the next frame: no queue of jumps behind a fast finger.
+                if (row != null && row != listState.firstVisibleItemIndex) listState.requestScrollToItem(row)
+            },
+            modifier = Modifier.fillMaxHeight(0.86f).graphicsLayer { alpha = shown() },
+            onLeft = left,
+        )
     }
 }
 

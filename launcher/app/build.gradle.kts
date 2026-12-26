@@ -23,11 +23,12 @@ android {
     compileSdk = 35
 
     defaultConfig {
+        // Never change this or the signing key again: Android would treat the next version as another app.
         applicationId = "dev.cascade.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
-        versionName = "5.1.0"
+        versionCode = 21
+        versionName = "5.2.0"
     }
 
     signingConfigs {
@@ -52,6 +53,13 @@ android {
             )
             signingConfig = signingConfigs.findByName("release")
         }
+    }
+
+    // Play Protect can refuse APKs opened from a browser or file manager that ask for notification
+    // access. -PwithoutNotificationFilter builds a release without that service; the app notices
+    // and hides everything that belongs to it.
+    if (project.hasProperty("withoutNotificationFilter")) {
+        sourceSets.getByName("release").manifest.srcFile("src/withoutFilter/AndroidManifest.xml")
     }
 
     compileOptions {
@@ -89,7 +97,7 @@ if (project.hasProperty("composeReports")) {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2025.05.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.03.01")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")

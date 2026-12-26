@@ -1,6 +1,7 @@
 package dev.cascade.launcher
 
 import android.app.Application
+import android.content.ComponentName
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -38,7 +39,6 @@ import dev.cascade.launcher.data.editInbox
 import dev.cascade.launcher.data.editTask
 import dev.cascade.launcher.data.endFocusSession
 import dev.cascade.launcher.data.makeFrog
-import dev.cascade.launcher.data.normalize
 import dev.cascade.launcher.data.postponeTask
 import dev.cascade.launcher.data.removeHabit
 import dev.cascade.launcher.data.restoreHabit
@@ -51,7 +51,9 @@ import dev.cascade.launcher.data.toggleTask
 import dev.cascade.launcher.notifications.DigestScheduler
 import dev.cascade.launcher.notifications.FocusScheduler
 import dev.cascade.launcher.notifications.NotificationDots
+import dev.cascade.launcher.notifications.NotificationFilterService
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -60,7 +62,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -90,9 +94,10 @@ data class UiState(
     val hiddenApps: List<AppEntry> = emptyList(),
     val hiddenUnlocked: Boolean = false,
     val favoriteKeys: Set<String> = emptySet(),
-    val results: List<AppEntry> = emptyList(),
     val settings: LauncherSettings = LauncherSettings(),
     val digest: DigestData = DigestData(),
+    /** This build has the notification filter at all; see app/build.gradle.kts. */
+    val hasNotificationFilter: Boolean = true,
     /** The user granted notification access to the filter. */
     val notificationAccess: Boolean = false,
     /** Android 13+: we may post the summary notification. */
@@ -149,11 +154,21 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private val access = MutableStateFlow(Access())
 
+    private val hasFilter = runCatching {
+        app.packageManager.getServiceInfo(ComponentName(app, NotificationFilterService::class.java), 0)
+    }.isSuccess
+
+    /**
+     * Stays subscribed as long as the launcher lives. Before, it was dropped after 5 s in another
+     * app: every way home read all apps again, and an app updated meanwhile kept its old icon.
+     */
+    private val installed = repo.apps().shareIn(viewModelScope, SharingStarted.Lazily, replay = 1)
+
     private val _digestRequested = MutableStateFlow(false)
     val digestRequested: StateFlow<Boolean> = _digestRequested.asStateFlow()
 
     val state: StateFlow<UiState> = combine(
-        combine(repo.apps(), settings.data, digestStore.data, _query, _hiddenUnlocked) { installed, s, digest, q, unlocked ->
+        combine(installed, settings.data, digestStore.data, _hiddenUnlocked) { installed, s, digest, unlocked ->
             val apps = customized(installed, s)
             val byKey = apps.associateBy { it.key }
             val visible = apps.filter { it.key !in s.hidden }
@@ -174,8 +189,6 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
                 hiddenApps = hidden,
                 hiddenUnlocked = unlocked,
                 favoriteKeys = s.favorites.toSet(),
-                // Hidden apps are only searchable while unlocked.
-                results = search(visible + hidden, q),
                 settings = s,
                 digest = digest,
             )
@@ -185,6 +198,7 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     ) { ui, a, waiting ->
         val launchable = (ui.apps + ui.hiddenApps).mapTo(HashSet()) { it.component.packageName } - app.packageName
         ui.copy(
+            hasNotificationFilter = hasFilter,
             notificationAccess = a.listener,
             canPostNotifications = a.post,
             usageAccess = a.usage,
@@ -196,7 +210,16 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             usageWeek = a.usageHistory.map { day -> day.filterKeys { it in launchable }.values.sum() },
         )
     }
+        // Sorting and matching up a few hundred apps is not for the thread that draws.
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+
+    init {
+        viewModelScope.launch {
+            delay(20_000) // long after the start
+            repo.tidyIcons()
+        }
+    }
 
     // ---- search / hidden ------------------------------------------------------------
 
@@ -480,7 +503,7 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun setAccess(listener: Boolean, post: Boolean, defaultHome: Boolean, wallpaper: Boolean) {
         checkAutoLook()
-        access.update { it.copy(listener = listener, post = post) }
+        access.update { it.copy(listener = listener, post = post, defaultHome = defaultHome, wallpaper = wallpaper) }
         refreshUsage()
         settleFocus()
         // First look at the phone on a new day: unfinished tasks move to "Später".
@@ -640,23 +663,5 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             settings.update(transform)
             DigestScheduler.reschedule(app)
         }
-    }
-
-    private fun search(candidates: List<AppEntry>, query: String): List<AppEntry> {
-        val q = normalize(query)
-        if (q.isEmpty()) return emptyList()
-        return candidates
-            .mapNotNull { app -> score(app.searchKey, q)?.let { app to it } }
-            .sortedBy { it.second } // stable: keeps alphabetical order within a rank
-            .map { it.first }
-    }
-
-    private fun score(label: String, q: String): Int? {
-        if (label.startsWith(q)) return 0
-        val words = label.split(' ', '-', '.', '_').filter { it.isNotEmpty() }
-        if (words.any { it.startsWith(q) }) return 1
-        if (words.joinToString("") { it.take(1) }.startsWith(q)) return 2
-        if (label.contains(q)) return 3
-        return null
     }
 }

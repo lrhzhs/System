@@ -116,7 +116,7 @@ internal fun SettingsScreen(
                         SettingsPage.LOOKS -> looksItems(state, actions, edits)
                         SettingsPage.APPEARANCE -> appearanceItems(state, edits)
                         SettingsPage.BACKGROUND -> backgroundItems(state, actions, edits)
-                        SettingsPage.PRODUCTIVITY -> productivityItems(state, edits, widgets, onPickTodayWidget, onOpenUsage, onOpenReview)
+                        SettingsPage.PRODUCTIVITY -> productivityItems(state, actions, edits, widgets, onPickTodayWidget, onOpenUsage, onOpenReview)
                         SettingsPage.NOTIFICATIONS -> notificationItems(state, apps, actions, edits)
                         SettingsPage.WIDGETS -> widgetItems(state, widgets, onChangeQuick)
                         SettingsPage.ABOUT -> aboutItems(state, actions)
@@ -175,7 +175,7 @@ private fun SettingsHome(state: UiState, widgets: WidgetController, onOpenSetup:
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.setup_title), style = TextStyle(color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Medium))
-                    val open = listOf(state.isDefaultHome, state.wallpaperActive, state.notificationAccess, state.usageAccess).count { !it }
+                    val open = listOf(state.isDefaultHome, state.wallpaperActive, state.notificationAccess || !state.hasNotificationFilter, state.usageAccess).count { !it }
                     Text(
                         if (open == 0) stringResource(R.string.setup_complete) else stringResource(R.string.setup_open_steps, open),
                         style = TextStyle(color = Dim, fontSize = 13.sp),
@@ -189,7 +189,7 @@ private fun SettingsHome(state: UiState, widgets: WidgetController, onOpenSetup:
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 14.dp).glass(RoundedCornerShape(28.dp)).padding(vertical = 6.dp),
                 ) {
-                    group.forEachIndexed { i, page ->
+                    group.filter { it != SettingsPage.NOTIFICATIONS || state.hasNotificationFilter }.forEachIndexed { i, page ->
                         if (i > 0) GroupDivider(inset = 76.dp)
                         SettingsHomeRow(page, summary(page)) { onOpen(page) }
                     }
@@ -247,6 +247,7 @@ private fun LazyListScope.backgroundItems(state: UiState, actions: LauncherActio
 
 private fun LazyListScope.productivityItems(
     state: UiState,
+    actions: LauncherActions,
     edits: LauncherEdits,
     widgets: WidgetController,
     onPickTodayWidget: () -> Unit,
@@ -287,6 +288,15 @@ private fun LazyListScope.productivityItems(
         }
     }
     item { FocusSettings(state, edits) }
+    // Otherwise asked for on the notifications page, which this build doesn't have.
+    if (!state.hasNotificationFilter && !state.canPostNotifications) item {
+        SheetGroup {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BodyText(stringResource(R.string.post_permission_focus_hint), Modifier.weight(1f))
+                Pill(stringResource(R.string.allow), selected = true, onClick = actions::requestPostNotifications)
+            }
+        }
+    }
     item { ReviewSettings(state, edits, onOpenReview) }
     item { WindDownSettings(state, edits) }
     item {

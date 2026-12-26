@@ -59,7 +59,8 @@ class HomeDrag(internal val list: LazyListState, private val columns: Int) {
             index to distance
         }.minByOrNull { it.second } ?: return null
         if (hit.second > 0f && !nearest) return null
-        val column = (p.x / (info.viewportSize.width.toFloat() / columns)).toInt().coerceIn(0, columns - 1)
+        val width = info.viewportSize.width - left - right
+        val column = ((p.x - left) / (width / columns)).toInt().coerceIn(0, columns - 1)
         val index = hit.first + column
         return if (nearest) index.coerceAtMost(items.lastIndex) else index.takeIf { it <= items.lastIndex }
     }
@@ -109,6 +110,10 @@ class HomeDrag(internal val list: LazyListState, private val columns: Int) {
             else -> 0f
         } * zone * 9f
     }
+
+    /** Room kept free beside the items (A–Z rail), in pixels; the columns lie between. */
+    internal var left = 0f
+    internal var right = 0f
 
     companion object { const val GRID_ROW = "grid:" }
 }

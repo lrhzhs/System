@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged into release builds: no notification access, see app/build.gradle.kts. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <service
+            android:name="dev.cascade.launcher.notifications.NotificationFilterService"
+            tools:node="remove" />
+    </application>
+</manifest>

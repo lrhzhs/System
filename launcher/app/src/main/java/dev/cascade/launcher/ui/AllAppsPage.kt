@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -16,16 +15,13 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -35,8 +31,8 @@ import androidx.compose.ui.unit.sp
 import dev.cascade.launcher.R
 import dev.cascade.launcher.UiState
 import dev.cascade.launcher.data.AppEntry
-import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
+import dev.cascade.launcher.data.searchApps
+import kotlinx.coroutines.delay
 
 /** Rows of the all-apps list. */
 private sealed interface Row {
@@ -48,25 +44,20 @@ private sealed interface Row {
     data object SettingsLink : Row { override val key = "settings" }
 }
 
-private class ListModel(val rows: List<Row>, val letterIndex: Map<String, Int>)
-
-private fun buildList(state: UiState, allAppsLabel: String, hiddenLabel: String): ListModel {
+/** Heading first, then one row per app: [LetterIndex] relies on it. */
+private fun buildList(state: UiState, allAppsLabel: String, hiddenLabel: String): List<Row> {
     val rows = mutableListOf<Row>(Row.Header(allAppsLabel))
-    val letterIndex = LinkedHashMap<String, Int>()
-    state.apps.forEach { app ->
-        if (app.letter !in letterIndex) letterIndex[app.letter] = rows.size
-        rows += Row.App(app, "all")
-    }
+    state.apps.forEach { rows += Row.App(it, "all") }
     rows += Row.HiddenToggle
     if (state.hiddenUnlocked && state.hiddenApps.isNotEmpty()) {
         rows += Row.Header(hiddenLabel)
         state.hiddenApps.forEach { rows += Row.App(it, "hidden") }
     }
     rows += Row.SettingsLink
-    return ListModel(rows, letterIndex)
+    return rows
 }
 
-/** Every app, A–Z rail on the right, search at the bottom. */
+/** Every app, search at the bottom; the A–Z rail beside it is drawn by [LauncherScreen]. */
 @Composable
 internal fun AllAppsPage(
     state: UiState,
@@ -78,29 +69,45 @@ internal fun AllAppsPage(
     menuFor: (AppEntry, Int) -> AppMenu,
     onLockHidden: () -> Unit,
     onOpenSettings: () -> Unit,
-    initialActiveLetter: String? = null,
     /** Quick capture: search text as a task / as a focus session. */
     onCaptureTask: (String) -> Unit = {},
     onFocusOn: (String) -> Unit = {},
     searchRequests: Int = 0,
 ) {
+    // Worked out right here, so the first hit always belongs to what is in the field.
+    // Hidden apps are only searchable while unlocked.
+    val results = remember(query, state.apps, state.hiddenApps, state.usageOpens) {
+        if (query.isBlank()) emptyList() else searchApps(state.apps + state.hiddenApps, query, state.usageOpens)
+    }
+    WarmIcons(state.apps, loadIcon)
     Column(Modifier.fillMaxSize().imePadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (query.isBlank()) {
-                AppList(state, listState, loadIcon, actions, menuFor, onLockHidden, onOpenSettings, initialActiveLetter)
+                AppList(state, listState, loadIcon, actions, menuFor, onLockHidden, onOpenSettings)
             } else {
-                SearchResults(state.results, query, loadIcon, actions, menuFor, onCaptureTask, onFocusOn, state.settings.focusPreset.focusMin)
+                SearchResults(results, query, loadIcon, actions, menuFor, onCaptureTask, onFocusOn, state.settings.focusPreset.focusMin)
             }
         }
         SearchField(
             query = query,
             onQueryChange = onQueryChange,
             onGo = {
-                val first = state.results.firstOrNull()
+                val first = results.firstOrNull()
                 if (first != null) actions.launch(first) else if (query.isNotBlank()) actions.webSearch(query)
             },
             focusRequests = searchRequests,
         )
+    }
+}
+
+/** Prepares the icons further down the list while nothing else is going on, one by one. */
+@Composable
+private fun WarmIcons(apps: List<AppEntry>, loadIcon: IconLoader) {
+    val look = LocalIconLook.current
+    val px = with(LocalDensity.current) { ROW_ICON.roundToPx() }
+    LaunchedEffect(apps, look, px) {
+        delay(1_200) // the visible ones first
+        apps.forEach { loadIcon(it, px, look) }
     }
 }
 
@@ -113,59 +120,33 @@ private fun AppList(
     menuFor: (AppEntry, Int) -> AppMenu,
     onLockHidden: () -> Unit,
     onOpenSettings: () -> Unit,
-    initialActiveLetter: String?,
 ) {
     val allApps = stringResource(R.string.all_apps)
     val hidden = stringResource(R.string.hidden_apps)
-    val model = remember(state.apps, state.hiddenApps, state.hiddenUnlocked, allApps, hidden) {
+    val rows = remember(state.apps, state.hiddenApps, state.hiddenUnlocked, allApps, hidden) {
         buildList(state, allApps, hidden)
     }
-    val scope = rememberCoroutineScope()
-    var activeLetter by remember { mutableStateOf(initialActiveLetter) }
-
-    Box(Modifier.fillMaxSize()) {
-        val railLeft = state.settings.railLeft
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 24.dp, bottom = 24.dp, start = if (railLeft) 36.dp else 0.dp),
-        ) {
-            items(model.rows, key = { it.key }, contentType = { it::class }) { row ->
-                when (row) {
-                    is Row.Header -> SectionHeader(row.text)
-                    is Row.App -> AppRow(
-                        app = row.app,
-                        large = false,
-                        loadIcon = loadIcon,
-                        onClick = { actions.launch(row.app) },
-                        menu = menuFor(row.app, -1),
-                    )
-                    Row.HiddenToggle -> LinkRow(
-                        stringResource(if (state.hiddenUnlocked) R.string.lock_hidden_apps else R.string.hidden_apps),
-                    ) { if (state.hiddenUnlocked) onLockHidden() else actions.requestUnlockHidden() }
-                    Row.SettingsLink -> LinkRow(stringResource(R.string.settings), onOpenSettings)
-                }
+    val railLeft = state.settings.railLeft
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 24.dp, bottom = 24.dp, start = if (railLeft) 36.dp else 0.dp),
+    ) {
+        items(rows, key = { it.key }, contentType = { it::class }) { row ->
+            when (row) {
+                is Row.Header -> SectionHeader(row.text)
+                is Row.App -> AppRow(
+                    app = row.app,
+                    large = false,
+                    loadIcon = loadIcon,
+                    onClick = { actions.launch(row.app) },
+                    menu = menuFor(row.app, -1),
+                )
+                Row.HiddenToggle -> LinkRow(
+                    stringResource(if (state.hiddenUnlocked) R.string.lock_hidden_apps else R.string.hidden_apps),
+                ) { if (state.hiddenUnlocked) onLockHidden() else actions.requestUnlockHidden() }
+                Row.SettingsLink -> LinkRow(stringResource(R.string.settings), onOpenSettings)
             }
-        }
-
-        val letters = model.letterIndex.keys.toList()
-        if (letters.size > 1) {
-            AlphabetRail(
-                letters = letters,
-                active = activeLetter,
-                onActiveChange = { letter ->
-                    activeLetter = letter
-                },
-                // Glide through the apps of a letter as the finger moves, instead of jumping per letter.
-                onScrub = { letter, fraction ->
-                    val start = model.letterIndex[letter] ?: return@AlphabetRail
-                    val end = model.letterIndex.values.filter { it > start }.minOrNull() ?: (model.rows.indexOf(Row.HiddenToggle))
-                    val target = start + ((end - start - 1).coerceAtLeast(0) * fraction).roundToInt()
-                    if (target != listState.firstVisibleItemIndex) scope.launch { listState.scrollToItem(target) }
-                },
-                modifier = Modifier.align(if (railLeft) Alignment.CenterStart else Alignment.CenterEnd).fillMaxHeight(0.8f),
-                onLeft = railLeft,
-            )
         }
     }
 }
