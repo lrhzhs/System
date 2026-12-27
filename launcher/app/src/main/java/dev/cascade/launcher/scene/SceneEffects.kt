@@ -99,9 +99,9 @@ internal class SceneEffects(private val file: SceneFile, private val assets: Ass
 
     private fun sun(canvas: Canvas) {
         val s = file.sun ?: return
-        canvas.drawCircle(s.x * w, s.y * h, w * 0.62f, sunGlow ?: return)
         sunFace.color = s.color
         canvas.drawCircle(s.x * w, s.y * h, w * s.size, sunFace)
+        canvas.drawCircle(s.x * w, s.y * h, w * 0.62f, sunGlow ?: return)
     }
 
     /** Shafts of light, from the sun or, under water, from the surface. */

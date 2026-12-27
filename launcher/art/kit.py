@@ -162,7 +162,7 @@ class World:
                 x, y = x0 + (x1 - x0) * i / nx, y0 + (y1 - y0) * j / ny
                 v.append((x, y, height(x, y)))
         # Each layer is a picture of its own: what lies under the ground in front would show.
-        low = min(q[2] for q in v) + .4 if name == 'front' else -1e9
+        low = min(q[2] for q in v) + .4 if name in ('front', 'dune') else -1e9
         for j in range(ny):
             for i in range(nx):
                 a = j * (nx + 1) + i
