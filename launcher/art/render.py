@@ -138,8 +138,30 @@ def final(w, name, out):
     os.remove(tmp)
 
 
+def heal(out):
+    """Water under the banks is black. It shows when the layers shift, so continue the open water there."""
+    from PIL import Image, ImageFilter
+    info = json.load(open(f'{out}/scene.json')); names = [l['name'] for l in info['layers']]
+    if 'water' not in names: return
+    i = names.index('water'); x0, y0, x1, y1 = info['layers'][i]['box']; h, wd = y1 - y0, x1 - x0
+    im = Image.open(f'{out}/water.webp').convert('RGBA'); img = np.asarray(im).astype(np.float32); hidden = np.zeros((h, wd), bool)
+    for l in info['layers'][i + 1:]:
+        a = np.zeros((H + 2 * MY, W + 2 * MX), np.uint8); b = l['box']
+        a[b[1] + MY:b[3] + MY, b[0] + MX:b[2] + MX] = np.asarray(Image.open(f"{out}/{l['name']}.webp").convert('RGBA'))[..., 3]
+        hidden |= np.asarray(Image.fromarray(a).filter(ImageFilter.MaxFilter(9)))[y0 + MY:y1 + MY, x0 + MX:x1 + MX] > 8
+    cols = np.arange(wd); filled = img.copy()
+    for y in range(h):
+        open_ = cols[~hidden[y]]
+        if len(open_) == 0: continue
+        k = np.clip(np.searchsorted(open_, cols), 1, max(1, len(open_) - 1)); left, right = open_[k - 1], open_[min(len(open_) - 1, 10 ** 9) if len(open_) == 1 else k]
+        filled[y] = img[y, np.where(np.abs(cols - left) <= np.abs(right - cols), left, right)]
+    soft = np.asarray(Image.fromarray(filled.astype(np.uint8)).filter(ImageFilter.GaussianBlur(3))).astype(np.float32); m = hidden[..., None]
+    Image.fromarray(np.where(m, soft, img).astype(np.uint8)).save(f'{out}/water.webp', quality=93, method=6, alpha_quality=100)
+
+
 if __name__ == '__main__':
     name, mode, out = sys.argv[1:4]
+    if mode == 'heal': heal(f'{out}/{name}'); sys.exit()
     from scenes import SCENES
     w = SCENES[name]()
     if mode == 'preview':
@@ -147,4 +169,4 @@ if __name__ == '__main__':
         w.scene.render.filepath = f'{out}/{name}.png'
         t = time.time(); bpy.ops.render.render(write_still=True); print('TIME', round(time.time() - t, 1), 'objects', len(bpy.data.objects))
     else:
-        final(w, name, f'{out}/{name}')
+        final(w, name, f'{out}/{name}'); heal(f'{out}/{name}')
