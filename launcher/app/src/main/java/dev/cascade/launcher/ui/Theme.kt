@@ -87,6 +87,9 @@ fun paletteFor(theme: AppTheme, scene: Scene, matchAccent: Boolean = false): Pal
 /** A light accent taken from each landscape's own colours (all are dark scenes). */
 fun sceneAccent(scene: Scene): Color? = when (scene) {
     Scene.NONE -> null
+    Scene.LAKE -> Color(0xFFFFC79A)
+    Scene.VILLAGE -> Color(0xFFFFD69B)
+    Scene.MAGIC -> Color(0xFF8FE9DA)
     Scene.FOREST -> Color(0xFF9FDDB8)
     Scene.NIGHT -> Color(0xFFB8C6FF)
     Scene.OCEAN -> Color(0xFFFFB48C)

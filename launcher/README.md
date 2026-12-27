@@ -60,6 +60,10 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
   when you swipe between pages; they stop while the launcher isn't visible. Animation can be
   turned off (still picture). Scenes cross-fade when you change them, and with *Light follows the time
   of day* they turn golden in the evening and darker at night.
+- **3D backgrounds** (5.3): *Mountain lake*, *Winter village* and *Magic forest*, rendered in Blender
+  (`art/`) and taken apart into depth layers. They shift against each other when you swipe pages
+  or tilt the phone (motion sensor, no permission, only while visible; can be turned off), lamps
+  flicker and light their surroundings, water, smoke, mist, snow and fireflies move
 - **Live wallpaper**: the same scenes as the phone's real wallpaper (home + lock screen);
   Settings → *Use as phone wallpaper*
 - **Today** card on home: your **frog** (the hardest, most important task, done first) plus up to
@@ -230,6 +234,7 @@ For a new release:
 - [ ] Settings → turn on notification filter; set an app to Summary → its notifications vanish
       and appear in the summary at the next summary time; Block → they vanish for good
 - [ ] Settings → Background → Forest: the scene moves; swipe pages → parallax; Animation off → still
+- [ ] Settings → Background → Mountain lake 3D: tilt the phone → near things move more than far ones; hold still → it settles
 - [ ] "Use as phone wallpaper" opens the system preview; lock screen shows the scene
 - [ ] Add a frog + 2 important tasks; tick one; next day the open ones are under *Later*
 - [ ] Tasks window: swipe right / left, Undo, edit, add a routine; drag the window down to close it
@@ -281,6 +286,9 @@ app/src/main/java/dev/cascade/launcher/
   data/Tasks.kt            task + routine rules (pure functions)
   scene/Scenes.kt          the animated landscapes (plain android.graphics)
   scene/CozyScenes.kt      cabin, campfire, rainy window, lanterns
+  scene/LayeredScene.kt    3D scenes: depth layers, lamp light, water, smoke, snow
+  scene/SceneFile.kt       reads assets/scenes/<name>/scene.json
+  scene/Tilt.kt            motion sensor -> small camera movement
   scene/Daylight.kt        light over the scene by time of day
   scene/SceneBackground.kt scene behind the launcher, settings thumbnails
   scene/SceneWallpaperService.kt  live wallpaper using the same scenes

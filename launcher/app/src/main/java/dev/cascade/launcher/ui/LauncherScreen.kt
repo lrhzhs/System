@@ -603,6 +603,7 @@ private fun LauncherLayers(
                 parallax = pageOffset,
                 fixedTime = sceneTime,
                 daylight = state.settings.sceneDaylight,
+                tilt = state.settings.tiltScene,
             )
             // The side pages are busier (lists, widgets): dim the scene there.
             Box(

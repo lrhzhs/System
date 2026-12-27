@@ -27,8 +27,8 @@ android {
         applicationId = "dev.cascade.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21
-        versionName = "5.2.0"
+        versionCode = 22
+        versionName = "5.3.0"
     }
 
     signingConfigs {

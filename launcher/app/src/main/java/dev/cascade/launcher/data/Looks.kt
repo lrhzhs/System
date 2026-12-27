@@ -39,6 +39,9 @@ private const val OWN = "own-"
 val Look.isOwn: Boolean get() = id.startsWith(OWN)
 
 val BUILT_IN_LOOKS: List<Look> = listOf(
+    Look("lake", Scene.LAKE, AppTheme.MIDNIGHT, IconStyle.GLASS, IconShape.SQUIRCLE, FontStyle.ROUNDED, ClockStyle.CLASSIC, HomeLayout.LIST),
+    Look("village", Scene.VILLAGE, AppTheme.MIDNIGHT, IconStyle.PASTEL, IconShape.CIRCLE, FontStyle.ROUNDED, ClockStyle.STACKED, HomeLayout.LIST),
+    Look("magic", Scene.MAGIC, AppTheme.FOREST, IconStyle.GLASS, IconShape.LEAF, FontStyle.HAND, ClockStyle.CLASSIC, HomeLayout.LIST),
     Look("cabin", Scene.CABIN, AppTheme.GRAPHITE, IconStyle.THEMED, IconShape.SQUIRCLE, FontStyle.ROUNDED, ClockStyle.CLASSIC, HomeLayout.LIST),
     Look("campfire", Scene.CAMPFIRE, AppTheme.GRAPHITE, IconStyle.DARK, IconShape.CIRCLE, FontStyle.SERIF, ClockStyle.WORDS, HomeLayout.LIST),
     Look("rain", Scene.WINDOW, AppTheme.GRAPHITE, IconStyle.GLASS, IconShape.ROUNDED, FontStyle.SERIF, ClockStyle.CLASSIC, HomeLayout.GRID),

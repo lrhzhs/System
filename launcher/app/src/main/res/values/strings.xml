@@ -68,7 +68,7 @@
     <string name="mode_summary">Summary</string>
     <string name="mode_block">Block</string>
     <string name="app_notification_settings">Android notification settings for this app</string>
-    <string name="about_text">Cascade 5.2.0. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
+    <string name="about_text">Cascade 5.3.0. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
     <string name="notification_filter_name">Cascade notification filter</string>
     <string name="focus">Focus</string>
     <string name="focus_until">Focus until %1$s</string>
@@ -295,6 +295,11 @@
     <string name="scene_campfire">Campfire</string>
     <string name="scene_window">Rainy window</string>
     <string name="scene_lanterns">Lanterns</string>
+    <string name="scene_lake">Mountain lake 3D</string>
+    <string name="scene_village">Winter village 3D</string>
+    <string name="scene_magic">Magic forest 3D</string>
+    <string name="scene_tilt">Moves when you tilt the phone</string>
+    <string name="scene_tilt_help">Only the 3D backgrounds. Uses the motion sensor while the background is visible.</string>
     <string name="scene_daylight">Light follows the time of day</string>
     <string name="scene_daylight_help">Warm in the morning, darker and calmer at night.</string>
     <string name="dots">Dots for new notifications</string>

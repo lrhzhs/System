@@ -1,0 +1,118 @@
+"""python render.py <scene> preview|final <out folder>
+
+final writes what the app needs: every depth layer as its own picture (lamps off), the light
+the lamps add to it as a second picture, a thumbnail and scene.json with positions.
+"""
+import importlib, json, math, os, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy
+import numpy as np
+from bpy_extras.object_utils import world_to_camera_view
+
+W, H = 960, 2080         # the part a phone shows
+MX, MY = 136, 52         # spare room around it for the movement
+
+
+def setup(w, width, height, samples):
+    s = w.scene
+    s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.cycles.samples = samples
+    s.cycles.use_denoising = True; s.cycles.denoiser = 'OPENIMAGEDENOISE'; s.cycles.use_adaptive_sampling = True
+    s.cycles.max_bounces = 6; s.cycles.sample_clamp_indirect = 4; s.cycles.caustics_reflective = False; s.cycles.caustics_refractive = False
+    s.render.resolution_x, s.render.resolution_y = width, height
+    s.render.use_persistent_data = True
+    s.view_settings.view_transform = 'AgX'
+    try: s.view_settings.look = 'AgX - Medium High Contrast'
+    except TypeError: pass
+    s.render.image_settings.file_format = 'PNG'
+
+
+def shot(w, path):
+    w.scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    from PIL import Image
+    return np.asarray(Image.open(path).convert('RGBA')).astype(np.float32) / 255
+
+
+def crop(mask):
+    ys, xs = np.where(mask)
+    if len(ys) == 0: return None
+    return max(0, xs.min() - 2), max(0, ys.min() - 2), min(mask.shape[1], xs.max() + 3), min(mask.shape[0], ys.max() + 3)
+
+
+def final(w, name, out):
+    from PIL import Image, ImageFilter
+    os.makedirs(out, exist_ok=True); tmp = f'{out}/../_{name}.png'
+    FW, FH = W + 2 * MX, H + 2 * MY
+    setup(w, FW, FH, int(os.environ.get('SAMPLES', 32)))
+    c = w.cam.data; c.angle = 2 * math.atan(math.tan(c.angle / 2) * FH / H)
+    s = w.scene; every = [o for l in w.layers.values() for o in l]
+    def lamps(on):
+        for target, attr, value in w.warm: setattr(target, attr, value if on else 0)
+
+    for o in every: o.visible_camera = False
+    s.cycles.samples, keep = 1, s.cycles.samples; s.render.resolution_x = 8
+    sky = shot(w, tmp)[:, 4, :3]
+    s.cycles.samples = keep; s.render.resolution_x = FW; s.render.film_transparent = True
+    hexa = lambda c: '#%02x%02x%02x' % tuple(int(round(float(v) * 255)) for v in c)
+    stops = [[round(i / 27, 4), hexa(sky[int(MY + i / 27 * (H - 1))])] for i in range(28)]
+    picture = np.repeat(sky[:, None, :], FW, 1).copy()
+
+    layers = []; seen_water = False
+    for lname, objs in w.layers.items():
+        t = time.time(); water = lname == 'water'; seen_water |= water
+        for o in every:
+            o.visible_camera = o in objs
+            o.is_holdout = False
+        if seen_water and not water:
+            for o in w.layers['water']: o.visible_camera = o.is_holdout = True
+        lamps(False); base = shot(w, tmp)
+        if lname in w.dark: full = base      # no lamp reaches it: one picture is enough
+        else: lamps(True); full = shot(w, tmp)
+        a = base[..., 3:]
+        glow = np.clip(full[..., :3] - base[..., :3] - 1.5 / 255, 0, 1) * a
+        # lamps shine into the air around them a little
+        im = Image.fromarray((glow * 255).astype(np.uint8))
+        for radius, k in ((7, .22), (30, .20), (80, .12)):
+            glow = glow + k * np.asarray(im.filter(ImageFilter.GaussianBlur(radius))).astype(np.float32) / 255
+        glow = np.clip(glow, 0, 1)
+        picture = picture * (1 - a) + base[..., :3] * a; picture = np.clip(picture + glow, 0, 1)
+        d = w.depth[lname]; d = list(d) if isinstance(d, tuple) else [d, d]
+        x0, y0, x1, y1 = crop(base[..., 3] > .004)
+        Image.fromarray((base[y0:y1, x0:x1] * 255 + .5).astype(np.uint8)).save(f'{out}/{lname}.webp', quality=93, method=6, alpha_quality=100)
+        e = dict(name=lname, depth=d, box=[int(x0) - MX, int(y0) - MY, int(x1) - MX, int(y1) - MY])
+        moves = getattr(w, 'moves', {})
+        if water: e['move'] = 'water'
+        elif lname in moves: e['move'] = moves[lname]
+        g = crop(glow.max(-1) > 5 / 255)
+        if g and glow.max() > .06:
+            x0, y0, x1, y1 = g
+            im = Image.fromarray((glow[y0:y1, x0:x1] * 255 + .5).astype(np.uint8))
+            if lname in getattr(w, 'soft', ()): im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)  # only a glow: saves memory
+            im.save(f'{out}/{lname}_light.webp', quality=90, method=6)
+            e['light'] = [int(x0) - MX, int(y0) - MY, int(x1) - MX, int(y1) - MY]
+        layers.append(e); print(name, lname, e, round(time.time() - t), 's', flush=True)
+
+    names = list(w.layers)
+    def at(p):
+        q = world_to_camera_view(s, w.cam, p)
+        return [round((q.x * FW - MX) / W, 4), round(((1 - q.y) * FH - MY) / H, 4)]
+    pts = dict(smoke=[], halo=[], glow=[])
+    for key, v in w.points.items():
+        if key == 'chimneys': pts['smoke'] += [at(p) + [names.index(l), round(20 / q, 4)] for p, l in v for q in [(p - w.cam.location).length]]
+        elif key == 'glows': pts['glow'] += [at(p) + [names.index(l), round(sz * 20 / (p - w.cam.location).length, 3), col] for p, l, col, sz in v]
+        else: pts['halo'].append(at(v[0]) + [names.index(v[1]), round(20 / (v[0] - w.cam.location).length, 4)])
+    json.dump(dict(frame=[W, H], sky=stops, moon=w.sky.get('moon'), stars=w.sky.get('stars', 0), mist=w.mist, mists=w.mists, fx=w.fx, layers=layers, points=pts), open(f'{out}/scene.json', 'w'), indent=1)
+    im = Image.fromarray((picture[MY:MY + H, MX:MX + W] * 255).astype(np.uint8))
+    im.save(f'{out}/../{name}_check.png'); im.resize((270, 585), Image.LANCZOS).save(f'{out}/thumb.webp', quality=86, method=6)
+    os.remove(tmp)
+
+
+if __name__ == '__main__':
+    name, mode, out = sys.argv[1:4]
+    w = importlib.import_module(name).build()
+    if mode == 'preview':
+        setup(w, 480, 1040, 24)
+        w.scene.render.filepath = f'{out}/{name}.png'
+        t = time.time(); bpy.ops.render.render(write_still=True); print('TIME', round(time.time() - t, 1), 'objects', len(bpy.data.objects))
+    else:
+        final(w, name, f'{out}/{name}')

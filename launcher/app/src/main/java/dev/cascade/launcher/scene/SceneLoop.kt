@@ -32,6 +32,8 @@ internal class SceneLoop(
         set(value) {
             if (field === value) return
             previous = field
+            previous?.onChange = null
+            value?.onChange = ::requestDraw
             fadeFrom = System.nanoTime()
             field = value
             requestDraw()
@@ -57,6 +59,27 @@ internal class SceneLoop(
             field = value
             if (!running) requestDraw()
         }
+
+    /** Listened to only while frames are being drawn. */
+    var tilt: TiltSensor? = null
+        set(value) {
+            if (field === value) return
+            val old = field
+            field = value
+            handler.post {
+                old?.stop()
+                tiltX = 0f
+                tiltY = 0f
+                if (running && !released) value?.start(handler, ::onTilt)
+            }
+        }
+    private var tiltX = 0f
+    private var tiltY = 0f
+
+    private fun onTilt(x: Float, y: Float) {
+        tiltX = x
+        tiltY = y
+    }
 
     private val thread = HandlerThread(name, Process.THREAD_PRIORITY_DISPLAY).apply { start() }
     private val handler = Handler(thread.looper)
@@ -127,9 +150,11 @@ internal class SceneLoop(
                 lastFrame = 0L
                 running = true
                 choreographer?.postFrameCallback(frameCallback)
+                tilt?.start(handler, ::onTilt)
             } else {
                 offset = timeAt(now)
                 running = false
+                tilt?.stop()
                 choreographer?.removeFrameCallback(frameCallback)
                 draw(offset)
             }
@@ -153,6 +178,7 @@ internal class SceneLoop(
         handler.post {
             released = true
             running = false
+            tilt?.stop()
             choreographer?.removeFrameCallback(frameCallback)
         }
         thread.quitSafely()
@@ -173,6 +199,7 @@ internal class SceneLoop(
                 null
             } ?: return
             try {
+                r.tilt(tiltX, tiltY)
                 val old = previous
                 val fade = (System.nanoTime() - fadeFrom) / FADE_NANOS.toFloat()
                 if (old != null && fade < 1f) {

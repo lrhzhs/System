@@ -71,6 +71,7 @@ import dev.cascade.launcher.data.TextSize
 import dev.cascade.launcher.data.currentLook
 import dev.cascade.launcher.perf.PerfMonitor
 import dev.cascade.launcher.scene.SceneThumbnail
+import dev.cascade.launcher.scene.folder
 
 @Composable
 internal fun SettingsScreen(
@@ -234,6 +235,10 @@ private fun LazyListScope.backgroundItems(state: UiState, actions: LauncherActio
         val hasScene = state.settings.scene != Scene.NONE
         SheetGroup(modifier = Modifier.padding(top = 20.dp)) {
             SwitchRow(stringResource(R.string.scene_animate), state.settings.animateScene, edits::setAnimateScene, hasScene, stringResource(R.string.scene_help))
+            if (state.settings.scene.folder != null) {
+                GroupDivider()
+                SwitchRow(stringResource(R.string.scene_tilt), state.settings.tiltScene, { on -> edits.change { it.copy(tiltScene = on) } }, state.settings.animateScene, stringResource(R.string.scene_tilt_help))
+            }
             GroupDivider()
             SwitchRow(stringResource(R.string.scene_daylight), state.settings.sceneDaylight, edits::setSceneDaylight, hasScene, stringResource(R.string.scene_daylight_help))
             GroupDivider()
@@ -467,7 +472,7 @@ internal fun ThemePicker(current: AppTheme, onPick: (AppTheme) -> Unit) {
 
 /** The cosy ones first. */
 private val SCENE_ORDER: List<Scene> =
-    (listOf(Scene.NONE, Scene.CABIN, Scene.CAMPFIRE, Scene.WINDOW, Scene.LANTERNS) + Scene.entries).distinct()
+    (listOf(Scene.NONE, Scene.LAKE, Scene.VILLAGE, Scene.MAGIC, Scene.CABIN, Scene.CAMPFIRE, Scene.WINDOW, Scene.LANTERNS) + Scene.entries).distinct()
 
 /** Each scene drawn small by its own renderer, so the preview is exactly what you get. */
 @Composable
@@ -515,6 +520,9 @@ private fun ScenePicker(current: Scene, onPick: (Scene) -> Unit) {
 
 private fun Scene.labelRes(): Int = when (this) {
     Scene.NONE -> R.string.scene_none
+    Scene.LAKE -> R.string.scene_lake
+    Scene.VILLAGE -> R.string.scene_village
+    Scene.MAGIC -> R.string.scene_magic
     Scene.FOREST -> R.string.scene_forest
     Scene.NIGHT -> R.string.scene_night
     Scene.OCEAN -> R.string.scene_ocean

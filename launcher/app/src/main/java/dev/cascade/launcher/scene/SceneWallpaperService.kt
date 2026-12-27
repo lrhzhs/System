@@ -42,16 +42,19 @@ class SceneWallpaperService : WallpaperService() {
             setOffsetNotificationsEnabled(true)
             scope.launch {
                 SettingsStore(applicationContext).data
-                    .map { Triple(Look(it.scene, it.theme), it.animateScene, it.sceneDaylight) }
+                    .map { Triple(Look(it.scene, it.theme), it.animateScene, it.sceneDaylight) to it.tiltScene }
                     .distinctUntilChanged()
-                    .collect { (look, anim, daylight) ->
+                    .collect { (shownWith, tilt) ->
+                        val (look, anim, daylight) = shownWith
                         if (look != shown) {
-                            loop.renderer = Scenes.create(look.scene) ?: PlainScene(look.plainColor)
+                            loop.renderer = Scenes.create(look.scene, assets) ?: PlainScene(look.plainColor)
                             shown = look
                             // Android 12+ recolours quick settings, keyboard, Google apps … to match.
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) notifyColorsChanged()
                         }
                         loop.daylight = daylight
+                        val wantTilt = tilt && look.scene.folder != null
+                        if (wantTilt != (loop.tilt != null)) loop.tilt = if (wantTilt) TiltSensor(applicationContext) else null
                         animate = anim
                         updateRunning()
                     }

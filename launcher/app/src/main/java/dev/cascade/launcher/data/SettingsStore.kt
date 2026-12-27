@@ -41,7 +41,7 @@ enum class IconStyle {
 enum class TextSize(val scale: Float) { SMALL(0.9f), NORMAL(1f), LARGE(1.15f) }
 
 /** Animated background scenes (in the launcher and as live wallpaper); see scene/. */
-enum class Scene { NONE, FOREST, NIGHT, OCEAN, AURORA, SNOW, SAKURA, DESERT, CITY, NEBULA, AUTUMN, LAVENDER, UNDERWATER, CABIN, CAMPFIRE, WINDOW, LANTERNS }
+enum class Scene { NONE, LAKE, VILLAGE, MAGIC, FOREST, NIGHT, OCEAN, AURORA, SNOW, SAKURA, DESERT, CITY, NEBULA, AUTUMN, LAVENDER, UNDERWATER, CABIN, CAMPFIRE, WINDOW, LANTERNS }
 
 /**
  * One of today's tasks: one "frog" (the hardest, most important task, done first; from
@@ -137,6 +137,8 @@ data class LauncherSettings(
     val taskLog: Map<String, Int> = emptyMap(),
     /** The scene's light follows the time of day (warm mornings, darker nights). */
     val sceneDaylight: Boolean = true,
+    /** 3D scenes move when the phone is tilted. */
+    val tiltScene: Boolean = true,
     /** Small dot on apps with a new notification (needs notification access). */
     val notificationDots: Boolean = true,
     // ---- 5.0 the whole phone as one theme ----
@@ -253,6 +255,7 @@ internal fun encodeSettings(s: LauncherSettings): JSONObject = JSONObject()
     .put("habits", JSONArray(s.habits.map { JSONObject().put("id", it.id).put("n", it.name).put("d", JSONArray(it.days.toList())) }))
     .put("taskLog", JSONObject().apply { s.taskLog.forEach { (d, n) -> put(d, n) } })
     .put("sceneDaylight", s.sceneDaylight)
+    .put("tiltScene", s.tiltScene)
     .put("notificationDots", s.notificationDots)
     .put("iconShape", s.iconShape.name)
     .put("font", s.font.name)
@@ -359,6 +362,7 @@ internal fun decodeSettings(o: JSONObject): LauncherSettings {
         }.orEmpty(),
         taskLog = o.optJSONObject("taskLog").intMap(),
         sceneDaylight = o.optBoolean("sceneDaylight", true),
+        tiltScene = o.optBoolean("tiltScene", true),
         notificationDots = o.optBoolean("notificationDots", true),
         iconShape = o.enumOr("iconShape", IconShape.SQUIRCLE),
         font = o.enumOr("font", FontStyle.SYSTEM),

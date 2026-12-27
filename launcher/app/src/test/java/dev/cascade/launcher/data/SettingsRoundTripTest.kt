@@ -10,6 +10,7 @@ class SettingsRoundTripTest {
         val s = LauncherSettings(
             iconStyle = IconStyle.GLASS, iconShape = IconShape.LEAF, font = FontStyle.SERIF,
             clockStyle = ClockStyle.WORDS, homeLayout = HomeLayout.GRID,
+            tiltScene = false,
             ownLooks = listOf(BUILT_IN_LOOKS[1].copy(id = "own-1", name = "Meiner")),
             autoLooks = true, dayLook = "paper", nightLook = "own-1", nightLookFrom = 20 * 60, autoPhase = "day",
             appNames = mapOf("a" to "Post"), appIcons = mapOf("a" to "🌿"),

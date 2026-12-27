@@ -806,6 +806,19 @@ class LauncherScreenshotTest {
     @Test
     fun sceneLanterns() = shot(folderState(Scene.LANTERNS))
 
+    // 5.3: scenes made with Blender
+    @Test
+    fun sceneLake() = shot(folderState(Scene.LAKE))
+
+    @Test
+    fun sceneVillage() = shot(sceneState(Scene.VILLAGE))
+
+    @Test
+    fun sceneMagic() = shot(folderState(Scene.MAGIC))
+
+    @Test
+    fun background3dSettings() = shot(sceneState(Scene.LAKE), overlay = Overlay.Settings(SettingsPage.BACKGROUND))
+
     /** Midnight: the light over the scene is darker and bluer. */
     @Test
     fun sceneCabinNight() = shot(tasksState(), clock = at(23, 50))

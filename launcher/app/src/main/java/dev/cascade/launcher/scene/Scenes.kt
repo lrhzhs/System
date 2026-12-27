@@ -1,5 +1,6 @@
 package dev.cascade.launcher.scene
 
+import android.content.res.AssetManager
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -23,11 +24,22 @@ interface SceneRenderer {
      * @param parallax -1..1 (current page offset); near layers move more than far ones.
      */
     fun draw(canvas: Canvas, width: Int, height: Int, t: Float, parallax: Float)
+
+    /** How the phone is tilted, -1..1; only the 3D scenes use it. */
+    fun tilt(x: Float, y: Float) = Unit
+
+    /** Called, on any thread, when the picture got better by itself and should be drawn again. */
+    var onChange: (() -> Unit)?
+        get() = null
+        set(_) = Unit
 }
 
 object Scenes {
-    fun create(scene: Scene): SceneRenderer? = when (scene) {
-        Scene.NONE -> null
+    fun create(scene: Scene, assets: AssetManager): SceneRenderer? =
+        scene.folder?.let { LayeredScene(assets, it) } ?: drawn(scene)
+
+    private fun drawn(scene: Scene): SceneRenderer? = when (scene) {
+        Scene.NONE, Scene.LAKE, Scene.VILLAGE, Scene.MAGIC -> null
         Scene.FOREST -> ForestScene()
         Scene.NIGHT -> NightScene()
         Scene.OCEAN -> OceanScene()

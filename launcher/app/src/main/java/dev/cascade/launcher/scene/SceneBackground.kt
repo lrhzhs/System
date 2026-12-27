@@ -4,6 +4,7 @@ import android.graphics.SurfaceTexture
 import android.view.Surface
 import android.view.TextureView
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -16,8 +17,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -50,20 +54,24 @@ fun SceneBackground(
     fixedTime: Float? = null,
     /** Light follows the time of day, see [Daylight]. */
     daylight: Boolean = false,
+    /** 3D scenes answer to tilting the phone. */
+    tilt: Boolean = false,
 ) {
     if (fixedTime != null || LocalInspectionMode.current) {
         CanvasScene(scene, animate, parallax, modifier, fixedTime, daylight)
     } else {
-        ThreadedScene(scene, animate, parallax, modifier, daylight)
+        ThreadedScene(scene, animate, parallax, modifier, daylight, tilt)
     }
 }
 
 @Composable
-private fun ThreadedScene(scene: Scene, animate: Boolean, parallax: () -> Float, modifier: Modifier, daylight: Boolean) {
+private fun ThreadedScene(scene: Scene, animate: Boolean, parallax: () -> Float, modifier: Modifier, daylight: Boolean, tilt: Boolean) {
+    val context = LocalContext.current
     val loop = remember { SceneLoop() }
     DisposableEffect(loop) { onDispose { loop.release() } }
 
-    LaunchedEffect(scene) { loop.renderer = Scenes.create(scene) }
+    LaunchedEffect(scene) { loop.renderer = Scenes.create(scene, context.assets) }
+    LaunchedEffect(scene, tilt) { loop.tilt = if (tilt && scene.folder != null) TiltSensor(context) else null }
     LaunchedEffect(daylight) { loop.daylight = daylight }
 
     // Feed the page offset to the render thread; reading it here never recomposes anything.
@@ -130,7 +138,8 @@ private class SceneSurfaceListener(private val loop: SceneLoop) : TextureView.Su
 @Composable
 private fun CanvasScene(scene: Scene, animate: Boolean, parallax: () -> Float, modifier: Modifier, fixedTime: Float?, daylight: Boolean) {
     val tint = if (daylight) Daylight.tintAt(LocalClock.current()) else 0
-    val renderer = remember(scene) { Scenes.create(scene) } ?: return
+    val assets = LocalContext.current.assets
+    val renderer = remember(scene) { Scenes.create(scene, assets) } ?: return
     var time by remember { mutableFloatStateOf(STILL_TIME) }
     if (animate && fixedTime == null) {
         LaunchedEffect(scene) {
@@ -153,7 +162,13 @@ private fun CanvasScene(scene: Scene, animate: Boolean, parallax: () -> Float, m
 /** Small still preview of a scene (settings). */
 @Composable
 fun SceneThumbnail(scene: Scene, modifier: Modifier = Modifier) {
-    val renderer = remember(scene) { Scenes.create(scene) } ?: return
+    val assets = LocalContext.current.assets
+    scene.folder?.let { folder ->
+        val picture = remember(folder) { LayeredScene.thumbnail(assets, folder)?.asImageBitmap() } ?: return
+        Image(picture, contentDescription = null, modifier = modifier, contentScale = ContentScale.Crop)
+        return
+    }
+    val renderer = remember(scene) { Scenes.create(scene, assets) } ?: return
     Canvas(modifier) {
         drawIntoCanvas { renderer.draw(it.nativeCanvas, size.width.toInt(), size.height.toInt(), STILL_TIME, 0f) }
     }
