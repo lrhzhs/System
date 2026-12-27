@@ -67,7 +67,7 @@
     <string name="mode_summary">Zusammenfassung</string>
     <string name="mode_block">Blockieren</string>
     <string name="app_notification_settings">Android-Benachrichtigungseinstellungen dieser App</string>
-    <string name="about_text">Cascade 5.3.0. Funktioniert komplett offline: keine Internet-Berechtigung, Einstellungen und Zusammenfassungen sind auf diesem Gerät verschlüsselt.</string>
+    <string name="about_text">Cascade 5.4.0. Funktioniert komplett offline: keine Internet-Berechtigung, Einstellungen und Zusammenfassungen sind auf diesem Gerät verschlüsselt.</string>
     <string name="notification_filter_name">Cascade-Benachrichtigungsfilter</string>
     <string name="focus">Fokus</string>
     <string name="focus_until">Fokus bis %1$s</string>
@@ -102,7 +102,7 @@
     <string name="scene_ocean">Meer</string>
     <string name="scene_aurora">Polarlicht</string>
     <string name="scene_animate">Animation</string>
-    <string name="scene_help">Gezeichnete Landschaften, die sich sanft bewegen. Sie pausieren, wenn der Launcher nicht sichtbar ist.</string>
+    <string name="scene_help">3D-Landschaften, die sich sanft bewegen. Sie pausieren, wenn der Launcher nicht sichtbar ist.</string>
     <string name="set_live_wallpaper">Als Handy-Hintergrund nutzen (live)</string>
     <string name="live_wallpaper_name">Cascade-Szenen</string>
     <string name="live_wallpaper_description">Animierte Landschaften (Wald, Nachthimmel, Meer, Polarlicht, Winter, Kirschblüte, Wüste, Stadt, Weltall) aus dem Cascade-Launcher.</string>
@@ -294,11 +294,11 @@
     <string name="scene_campfire">Lagerfeuer</string>
     <string name="scene_window">Regenfenster</string>
     <string name="scene_lanterns">Laternen</string>
-    <string name="scene_lake">Bergsee 3D</string>
-    <string name="scene_village">Winterdorf 3D</string>
-    <string name="scene_magic">Zauberwald 3D</string>
+    <string name="scene_lake">Bergsee</string>
+    <string name="scene_village">Winterdorf</string>
+    <string name="scene_magic">Zauberwald</string>
     <string name="scene_tilt">Bewegt sich beim Kippen</string>
-    <string name="scene_tilt_help">Nur die 3D-Hintergründe. Nutzt den Bewegungssensor, solange der Hintergrund zu sehen ist.</string>
+    <string name="scene_tilt_help">Nutzt den Bewegungssensor, solange der Hintergrund zu sehen ist.</string>
     <string name="scene_daylight">Licht folgt der Tageszeit</string>
     <string name="scene_daylight_help">Morgens warm, nachts dunkler und ruhiger.</string>
     <string name="dots">Punkte bei neuen Benachrichtigungen</string>

@@ -3,6 +3,9 @@ import math
 from kit import *
 
 
+SNOWY = '#dfe8fb'
+
+
 def build():
     w = World(haze='#38508c', haze_start=45, haze_end=430, haze_max=0.85, seed=7)
     R = w.rnd
@@ -20,25 +23,10 @@ def build():
     snow = w.mat('snow', snowy, .85, sss=.15)
     bark = w.mat('bark', '#3a2a26', .9)
 
-    def snowed(count, tag, green, tiers):
-        """Pines with snow lying on the upper side of the branches."""
-        def cover(n, l, b):
-            g = n.new('ShaderNodeNewGeometry'); s = n.new('ShaderNodeSeparateXYZ'); m = n.new('ShaderNodeMapRange')
-            m.inputs['From Min'].default_value, m.inputs['From Max'].default_value = .30, .42
-            nz = n.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 9; tc = n.new('ShaderNodeTexCoord')
-            a = n.new('ShaderNodeMath'); a.operation = 'MULTIPLY_ADD'; a.inputs[1].default_value = .55
-            q = n.new('ShaderNodeMath'); q.operation = 'SUBTRACT'; q.inputs[1].default_value = .27
-            mix = n.new('ShaderNodeMix'); mix.data_type = 'RGBA'; c = [i for i in mix.inputs if i.type == 'RGBA']
-            c[0].default_value, c[1].default_value = srgb(green), srgb(snowy)
-            l.new(g.outputs['Normal'], s.inputs[0]); l.new(tc.outputs['Object'], nz.inputs['Vector']); l.new(nz.outputs[0], a.inputs[0]); l.new(s.outputs['Z'], a.inputs[2])
-            l.new(a.outputs[0], q.inputs[0]); l.new(q.outputs[0], m.inputs['Value']); l.new(m.outputs[0], mix.inputs[0])
-            l.new([o for o in mix.outputs if o.type == 'RGBA'][0], b.inputs['Base Color'])
-        return w.pine_meshes(count, w.mat('needles' + tag, green, .9, custom=cover), bark, tiers)
-
     w.layer = 'hills'
     def hill(x, y): return 1 + 30 * max(0, min(1, (y - 150) / 95)) * (.34 + .42 * abs(x + 14) / 85 + .35 * (fbm(x + 90, y, .018) + .4))
     w.terrain('hill', -170, 170, 146, 262, 80, 40, hill, snow)
-    pf = snowed(3, '_far', '#2c4a66', 5)
+    pf = snowed(w, 3, '_far', '#2c4a66', 5)
     for _ in range(620):
         x, y = R.uniform(-125, 125), R.uniform(152, 248)
         if fbm(x + 9, y, .03) > -.18: w.place(R.choice(pf), (x, y, hill(x, y) - .4), R.uniform(7, 13), kind=None)
@@ -47,7 +35,7 @@ def build():
     w.layer = 'upper'
     def upper(x, y): return 2.2 + 6.5 * max(0, min(1, (y - 58) / 52)) ** 1.2 + .5 * fbm(x, y, .05) - 6 * max(0, (62 - y) / 10)
     w.terrain('upper', -75, 75, 52, 128, 90, 50, upper, snow, True)
-    pn = snowed(4, '', '#2a5350', 7)
+    pn = snowed(w, 4, '', '#2a5350', 7)
     walls = ['#a8624a', '#8a6a52', '#b98f63', '#6f7f98', '#9a5650', '#7b6a8c']
     for i, (x, y, t, s) in enumerate(((-17, 72, .25, .95), (-8.6, 80, -.15, 1.0), (3.5, 74, .2, .95), (19.5, 77, -.35, 1.05), (-21.5, 92, .1, 1), (0.5, 95, .05, 1), (24, 99, -.2, 1))):
         house(w, (x, y, upper(x, y) - .1), t, s, walls[i % 6], seed=i, lights=60)
@@ -81,7 +69,7 @@ def build():
     w.layer = 'near'
     def front(x, y): return -.4 + 4.6 * max(0, 1 - math.hypot((x + 6.4) / 6, (y + 15) / 7)) ** .75 + 4.1 * max(0, 1 - math.hypot((x - 6.2) / 5, (y + 16) / 6)) ** .75 + 2.2 * max(0, 1 - ((y + 18) / 5) ** 2) + .15 * fbm(x, y, .4)
     w.terrain('front', -20, 20, -23, -7, 100, 50, front, snow, True)
-    pq = snowed(3, '_near', '#1f3f44', 8)
+    pq = snowed(w, 3, '_near', '#1f3f44', 8)
     for x, y, s in ((-5.6, -13.5, 9.5), (-7.6, -11, 13), (6.6, -13.5, 6.4), (7.9, -12, 9)): w.place(R.choice(pq), (x, y, front(x, y) - .3), s)
 
     w.light('SUN', (0, 0, 50), '#b9ceff', 1.0, .06, aim=(26, 42, 6))
@@ -115,7 +103,7 @@ def house(w, pos, turn, s, wall, seed=0, lights=100):
         bx(c, (wide, D + 1.1, .14), dark, ry=side * a)
         c2 = (c[0] + side * .15 * math.sin(a), 0, c[2] + .23)
         bx(c2, (wide - .05, D + 1.0, .42), snow, ry=side * a, bevel=.19)
-        for i in range(5):
+        for i in range(5 if getattr(w, 'icicles', True) else 0):
             w.lathe([(.05, 0), (0, -r.uniform(.25, .6))], w.mat('ice', '#e8f2ff', .1), at(side * (L/2 + .42), -D/2 - .45 + i * 1.4, H - .42), 6, scale=s)
     bx((L * .24, D * .15, H + rise * .72), (.75, .75, 2.2), stone); bx((L * .24, D * .15, H + rise * .72 + 1.2), (.95, .95, .3), snow, bevel=.12)
     w.points.setdefault('chimneys', []).append((at(L * .24, D * .15, H + rise * .72 + 1.4), w.layer))
@@ -199,3 +187,19 @@ def snowman(w, pos, turn, s):
     for x in (-.13, .13): w.ball(P + Vector((x, -.33, 2.36)), .045, coal, detail=1)
     for z in (1.3, 1.6): w.ball(P + Vector((0, -.5, z)), .05, coal, detail=1)
     for sd in (-1, 1): w.tube([P + Vector((sd * .45, 0, 1.6)), P + Vector((sd * .95, -.05, 1.95)), P + Vector((sd * 1.2, -.05, 2.3))], .03, w.mats['bark'])
+
+
+def snowed(w, count, tag, green, tiers):
+    """Pines with snow lying on the upper side of the branches."""
+    def cover(n, l, b):
+        g = n.new('ShaderNodeNewGeometry'); s = n.new('ShaderNodeSeparateXYZ'); m = n.new('ShaderNodeMapRange')
+        m.inputs['From Min'].default_value, m.inputs['From Max'].default_value = .30, .42
+        nz = n.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 9; tc = n.new('ShaderNodeTexCoord')
+        a = n.new('ShaderNodeMath'); a.operation = 'MULTIPLY_ADD'; a.inputs[1].default_value = .55
+        q = n.new('ShaderNodeMath'); q.operation = 'SUBTRACT'; q.inputs[1].default_value = .27
+        mix = n.new('ShaderNodeMix'); mix.data_type = 'RGBA'; c = [i for i in mix.inputs if i.type == 'RGBA']
+        c[0].default_value, c[1].default_value = srgb(green), srgb(SNOWY)
+        l.new(g.outputs['Normal'], s.inputs[0]); l.new(tc.outputs['Object'], nz.inputs['Vector']); l.new(nz.outputs[0], a.inputs[0]); l.new(s.outputs['Z'], a.inputs[2])
+        l.new(a.outputs[0], q.inputs[0]); l.new(q.outputs[0], m.inputs['Value']); l.new(m.outputs[0], mix.inputs[0])
+        l.new([o for o in mix.outputs if o.type == 'RGBA'][0], b.inputs['Base Color'])
+    return w.pine_meshes(count, w.mat('needles' + tag, green, .9, custom=cover), w.mats['bark'], tiers)

@@ -71,7 +71,6 @@ import dev.cascade.launcher.data.TextSize
 import dev.cascade.launcher.data.currentLook
 import dev.cascade.launcher.perf.PerfMonitor
 import dev.cascade.launcher.scene.SceneThumbnail
-import dev.cascade.launcher.scene.folder
 
 @Composable
 internal fun SettingsScreen(
@@ -235,7 +234,7 @@ private fun LazyListScope.backgroundItems(state: UiState, actions: LauncherActio
         val hasScene = state.settings.scene != Scene.NONE
         SheetGroup(modifier = Modifier.padding(top = 20.dp)) {
             SwitchRow(stringResource(R.string.scene_animate), state.settings.animateScene, edits::setAnimateScene, hasScene, stringResource(R.string.scene_help))
-            if (state.settings.scene.folder != null) {
+            if (hasScene) {
                 GroupDivider()
                 SwitchRow(stringResource(R.string.scene_tilt), state.settings.tiltScene, { on -> edits.change { it.copy(tiltScene = on) } }, state.settings.animateScene, stringResource(R.string.scene_tilt_help))
             }
@@ -474,7 +473,7 @@ internal fun ThemePicker(current: AppTheme, onPick: (AppTheme) -> Unit) {
 private val SCENE_ORDER: List<Scene> =
     (listOf(Scene.NONE, Scene.LAKE, Scene.VILLAGE, Scene.MAGIC, Scene.CABIN, Scene.CAMPFIRE, Scene.WINDOW, Scene.LANTERNS) + Scene.entries).distinct()
 
-/** Each scene drawn small by its own renderer, so the preview is exactly what you get. */
+/** Every scene as a small still picture. */
 @Composable
 private fun ScenePicker(current: Scene, onPick: (Scene) -> Unit) {
     // Grid, three per row: every scene visible at once.

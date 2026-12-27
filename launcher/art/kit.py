@@ -24,6 +24,9 @@ class World:
         self.kinds = {}       # object name -> 'sway' (moves in the wind) or 'water'
         self.mats = {}
         self.layer = None
+        # What the app adds; see README.
+        self.sky, self.mist, self.mists, self.fx, self.depth = {}, '#ffffff', [], {}, {}
+        self.dark, self.soft, self.moves, self.blur, self.skyglow = (), (), {}, {}, None
 
     # ---- materials -----------------------------------------------------------------
 
@@ -158,10 +161,12 @@ class World:
             for i in range(nx + 1):
                 x, y = x0 + (x1 - x0) * i / nx, y0 + (y1 - y0) * j / ny
                 v.append((x, y, height(x, y)))
+        # Each layer is a picture of its own: what lies under the ground in front would show.
+        low = min(q[2] for q in v) + .4 if name == 'front' else -1e9
         for j in range(ny):
             for i in range(nx):
                 a = j * (nx + 1) + i
-                f.append((a, a + 1, a + nx + 2, a + nx + 1))
+                if max(v[k][2] for k in (a, a + 1, a + nx + 1, a + nx + 2)) > low: f.append((a, a + 1, a + nx + 2, a + nx + 1))
         return self.mesh(name, v, f, mat, smooth, kind)
 
     # ---- plants --------------------------------------------------------------------
@@ -241,6 +246,22 @@ class World:
         bg = n['Background'] if 'Background' in n else n.new('ShaderNodeBackground')
         l.new(geo.outputs['Generated'], sep.inputs[0]); l.new(sep.outputs['Z'], r.inputs['Value']); l.new(r.outputs['Result'], ramp.inputs[0]); l.new(ramp.outputs[0], bg.inputs[0])
         bg.inputs[1].default_value = strength
+
+    def in_frame(self, u, v, distance):
+        """World position that appears at (u, v) of the picture, 0..1 from the top left."""
+        t = math.tan(self.cam.data.angle / 2)
+        d = Vector(((u - .5) * 2 * t * 960 / 2080, (.5 - v) * 2 * t, -1)).normalized()
+        return self.cam.location + self.cam.rotation_euler.to_matrix() @ d * distance
+
+    def mirrored(self, u, v, color, strength, size=.035, distance=1500):
+        """Sun or moon as water sees it; the app draws the one in the sky."""
+        m = bpy.data.materials.new('mirrored'); m.use_nodes = True; n = m.node_tree.nodes; n.clear()
+        e = n.new('ShaderNodeEmission'); e.inputs[0].default_value = srgb(color); e.inputs[1].default_value = strength
+        m.node_tree.links.new(e.outputs[0], n.new('ShaderNodeOutputMaterial').inputs[0])
+        import bmesh
+        bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=3, radius=distance * size); me = bpy.data.meshes.new('m'); bm.to_mesh(me); bm.free(); me.materials.append(m)
+        o = bpy.data.objects.new('mirrored', me); self.scene.collection.objects.link(o); o.location = self.in_frame(u, v, distance)
+        o.visible_camera = o.visible_diffuse = o.visible_shadow = False
 
     def camera(self, pos, aim, fov):
         c = bpy.data.cameras.new('cam'); c.sensor_fit = 'VERTICAL'; c.angle = math.radians(fov); c.clip_end = 5000

@@ -25,12 +25,13 @@ class SceneFileTest {
 
     @Test
     fun `every picture named in the file exists, and nothing else is packed`() {
-        assertEquals(3, scenes.size)
+        assertEquals(19, scenes.size)
         for (name in scenes) {
             val f = load(name)
-            val wanted = f.layers.map { "${it.name}.webp" } + f.layers.filter { it.lightBox != null }.map { "${it.name}_light.webp" } + "scene.json" + "thumb.webp"
+            val wanted = f.layers.map { "${it.name}.webp" } + f.layers.filter { it.lightBox != null }.map { "${it.name}_light.webp" } + "scene.json" + "thumb.webp" +
+                (if (f.skyLight) listOf("sky_light.webp") else emptyList())
             assertEquals(name, wanted.toSortedSet(), dir(name).list()!!.toSortedSet())
-            for (p in f.smoke + f.halos + f.glows) assertTrue(p.layer in f.layers.indices)
+            for (p in f.smoke + f.halos + f.glows + f.fires + f.beams + f.steam) assertTrue(p.layer in f.layers.indices)
         }
     }
 
@@ -110,12 +111,12 @@ class SceneFileTest {
         for (name in scenes) assertNotNull(LayeredScene.thumbnail(assets, name))
     }
 
-    /** Not a check: writes a clip's frames to look at (CASCADE_CLIP=folder). */
+    /** Not a check: writes a clip's frames to look at (CASCADE_CLIP=folder, CASCADE_SCENES=a,b). */
     @Test
     fun clip() {
         val out = System.getenv("CASCADE_CLIP")
         org.junit.Assume.assumeTrue(out != null)
-        for (name in scenes) {
+        for (name in System.getenv("CASCADE_SCENES")?.split(",") ?: scenes) {
             val scene = LayeredScene(assets, name)
             val b = Bitmap.createBitmap(540, 1170, Bitmap.Config.ARGB_8888)
             for (i in 0 until 240) {

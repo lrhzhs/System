@@ -115,7 +115,7 @@ def build():
     return w
 
 
-def cabin(w, pos, turn, s):
+def cabin(w, pos, turn, s, snow=False):
     """Log cabin with porch, lit windows and a chimney."""
     log = w.mat('log', '#8a5d3f', .75, vary=.16)
     roof = w.mat('roof', '#4a3a44', .8, vary=.12)
@@ -153,6 +153,11 @@ def cabin(w, pos, turn, s):
     bx((0, 0, H + rise + .42), (L + 1.8, .4, .16), roof)
     bx((L * .22, D * .22, H + rise + .2), (.95, .95, 2.4), stone); bx((L * .22, D * .22, H + rise + 1.45), (1.2, 1.2, .22), stone)
     w.points['chimneys'] = [(at(L * .22, D * .22, H + rise + 1.7), w.layer)]
+    if snow:
+        white = w.mats['snow']
+        for side in (-1, 1):
+            q = wide / 2; bx((0, side * q * math.cos(slope), H + .62 + rise - q * math.sin(slope)), (L + 1.6, wide, .5), white, rx=-side * slope, bevel=.22)
+        bx((0, -D / 2 - 1.1, 3.17), (L + 1.35, 2.4, .32), white, rx=.24, bevel=.14); bx((L * .22, D * .22, H + rise + 1.68), (1.15, 1.15, .3), white, bevel=.13)
     # front: door, windows; side window; attic window
     y = -D / 2 - .16
     bx((.2, y, 1.25), (1.25, .16, 2.5), dark); bx((.2, y - .06, 1.2), (1.0, .1, 2.2), w.mat('door', '#6b3f2b', .7))

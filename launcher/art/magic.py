@@ -10,33 +10,11 @@ def build():
     w.camera((0, -30, 7.4), (0, 40, 10.8), 47)
     barks = w.mat('trunk', '#4a4250', .95, vary=.15)
 
-    def bumpy(n, l, b):
-        tc = n.new('ShaderNodeTexCoord'); mp = n.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (5, 5, .7)
-        nz = n.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 1.6; nz.inputs['Detail'].default_value = 5
-        bp = n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = .8; bp.inputs['Distance'].default_value = .25
-        l.new(tc.outputs['Object'], mp.inputs[0]); l.new(mp.outputs[0], nz.inputs['Vector']); l.new(nz.outputs[0], bp.inputs['Height']); l.new(bp.outputs[0], b.inputs['Normal'])
     barkn = w.mat('bark_near', '#54434a', .95, custom=bumpy)
     moss = w.mat('moss', '#3f6b4a', 1.0, vary=.15)
     leaf = w.mat('leafy', '#2d6a5c', .95, vary=.3)
 
-    def tree(x, y, z, r, h, mat, seed, roots=6, crown=None):
-        q = random.Random(seed); seg, rings = 26, 22; v, f = [], []
-        lean = (q.uniform(-.05, .05), q.uniform(-.03, .03)); ph = q.random() * 6
-        for j in range(rings + 1):
-            t = (j / rings) ** 1.6; zz = -1 + (h + 1) * t
-            flare = 1 + 1.5 * math.exp(-max(0, zz) / (r * 1.2))
-            for i in range(seg):
-                a = 2 * math.pi * i / seg
-                rr = r * (.62 + .38 * (1 - t)) * (1 + (flare - 1) * (.55 + .45 * math.cos(a * roots + ph))) * (1 + .13 * noise.noise(Vector((math.cos(a) * 1.4, math.sin(a) * 1.4, zz * .22 + seed))))
-                v.append((x + rr * math.cos(a) + lean[0] * zz + .25 * r * math.sin(zz * .22 + ph), y + rr * math.sin(a) + lean[1] * zz, z + zz))
-        for j in range(rings):
-            for i in range(seg): a, b = j * seg + i, j * seg + (i + 1) % seg; f.append((a, b, b + seg, a + seg))
-        w.mesh('tree', v, f, mat, True)
-        for k in range(crown or 0):
-            a = q.random() * 6.28; d = q.uniform(r * 2, r * 7); hh = h * q.uniform(.62, .98)
-            e = Vector((x + d * math.cos(a), y + d * .7 * math.sin(a), z + hh + d * .25)); s0 = Vector((x + lean[0] * hh, y, z + hh * .86))
-            w.tube([s0, s0.lerp(e, .5) + Vector((0, 0, .5)), e], r * .22, mat, taper=.3)
-            for _ in range(5): w.ball(e + Vector((q.uniform(-1, 1), q.uniform(-1, 1), q.uniform(-.5, .7))) * r * 1.9, r * q.uniform(1.3, 2.3), leaf, (1, 1, .72), 2, .55, False, q.random() * 9)
+    def tree(*a, **k): old_tree(w, leaf, *a, **k)
 
     w.layer = 'back'
     fl = w.mat('floor_back', '#2d5a52', 1)
@@ -163,3 +141,30 @@ def mushroom_house(w, pos, turn):
     w.light('POINT', at(-.5, -2.5, 1.7), '#ff9d4a', 210, .3, warm=True); w.light('POINT', at(1.3, -2.4, 1.9), '#ff9d4a', 70, .3, warm=True)
     a = at(-1.7, -2.2, 0); w.lathe([(.06, -.3), (.05, 1.7), (0, 1.7)], wood, a, 8); w.ball(a + Vector((0, 0, 1.85)), .17, w.mat('lampglow', '#ffd9a0', .4, emit='#ffb050', strength=20), (1, 1, 1.2), 2)
     w.light('POINT', a + Vector((0, -.3, 1.9)), '#ff9d4a', 60, .2, warm=True); w.points['lamp'] = (a + Vector((0, 0, 1.85)), w.layer)
+
+
+def old_tree(w, leaf, x, y, z, r, h, mat, seed, roots=6, crown=None):
+    q = random.Random(seed); seg, rings = 26, 22; v, f = [], []
+    lean = (q.uniform(-.05, .05), q.uniform(-.03, .03)); ph = q.random() * 6
+    for j in range(rings + 1):
+        t = (j / rings) ** 1.6; zz = -1 + (h + 1) * t
+        flare = 1 + 1.5 * math.exp(-max(0, zz) / (r * 1.2))
+        for i in range(seg):
+            a = 2 * math.pi * i / seg
+            rr = r * (.62 + .38 * (1 - t)) * (1 + (flare - 1) * (.55 + .45 * math.cos(a * roots + ph))) * (1 + .13 * noise.noise(Vector((math.cos(a) * 1.4, math.sin(a) * 1.4, zz * .22 + seed))))
+            v.append((x + rr * math.cos(a) + lean[0] * zz + .25 * r * math.sin(zz * .22 + ph), y + rr * math.sin(a) + lean[1] * zz, z + zz))
+    for j in range(rings):
+        for i in range(seg): a, b = j * seg + i, j * seg + (i + 1) % seg; f.append((a, b, b + seg, a + seg))
+    w.mesh('tree', v, f, mat, True)
+    for k in range(crown or 0):
+        a = q.random() * 6.28; d = q.uniform(r * 2, r * 7); hh = h * q.uniform(.62, .98)
+        e = Vector((x + d * math.cos(a), y + d * .7 * math.sin(a), z + hh + d * .25)); s0 = Vector((x + lean[0] * hh, y, z + hh * .86))
+        w.tube([s0, s0.lerp(e, .5) + Vector((0, 0, .5)), e], r * .22, mat, taper=.3)
+        for _ in range(5): w.ball(e + Vector((q.uniform(-1, 1), q.uniform(-1, 1), q.uniform(-.5, .7))) * r * 1.9, r * q.uniform(1.3, 2.3), leaf, (1, 1, .72), 2, .55, False, q.random() * 9)
+
+
+def bumpy(n, l, b):
+    tc = n.new('ShaderNodeTexCoord'); mp = n.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (5, 5, .7)
+    nz = n.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 1.6; nz.inputs['Detail'].default_value = 5
+    bp = n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = .8; bp.inputs['Distance'].default_value = .25
+    l.new(tc.outputs['Object'], mp.inputs[0]); l.new(mp.outputs[0], nz.inputs['Vector']); l.new(nz.outputs[0], bp.inputs['Height']); l.new(bp.outputs[0], b.inputs['Normal'])

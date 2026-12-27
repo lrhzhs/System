@@ -27,7 +27,8 @@ import kotlin.random.Random
 /**
  * A scene rendered in Blender, taken apart into depth layers. The app moves the layers against
  * each other (that is what makes it look deep), adds the lamp light on top with a changing
- * strength, bends the water and the trees, and draws smoke, mist, snow and fireflies itself.
+ * strength, bends the water and the trees, and draws smoke, mist, snow and fireflies itself; what
+ * flies, falls, burns or swims is in [SceneEffects].
  *
  * On a phone the pictures are decoded on a thread of their own; until they are there, the small
  * preview is shown. Everything else happens on the thread that calls [draw].
@@ -35,6 +36,7 @@ import kotlin.random.Random
 internal class LayeredScene(private val assets: AssetManager, private val folder: String) : SceneRenderer {
 
     private val file by lazy { load(folder, assets) }
+    private val effects by lazy { SceneEffects(file, assets) }
     private val thumb by lazy { thumbnail(assets, folder) }
 
     @Volatile private var pictures: Pictures? = null
@@ -77,6 +79,7 @@ internal class LayeredScene(private val assets: AssetManager, private val folder
         if (!loading) {
             loading = true
             thread(name = "cascade-scene") {
+                effects.prepare()
                 pictures = Pictures.get(assets, folder, file, true)
                 // Not enough memory: the preview stays, and it isn't tried again and again.
                 if (pictures != null) loading = false
@@ -90,6 +93,7 @@ internal class LayeredScene(private val assets: AssetManager, private val folder
 
     private val smooth = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val light = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD) }
+    private val skyLight = Paint(light)
     private val sprite = Paint(Paint.FILTER_BITMAP_FLAG)
     private val spriteLight = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD) }
     private val dst = RectF()
@@ -110,6 +114,12 @@ internal class LayeredScene(private val assets: AssetManager, private val folder
             shootingStar(canvas, t)
         }
         moon(canvas)
+        pics.sky?.let {
+            dst.set(0f, 0f, w, file.height)
+            skyLight.alpha = (255 * (0.90f + 0.10f * sin(t * 0.23f))).toInt()
+            canvas.drawBitmap(it, null, dst, skyLight)
+        }
+        effects.sky(canvas, t)
 
         // Never quite steady, like flames and old bulbs.
         val flicker = 0.90f + 0.05f * sin(t * 2.1f) + 0.03f * sin(t * 5.3f + 1f) + 0.02f * sin(t * 11.7f + 2f)
@@ -125,10 +135,12 @@ internal class LayeredScene(private val assets: AssetManager, private val folder
             file.smoke.forEachIndexed { k, p -> if (p.layer == i) smoke(canvas, p, k, t, cx, cy) }
             file.glows.forEachIndexed { k, p -> if (p.layer == i) glow(canvas, p, k, t, cx, cy) }
             for (p in file.halos) if (p.layer == i) halo(canvas, p, flicker, cx, cy)
+            effects.after(canvas, i, t, cx, cy)
             for (b in file.mist) if (b.after == i) mist(canvas, b, t, cx, cy, layer.depthTop)
         }
-        if (file.fireflies > 0f) fireflies(canvas, t, cx, cy)
-        if (file.snow > 0f) snow(canvas, t, cx, cy)
+        effects.front(canvas, t, cx, cy)
+        if (file.fx.fireflies > 0f) fireflies(canvas, t, cx, cy)
+        if (file.fx.snow > 0f) snow(canvas, t, cx, cy)
     }
 
     private fun shiftX(depth: Float, cx: Float) = -cx * depth * file.width
@@ -141,27 +153,37 @@ internal class LayeredScene(private val assets: AssetManager, private val folder
             canvas.drawBitmap(bitmap, null, dst, paint)
             return
         }
+        if (layer.move == LayerMove.BOB) {
+            dst.set(box)
+            dst.offset(shiftX(layer.depthTop, cx) + 9f * sin(t * 0.11f), shiftY(layer.depthTop, cy) + 14f * sin(t * 0.19f))
+            canvas.drawBitmap(bitmap, null, dst, paint)
+            return
+        }
+        // What floats is measured on the water, so that it never slides across it.
+        val ruler = if (layer.move == LayerMove.FLOAT) water ?: layer else layer
         var n = 0
         for (row in 0..ROWS) {
             val y = box.top + box.height() * row / ROWS
             // Measured on the layer, not on the box: base and light picture must move alike.
-            val down = ((y - layer.box.top) / layer.box.height()).coerceIn(0f, 1f)
-            val depth = layer.depthTop + (layer.depthBottom - layer.depthTop) * down
+            val down = ((y - ruler.box.top) / ruler.box.height()).coerceIn(0f, 1f)
+            val depth = ruler.depthTop + (ruler.depthBottom - ruler.depthTop) * down
             for (col in 0..COLS) {
                 val x = box.left + box.width() * col / COLS
-                val move = if (layer.move == LayerMove.WATER) {
+                val move = when (layer.move) {
                     // Small far away, larger close by; two waves so it never repeats visibly.
-                    (0.6f + 5.4f * down) * (sin(y * 0.045f - t * 1.25f + x * 0.004f) * 0.65f + sin(y * 0.083f + t * 0.9f - x * 0.006f) * 0.35f)
-                } else {
-                    9f * (1f - down).pow(1.5f) * (sin(t * 0.75f + x * 0.004f) + 0.35f * sin(t * 1.7f + x * 0.01f))
+                    LayerMove.WATER -> (0.6f + 5.4f * down) * (sin(y * 0.045f - t * 1.25f + x * 0.004f) * 0.65f + sin(y * 0.083f + t * 0.9f - x * 0.006f) * 0.35f)
+                    LayerMove.SWAY -> 9f * (1f - down).pow(1.5f) * (sin(t * 0.75f + x * 0.004f) + 0.35f * sin(t * 1.7f + x * 0.01f))
+                    else -> 0f
                 }
+                val lift = if (layer.move == LayerMove.FLOAT) (1f + 5f * down) * sin(t * 0.8f + x * 0.009f + y * 0.012f) else 0f
                 verts[n++] = x + move + shiftX(depth, cx)
-                verts[n++] = y + shiftY(depth, cy)
+                verts[n++] = y + lift + shiftY(depth, cy)
             }
         }
         canvas.drawBitmapMesh(bitmap, COLS, ROWS, verts, 0, null, 0, paint)
     }
 
+    private val water by lazy { file.layers.firstOrNull { it.move == LayerMove.WATER } }
     private val verts = FloatArray((COLS + 1) * (ROWS + 1) * 2)
 
     // ---- sky ---------------------------------------------------------------------------------
@@ -201,7 +223,7 @@ internal class LayeredScene(private val assets: AssetManager, private val folder
 
     private fun puff(canvas: Canvas, x: Float, y: Float, r: Float, paint: Paint) {
         dst.set(x - r, y - r, x + r, y + r)
-        canvas.drawBitmap(softDot, null, dst, paint)
+        canvas.drawBitmap(SceneEffects.softDot, null, dst, paint)
     }
 
     private val smokeTint = PorterDuffColorFilter(0xFFD6D2E6.toInt(), PorterDuff.Mode.SRC_IN)
@@ -277,7 +299,7 @@ internal class LayeredScene(private val assets: AssetManager, private val folder
 
     private val flies by lazy {
         val rnd = Random(9)
-        List((26 * file.fireflies).toInt()) { FloatArray(6) { rnd.nextFloat() } }
+        List((26 * file.fx.fireflies).toInt()) { FloatArray(6) { rnd.nextFloat() } }
     }
     private val flyTint = PorterDuffColorFilter(0xFFFFE08A.toInt(), PorterDuff.Mode.SRC_IN)
 
@@ -302,7 +324,7 @@ internal class LayeredScene(private val assets: AssetManager, private val folder
 
     private val flakes by lazy {
         val rnd = Random(3)
-        List(FLAKES.size) { g -> FloatArray((FLAKES[g] * file.snow).toInt() * 3) { rnd.nextFloat() } }
+        List(FLAKES.size) { g -> FloatArray((FLAKES[g] * file.fx.snow).toInt() * 3) { rnd.nextFloat() } }
     }
     private val dots = FloatArray(FLAKES.max() * 2)
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); strokeCap = Paint.Cap.ROUND }
@@ -358,7 +380,7 @@ internal class LayeredScene(private val assets: AssetManager, private val folder
     }
 
     /** All pictures of a scene; shared, because launcher and live wallpaper show the same one. */
-    private class Pictures(val hardware: Boolean, val base: List<Bitmap>, val light: List<Bitmap?>) {
+    private class Pictures(val hardware: Boolean, val base: List<Bitmap>, val light: List<Bitmap?>, val sky: Bitmap?) {
         companion object {
             private val cache = HashMap<String, WeakReference<Pictures>>()
 
@@ -379,6 +401,7 @@ internal class LayeredScene(private val assets: AssetManager, private val folder
                         hardware,
                         file.layers.map { read(it.name) },
                         file.layers.map { if (it.lightBox == null) null else read("${it.name}_light") },
+                        if (file.skyLight) read("sky_light") else null,
                     ).also { cache[key] = WeakReference(it) }
                 } catch (e: OutOfMemoryError) {
                     null
@@ -396,8 +419,7 @@ internal class LayeredScene(private val assets: AssetManager, private val folder
         private const val STAR_EVERY = 23f
         private const val MARGIN = 60f
 
-        /** Picture units per metre for a point of size 1. */
-        private const val METRE = 119.6f
+        private const val METRE = SceneEffects.METRE
         private val FLAKES = intArrayOf(110, 70, 16)
 
         fun load(folder: String, assets: AssetManager): SceneFile =
@@ -408,15 +430,6 @@ internal class LayeredScene(private val assets: AssetManager, private val folder
             assets.open("scenes/$folder/thumb.webp").use { BitmapFactory.decodeStream(it) }
         } catch (e: IOException) {
             null
-        }
-
-        /** White dot that fades out softly. */
-        private val softDot: Bitmap by lazy {
-            Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).also {
-                val p = Paint(Paint.ANTI_ALIAS_FLAG)
-                p.shader = RadialGradient(32f, 32f, 32f, intArrayOf(-1, 0x8CFFFFFF.toInt(), 0x2EFFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.3f, 0.65f, 1f), Shader.TileMode.CLAMP)
-                Canvas(it).drawCircle(32f, 32f, 32f, p)
-            }
         }
 
         /** A bank of mist that joins up left and right. */

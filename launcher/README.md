@@ -48,22 +48,17 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
 - **Phone colours**: as live wallpaper, Cascade tells Android its accent colour; from Android 12 quick
   settings, keyboard and many apps follow it (if wallpaper colours are on in the phone's settings)
 - **Themes**: Black (AMOLED), Graphite, Midnight, Forest, Sand (light) and Wallpaper; small / normal / large text
-- **Animated backgrounds**: four cosy ones, *Snow cabin* (lit windows, chimney smoke, fairy lights,
-  snowfall), *Campfire* (flames, rising sparks, glowing tent), *Rainy window* (drops running down the
-  glass, town lights, candle, sleeping cat) and *Lanterns* (paper lanterns over a lake); plus *Forest* (pines swaying, fog, fireflies at dusk), *Starry night*
-  (twinkling stars, moon, shooting stars, a cabin light), *Sea* (sunset, waves, birds) and
-  *Aurora* (northern lights reflected in a lake), *Winter forest* (snowfall), *Blossom*
-  (cherry petals in front of a mountain), *Desert* (dunes, heat shimmer), *Rainy city* (lit windows,
-  rain), *Space* (nebula, planet), *Autumn* (falling leaves), *Lavender* (field at sunset, butterflies)
-  and *Underwater* (light rays, fish, bubbles). The landscape is drawn on its own render thread
-  (~60 fps), so it never slows down scrolling. Buttons can take their accent colour from the scene. Drawn in code, with parallax
-  when you swipe between pages; they stop while the launcher isn't visible. Animation can be
-  turned off (still picture). Scenes cross-fade when you change them, and with *Light follows the time
-  of day* they turn golden in the evening and darker at night.
-- **3D backgrounds** (5.3): *Mountain lake*, *Winter village* and *Magic forest*, rendered in Blender
-  (`art/`) and taken apart into depth layers. They shift against each other when you swipe pages
-  or tilt the phone (motion sensor, no permission, only while visible; can be turned off), lamps
-  flicker and light their surroundings, water, smoke, mist, snow and fireflies move
+- **19 animated 3D backgrounds**, all built and rendered in Blender (`art/`) and taken apart into
+  depth layers: *Mountain lake*, *Winter village*, *Magic forest*, *Snow cabin*, *Campfire*, *Rainy
+  window*, *Lanterns*, *Forest*, *Starry night*, *Sea*, *Aurora*, *Winter forest*, *Blossom*, *Desert*,
+  *Rainy city*, *Space*, *Autumn*, *Lavender* and *Underwater*. The layers shift against each other
+  when you swipe pages or tilt the phone (motion sensor, no permission, only while visible; can be
+  turned off), lamps flicker and light their surroundings, water, trees, smoke and mist move, and the
+  app adds what flies, falls or swims: northern lights, sky lanterns, petals, leaves, snow, rain, drops
+  on glass, birds, fish, bubbles, fireflies, a turning lighthouse beam. Drawn on a render thread of
+  its own (~60 fps); it stops while the launcher isn't visible. Animation can be turned off (still
+  picture). Scenes cross-fade when you change them, buttons can take their accent colour from the
+  scene, and with *Light follows the time of day* it turns golden in the evening and darker at night
 - **Live wallpaper**: the same scenes as the phone's real wallpaper (home + lock screen);
   Settings → *Use as phone wallpaper*
 - **Today** card on home: your **frog** (the hardest, most important task, done first) plus up to
@@ -234,7 +229,7 @@ For a new release:
 - [ ] Settings → turn on notification filter; set an app to Summary → its notifications vanish
       and appear in the summary at the next summary time; Block → they vanish for good
 - [ ] Settings → Background → Forest: the scene moves; swipe pages → parallax; Animation off → still
-- [ ] Settings → Background → Mountain lake 3D: tilt the phone → near things move more than far ones; hold still → it settles
+- [ ] Settings → Background → Mountain lake: tilt the phone → near things move more than far ones; hold still → it settles
 - [ ] "Use as phone wallpaper" opens the system preview; lock screen shows the scene
 - [ ] Add a frog + 2 important tasks; tick one; next day the open ones are under *Later*
 - [ ] Tasks window: swipe right / left, Undo, edit, add a routine; drag the window down to close it
@@ -284,9 +279,9 @@ app/src/main/java/dev/cascade/launcher/
   ui/TasksScreen.kt        tasks window: week, today, routines, later
   ui/Sheet.kt              the window all overlays share
   data/Tasks.kt            task + routine rules (pure functions)
-  scene/Scenes.kt          the animated landscapes (plain android.graphics)
-  scene/CozyScenes.kt      cabin, campfire, rainy window, lanterns
+  scene/Scenes.kt          what draws a background, plain colours, stars
   scene/LayeredScene.kt    3D scenes: depth layers, lamp light, water, smoke, snow
+  scene/SceneEffects.kt    aurora, lanterns, petals, rain, fish, fire and more
   scene/SceneFile.kt       reads assets/scenes/<name>/scene.json
   scene/Tilt.kt            motion sensor -> small camera movement
   scene/Daylight.kt        light over the scene by time of day

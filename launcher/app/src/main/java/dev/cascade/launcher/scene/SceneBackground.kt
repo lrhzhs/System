@@ -5,18 +5,21 @@ import android.view.Surface
 import android.view.TextureView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -29,9 +32,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.cascade.launcher.data.Scene
 import dev.cascade.launcher.ui.LocalClock
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
-/** A nice moment of each scene, used when animation is off and for thumbnails. */
+/** A nice moment of each scene, used when animation is off. */
 const val STILL_TIME = 14.5f
 
 /**
@@ -162,14 +167,15 @@ private fun CanvasScene(scene: Scene, animate: Boolean, parallax: () -> Float, m
 /** Small still preview of a scene (settings). */
 @Composable
 fun SceneThumbnail(scene: Scene, modifier: Modifier = Modifier) {
+    val folder = scene.folder ?: return
     val assets = LocalContext.current.assets
-    scene.folder?.let { folder ->
-        val picture = remember(folder) { LayeredScene.thumbnail(assets, folder)?.asImageBitmap() } ?: return
-        Image(picture, contentDescription = null, modifier = modifier, contentScale = ContentScale.Crop)
-        return
+    // 19 of them open at once in the settings: read elsewhere, so that the window opens without a hitch.
+    val picture = if (LocalInspectionMode.current) {
+        remember(folder) { LayeredScene.thumbnail(assets, folder)?.asImageBitmap() }
+    } else {
+        produceState<ImageBitmap?>(null, folder) {
+            value = withContext(Dispatchers.IO) { LayeredScene.thumbnail(assets, folder)?.asImageBitmap() }
+        }.value
     }
-    val renderer = remember(scene) { Scenes.create(scene, assets) } ?: return
-    Canvas(modifier) {
-        drawIntoCanvas { renderer.draw(it.nativeCanvas, size.width.toInt(), size.height.toInt(), STILL_TIME, 0f) }
-    }
+    picture?.let { Image(it, contentDescription = null, modifier = modifier, contentScale = ContentScale.Crop) } ?: Box(modifier)
 }
