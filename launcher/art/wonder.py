@@ -38,7 +38,7 @@ def city():
     w.layer = 'near'; umbrella(w, (-2.7, -9.6, 0), 1.0, '#d8483c'); dark = w.mat('ironn', '#141824', .5, metallic=.5)
     w.tube([(5.0, -11, -1), (5.0, -11, 15.4), (4.4, -11, 16.2), (2.9, -11, 16.3)], .13, dark); w.lathe([(.55, 0), (.42, .22), (.1, .36), (0, .36)], dark, (2.7, -11, 16.0), 16); w.ball((2.7, -11, 15.98), .3, w.mat('lampglow', '#ffd9a0', .4, emit='#ffb050', strength=14), (1, 1, .5), 2)
     w.points.setdefault('halos', []).append((Vector((2.7, -11, 15.9)), w.layer, .9)); w.light('POINT', (2.7, -11.4, 15), '#ff9d4a', 160, .3, warm=True)
-    w.light('SUN', (0, 0, 50), '#a8a8ff', .55, .3, aim=(20, 50, -30)); w.sky = dict(moon=None); w.mist = '#a890c8'; w.mists = [(0, .52, .12, 7, .4), (1, .565, .08, 10, .35)]; w.fx = dict(rain=1.0); w.soft = (); w.moves = {}; w.depth = dict(far=.012, middle=.028, street=.062, near=.125); return w
+    w.light('SUN', (0, 0, 50), '#a8a8ff', .55, .3, aim=(20, 50, -30)); w.sky = dict(moon=None); w.mist = '#a890c8'; w.mists = [(0, .52, .12, 7, .4), (1, .565, .08, 10, .35)]; w.fx = dict(rain=1.0); w.calm = (.62, .5); w.soft = (); w.moves = {}; w.depth = dict(far=.012, middle=.028, street=.062, near=.125); return w
 
 
 def puddles(n, l, b):
@@ -117,7 +117,7 @@ def space():
     rocket(w, (7.8, 40, land(7.8, 40)), 1.12); rover(w, (.6, 27.5, land(.6, 27.5)), .5); ast = Vector((-3.4, 24, land(-3.4, 24))); astronaut(w, ast, .5)
     dish = Vector((11.2, 48, land(11.2, 48))); w.tube([dish, dish + Vector((0, 0, 3))], .16, dark); o = w.lathe([(0, 0), (.9, .12), (1.6, .45), (2.0, .85)], white, dish + Vector((0, 0, 3.2)), 28); o.rotation_euler = (.9, -.5, 0); o.modifiers.new('s', 'SOLIDIFY').thickness = .08
     rocks(w, [(x, y, land(x, y)) for x, y in scatter(w, 70, -14, 14, -10, 44)], (.12, .6), st)
-    w.layer = 'near'; front = lambda x, y: -1 + 3.9 * max(0, 1 - math.hypot((x + 6) / 6, (y + 14) / 6.5)) ** .8 + 3.3 * max(0, 1 - math.hypot((x - 6.4) / 4.6, (y + 15) / 5.4)) ** .8 + .3 * fbm(x, y, .5); w.terrain('front', -14, 14, -21, -6, 100, 60, front, w.mat('ground', '#3a305a', 1)); cr = w.mat('crystal', '#8fd8ff', .15, emit='#5ab8ff', strength=1.6, sss=.2)
+    w.layer = 'near'; rise = lambda x, y: 3.9 * max(0, 1 - math.hypot((x + 6) / 6, (y + 14) / 6.5)) ** .8 + 3.3 * max(0, 1 - math.hypot((x - 6.4) / 4.6, (y + 15) / 5.4)) ** .8; front = lambda x, y: -1 + rise(x, y) + .3 * fbm(x, y, .5) * min(1, rise(x, y)); w.terrain('front', -14, 14, -21, -6, 100, 60, front, w.mat('ground', '#3a305a', 1)); cr = w.mat('crystal', '#8fd8ff', .15, emit='#5ab8ff', strength=1.6, sss=.2)
     for x, y, n in ((-3.6, -13.6, 7), (4.6, -14.2, 5)):
         for i in range(n): q = R.uniform(.5, 1.5); o = w.lathe([(.0, -.2), (.16, -.2), (.19, .75), (0, 1.1)], cr, (x + R.uniform(-.5, .5), y + R.uniform(-.4, .4), front(x, y)), 6, smooth=False, scale=q); o.rotation_euler = (R.uniform(-.5, .5), R.uniform(-.6, .6), i)
         w.light('POINT', (x, y - .5, front(x, y) + .8), '#5ab8ff', 26, .3, warm=True); w.points.setdefault('glows', []).append((Vector((x, y, front(x, y) + .7)), w.layer, '#6ac0ff', .8))

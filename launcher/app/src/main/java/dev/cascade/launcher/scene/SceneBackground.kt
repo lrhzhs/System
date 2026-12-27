@@ -32,6 +32,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.cascade.launcher.data.Scene
 import dev.cascade.launcher.ui.LocalClock
+import dev.cascade.launcher.ui.LocalStill
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -170,7 +171,7 @@ fun SceneThumbnail(scene: Scene, modifier: Modifier = Modifier) {
     val folder = scene.folder ?: return
     val assets = LocalContext.current.assets
     // 19 of them open at once in the settings: read elsewhere, so that the window opens without a hitch.
-    val picture = if (LocalInspectionMode.current) {
+    val picture = if (LocalInspectionMode.current || LocalStill.current) {
         remember(folder) { LayeredScene.thumbnail(assets, folder)?.asImageBitmap() }
     } else {
         produceState<ImageBitmap?>(null, folder) {

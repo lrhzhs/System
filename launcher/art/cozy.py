@@ -142,7 +142,7 @@ def window():
     for x, y in scatter(w, 60, -34, 34, 34, 110): w.place(R.choice(pf), (x, y, road(x, y) - .3), R.uniform(6, 13), None)
     for x, y in ((-2.6, 15), (3.4, 17), (-3.6, 27), (3.0, 31), (-2.8, 40), (2.2, 48), (.8, 70)): z = road(x, y); w.tube([(x, y, z), (x, y, z + 4.2)], .07, w.mat('pole', '#22262e', .6)); w.ball((x, y, z + 4.4), .30, w.mat('lampglow', '#ffd9a0', .4, emit='#ffb050', strength=20), detail=2); w.light('POINT', (x, y - .7, z + 4), '#ff9d4a', 170, .3, warm=True)
     w.layer = 'room'; wood = w.mat('frame', '#7a5238', .55, vary=.06, coat=.25); wall = w.mat('wall', '#6a5048', .95); cloth = w.mat('curtain', '#a8584a', .95)
-    W, B, T = 1.02, .72, 3.02 # opening: half width, bottom, top
+    W, B, T = 1.02, .72, 2.66 # opening: half width, bottom, top
     for x in (-1, 1): w.box((x * (W + 1.0), 0, 1.7), (2.0, .3, 5), wall); w.box((x * W, -.12, (B + T) / 2), (.14, .18, T - B + .14), wood, bevel=.02)
     w.box((0, 0, B - 1.6), (4.6, .3, 3.0), wall); w.box((0, 0, T + 1.1), (4.6, .3, 2.0), wall); w.box((0, -.12, T), (2 * W + .14, .18, .14), wood, bevel=.02); w.box((0, -.10, B), (2 * W + .14, .18, .12), wood, bevel=.02); w.box((.0, -.08, (B + T) / 2), (.07, .1, T - B), wood, bevel=.015); w.box((0, -.08, B + (T - B) * .66), (2 * W, .1, .06), wood, bevel=.015)
     for sd in (-1, 1): # curtains with folds, gathered at the side

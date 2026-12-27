@@ -97,7 +97,7 @@ def final(w, name, out):
         im = Image.fromarray((glow * 255).astype(np.uint8))
         for radius, k in ((7, .22), (30, .20), (80, .12)):
             glow = glow + k * np.asarray(im.filter(ImageFilter.GaussianBlur(radius))).astype(np.float32) / 255
-        glow = np.clip(glow, 0, 1)
+        glow = np.clip(glow, 0, 1) * calm(w)
         picture = picture * (1 - a) + base[..., :3] * a; picture = np.clip(picture + glow, 0, 1)
         d = w.depth[lname]; d = list(d) if isinstance(d, tuple) else [d, d]
         x0, y0, x1, y1 = crop(base[..., 3] > .004)
@@ -136,6 +136,14 @@ def final(w, name, out):
     im = Image.fromarray((picture[MY:MY + H, MX:MX + W] * 255).astype(np.uint8))
     im.save(f'{out}/../{name}_check.png'); im.resize((270, 585), Image.LANCZOS).save(f'{out}/thumb.webp', quality=86, method=6)
     os.remove(tmp)
+
+
+def calm(w):
+    """w.calm = (y, k): lamps above y only shine with share k, where the app names are written."""
+    y, k = getattr(w, 'calm', None) or (0, 1)
+    if k == 1: return 1
+    q = np.clip((np.arange(H + 2 * MY) - MY) / H - y, 0, .08) / .08
+    return (k + (1 - k) * q)[:, None, None].astype(np.float32)
 
 
 def heal(out):
