@@ -139,24 +139,31 @@ def final(w, name, out):
 
 
 def heal(out):
-    """Water under the banks is black. It shows when the layers shift, so continue the open water there."""
+    """What a layer in front hides gets no light and is black: water under the banks, ground under
+    the hills in front. It shows when the layers shift, so continue the open surface there."""
     from PIL import Image, ImageFilter
-    info = json.load(open(f'{out}/scene.json')); names = [l['name'] for l in info['layers']]
-    if 'water' not in names: return
-    i = names.index('water'); x0, y0, x1, y1 = info['layers'][i]['box']; h, wd = y1 - y0, x1 - x0
-    im = Image.open(f'{out}/water.webp').convert('RGBA'); img = np.asarray(im).astype(np.float32); hidden = np.zeros((h, wd), bool)
-    for l in info['layers'][i + 1:]:
-        a = np.zeros((H + 2 * MY, W + 2 * MX), np.uint8); b = l['box']
-        a[b[1] + MY:b[3] + MY, b[0] + MX:b[2] + MX] = np.asarray(Image.open(f"{out}/{l['name']}.webp").convert('RGBA'))[..., 3]
-        hidden |= np.asarray(Image.fromarray(a).filter(ImageFilter.MaxFilter(9)))[y0 + MY:y1 + MY, x0 + MX:x1 + MX] > 8
-    cols = np.arange(wd); filled = img.copy()
-    for y in range(h):
-        open_ = cols[~hidden[y]]
-        if len(open_) == 0: continue
-        k = np.clip(np.searchsorted(open_, cols), 1, max(1, len(open_) - 1)); left, right = open_[k - 1], open_[min(len(open_) - 1, 10 ** 9) if len(open_) == 1 else k]
-        filled[y] = img[y, np.where(np.abs(cols - left) <= np.abs(right - cols), left, right)]
-    soft = np.asarray(Image.fromarray(filled.astype(np.uint8)).filter(ImageFilter.GaussianBlur(3))).astype(np.float32); m = hidden[..., None]
-    Image.fromarray(np.where(m, soft, img).astype(np.uint8)).save(f'{out}/water.webp', quality=93, method=6, alpha_quality=100)
+    info = json.load(open(f'{out}/scene.json')); every = info['layers']; full = (H + 2 * MY, W + 2 * MX)
+    def alpha(l):
+        a = np.zeros(full, np.uint8); b = l['box']; a[b[1] + MY:b[3] + MY, b[0] + MX:b[2] + MX] = np.asarray(Image.open(f"{out}/{l['name']}.webp").convert('RGBA'))[..., 3]; return a
+    for i, l in enumerate(every[:-1]):
+        x0, y0, x1, y1 = l['box']; h, wd = y1 - y0, x1 - x0; cut = np.s_[y0 + MY:y1 + MY, x0 + MX:x1 + MX]; hidden = np.zeros((h, wd), bool); water = l['name'] == 'water'
+        img = np.asarray(Image.open(f"{out}/{l['name']}.webp").convert('RGBA')).astype(np.float32)
+        for o in every[i + 1:]: hidden |= np.asarray(Image.fromarray(alpha(o)).filter(ImageFilter.MaxFilter(9)))[cut] > 8
+        if not water:
+            solid = img[..., 3] > 250; lit = img[..., :3].max(-1); level = np.median(lit[solid & ~hidden]) if (solid & ~hidden).any() else 0
+            black = hidden & (lit < max(9, .3 * level)) & solid
+            black = np.asarray(Image.fromarray((black * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(9)).filter(ImageFilter.MaxFilter(61))) > 0   # only large dark areas, with their soft edge
+            hidden = black & hidden & solid
+        if hidden.mean() < .002: continue
+        cols = np.arange(wd); filled = img.copy(); ok = ~hidden & (img[..., 3] > 250)
+        for y in range(h):
+            open_ = cols[ok[y]]
+            if len(open_) < 2: continue
+            k = np.clip(np.searchsorted(open_, cols), 1, len(open_) - 1); left, right = open_[k - 1], open_[k]
+            filled[y] = np.where(hidden[y][:, None], img[y, np.where(np.abs(cols - left) <= np.abs(right - cols), left, right)], img[y])
+        soft = np.asarray(Image.fromarray(filled.astype(np.uint8)).filter(ImageFilter.GaussianBlur(3))).astype(np.float32)
+        print('healed', os.path.basename(out), l['name'], f'{hidden.mean():.1%}')
+        Image.fromarray(np.where(hidden[..., None], soft, img).astype(np.uint8)).save(f"{out}/{l['name']}.webp", quality=93, method=6, alpha_quality=100)
 
 
 if __name__ == '__main__':
