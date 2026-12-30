@@ -343,7 +343,15 @@ private fun LazyListScope.notificationItems(
                 stringResource(R.string.dots), state.settings.notificationDots, edits::setNotificationDots,
                 enabled = state.notificationAccess, help = stringResource(R.string.dots_help),
             )
+            GroupDivider()
+            SwitchRow(
+                stringResource(R.string.digest_card), state.settings.digestCard, { on -> edits.change { it.copy(digestCard = on) } },
+                enabled = state.notificationAccess, help = stringResource(R.string.digest_card_help),
+            )
         }
+    }
+    if (state.summarySuggestions.isNotEmpty()) {
+        item(key = "suggestions") { SummarySetup(state.summarySuggestions, edits) }
     }
     item {
         SheetGroup(stringResource(R.string.summary_times)) {
@@ -383,6 +391,37 @@ private fun LazyListScope.widgetItems(state: UiState, widgets: WidgetController,
             }
             GroupDivider()
             BodyText(stringResource(R.string.widgets_help))
+        }
+    }
+}
+
+/** Social feeds, games and news in one go: tap an app to leave it out. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun SummarySetup(suggested: List<AppEntry>, edits: LauncherEdits) {
+    var skipped by remember { mutableStateOf(emptySet<String>()) }
+    val chosen = suggested.map { it.component.packageName } - skipped
+    SheetGroup(stringResource(R.string.summary_setup)) {
+        BodyText(stringResource(R.string.summary_setup_help))
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            suggested.forEach { app ->
+                val pkg = app.component.packageName
+                Pill((if (pkg in skipped) "" else "✓  ") + app.label, selected = pkg !in skipped) {
+                    skipped = if (pkg in skipped) skipped - pkg else skipped + pkg
+                }
+            }
+        }
+        GroupDivider()
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill(stringResource(R.string.summary_setup_apply), selected = true, enabled = chosen.isNotEmpty()) {
+                edits.change { s ->
+                    s.copy(notificationModes = s.notificationModes + chosen.associateWith { NotificationMode.SUMMARY }, summarySetupDone = true)
+                }
+            }
+            Pill(stringResource(R.string.summary_setup_skip)) { edits.change { it.copy(summarySetupDone = true) } }
         }
     }
 }

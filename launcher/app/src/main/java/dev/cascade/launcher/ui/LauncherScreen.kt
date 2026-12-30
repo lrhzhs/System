@@ -92,6 +92,8 @@ import kotlinx.coroutines.launch
 interface LauncherActions {
     fun launch(app: AppEntry)
     fun launchPackage(packageName: String)
+    /** Opens what the notification [key] led to (true), or else the app itself (false). */
+    fun openNotification(packageName: String, key: String): Boolean
     fun openAppInfo(app: AppEntry)
     fun uninstall(app: AppEntry)
     fun webSearch(query: String)
@@ -127,7 +129,7 @@ interface LauncherEdits {
     fun setNotificationMode(packageName: String, mode: NotificationMode)
     fun removeDigestTime(minuteOfDay: Int)
     fun clearDigest()
-    fun dismissDigestItem(id: Long)
+    fun dismissDigestItems(ids: Set<Long>)
     fun dismissDigestApp(packageName: String)
     fun deliverDigestNow()
     fun startFocus(minutes: Int)
@@ -288,7 +290,7 @@ fun LauncherScreen(
                 vm.setNotificationMode(packageName, mode)
             override fun removeDigestTime(minuteOfDay: Int) = vm.removeDigestTime(minuteOfDay)
             override fun clearDigest() = vm.clearDigest()
-            override fun dismissDigestItem(id: Long) = vm.dismissDigestItem(id)
+            override fun dismissDigestItems(ids: Set<Long>) = vm.dismissDigestItems(ids)
             override fun dismissDigestApp(packageName: String) = vm.dismissDigestApp(packageName)
             override fun deliverDigestNow() = vm.deliverDigestNow()
             override fun startFocus(minutes: Int) = vm.startFocus(minutes)
@@ -467,10 +469,20 @@ private fun LauncherLayers(
             override fun launchShortcut(app: AppEntry, shortcut: AppShortcut) {
                 val state = latest
                 val pkg = app.component.packageName
-                val s = state.settings
-                val open = state.minutesLeft(pkg, today) != 0 && pkg !in s.mindfulApps && !(pkg in s.usageLimits && s.focusActive(clock()))
-                if (open) actions.launchShortcut(app, shortcut) else launch(app)
+                if (state.opensFreely(pkg)) actions.launchShortcut(app, shortcut) else launch(app)
             }
+
+            /** The same for a chat in the summary: a limit is a limit. */
+            override fun openNotification(packageName: String, key: String): Boolean {
+                val state = latest
+                val app = (state.apps + state.hiddenApps).firstOrNull { it.component.packageName == packageName }
+                if (app == null || state.opensFreely(packageName)) return actions.openNotification(packageName, key)
+                launch(app)
+                return false
+            }
+
+            private fun UiState.opensFreely(pkg: String) = minutesLeft(pkg, today) != 0 && pkg !in settings.mindfulApps &&
+                !(pkg in settings.usageLimits && settings.focusActive(clock()))
         }
     }
     val minLeftText = stringResource(R.string.usage_left)
@@ -723,9 +735,11 @@ private fun LauncherLayers(
                     onClose = { onOverlayChange(null) },
                 )
                 Overlay.Digest -> DigestSheet(
-                    digest = state.digest,
-                    actions = actions,
+                    state = state,
+                    loadIcon = loadIcon,
+                    actions = gated,
                     edits = edits,
+                    onSetUp = { onOverlayChange(Overlay.Settings(SettingsPage.NOTIFICATIONS)) },
                     onClear = { edits.clearDigest(); onOverlayChange(null) },
                     onClose = { onOverlayChange(null) },
                 )

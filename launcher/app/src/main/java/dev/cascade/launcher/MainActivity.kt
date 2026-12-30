@@ -51,6 +51,7 @@ import dev.cascade.launcher.data.AppTheme
 import dev.cascade.launcher.data.Backup
 import dev.cascade.launcher.data.Scene
 import dev.cascade.launcher.data.WidgetSlot
+import dev.cascade.launcher.notifications.DigestIntents
 import dev.cascade.launcher.notifications.DigestScheduler
 import dev.cascade.launcher.scene.SceneWallpaperService
 import dev.cascade.launcher.ui.LauncherActions
@@ -242,6 +243,12 @@ class MainActivity : FragmentActivity(), LauncherActions, WidgetController {
 
     override fun launchPackage(packageName: String) = guarded {
         if (!vm.launchPackage(packageName)) toast(R.string.cannot_open)
+    }
+
+    override fun openNotification(packageName: String, key: String): Boolean {
+        if (runCatching { DigestIntents.open(key) }.getOrDefault(false)) return true
+        launchPackage(packageName)
+        return false
     }
 
     override fun openAppInfo(app: AppEntry) = guarded { vm.openAppInfo(app) }

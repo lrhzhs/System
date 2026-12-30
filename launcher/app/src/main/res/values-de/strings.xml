@@ -38,10 +38,9 @@
     <string name="favorites_empty">Wische nach links für alle Apps und halte dann eine App gedrückt → Zu Favoriten hinzufügen.</string>
     <string name="battery">Akku %1$d %%</string>
     <string name="battery_charging">Akku %1$d %% · lädt</string>
-    <string name="digest_chip">Übersicht · %1$d</string>
+    <string name="digest_chip">Zusammenfassung · %1$d</string>
     <string name="digest_title">Zusammenfassung</string>
     <string name="digest_empty">Noch nichts da. Benachrichtigungen von Apps auf „Zusammenfassung“ werden leise gesammelt und erscheinen hier zu deinen Zeiten.</string>
-    <string name="digest_delivered_at">Zugestellt um %1$s</string>
     <string name="digest_more">+%1$d weitere</string>
     <string name="clear">Leeren</string>
     <string name="digest_notification_title">Zusammenfassung: %1$d Benachrichtigungen</string>
@@ -67,7 +66,7 @@
     <string name="mode_summary">Zusammenfassung</string>
     <string name="mode_block">Blockieren</string>
     <string name="app_notification_settings">Android-Benachrichtigungseinstellungen dieser App</string>
-    <string name="about_text">Cascade 5.4.0. Funktioniert komplett offline: keine Internet-Berechtigung, Einstellungen und Zusammenfassungen sind auf diesem Gerät verschlüsselt.</string>
+    <string name="about_text">Cascade 5.5.0. Funktioniert komplett offline: keine Internet-Berechtigung, Einstellungen und Zusammenfassungen sind auf diesem Gerät verschlüsselt.</string>
     <string name="notification_filter_name">Cascade-Benachrichtigungsfilter</string>
     <string name="focus">Fokus</string>
     <string name="focus_until">Fokus bis %1$s</string>
@@ -388,7 +387,7 @@
     <string name="setup_wallpaper">Hintergrund und Farben</string>
     <string name="setup_wallpaper_help">Auch für den Sperrbildschirm: wähle „Start- und Sperrbildschirm“.</string>
     <string name="setup_wallpaper_action">Festlegen</string>
-    <string name="setup_dots">Punkte und Übersicht</string>
+    <string name="setup_dots">Punkte und Zusammenfassung</string>
     <string name="setup_dots_help">Punkte bei Neuigkeiten, ruhige Benachrichtigungen.</string>
     <string name="setup_usage">Bildschirmzeit</string>
     <string name="setup_usage_help">Minuten pro App und Tageslimits.</string>
@@ -419,4 +418,17 @@
     <string name="crash_none">Keine Abstürze notiert. Berichte bleiben auf diesem Handy, bis du sie teilst.</string>
     <string name="crash_last">Letzter Absturz: %1$s. Der Bericht bleibt auf diesem Handy, bis du ihn teilst.</string>
     <string name="crash_clear">Löschen</string>
+    <string name="digest_card">Zusammenfassung auf dem Startbildschirm</string>
+    <string name="digest_card_help">Die neuesten Chats als Karte. Aus: nur ein Knopf mit der Anzahl, niemand kann mitlesen.</string>
+    <string name="digest_all">Alle</string>
+    <string name="digest_attachment">Foto oder Datei</string>
+    <string name="digest_choose_apps">Apps auswählen</string>
+    <string name="summary_setup">Schnell einrichten</string>
+    <string name="summary_setup_help">Diese Apps können meistens warten. Leg sie alle in die Zusammenfassung, oder tippe eine an, um sie auszulassen.</string>
+    <string name="summary_setup_apply">In die Zusammenfassung</string>
+    <string name="summary_setup_skip">Nein danke</string>
+    <plurals name="digest_from">
+        <item quantity="one">%1$d neu aus %2$d App</item>
+        <item quantity="other">%1$d neu aus %2$d Apps</item>
+    </plurals>
 </resources>

@@ -15,6 +15,7 @@ class SettingsRoundTripTest {
             autoLooks = true, dayLook = "paper", nightLook = "own-1", nightLookFrom = 20 * 60, autoPhase = "day",
             appNames = mapOf("a" to "Post"), appIcons = mapOf("a" to "🌿"),
             swipeDown = HomeGesture.TASKS, doubleTap = HomeGesture.NEXT_LOOK, setupHidden = true,
+            digestCard = false, summarySetupDone = true,
         )
         assertEquals(s, decodeSettings(encodeSettings(s)))
     }

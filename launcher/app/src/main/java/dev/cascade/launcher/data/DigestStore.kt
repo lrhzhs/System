@@ -15,7 +15,13 @@ data class DigestItem(
     val title: String,
     val text: String,
     val time: Long,
-)
+    /** Android's key of the notification: the same while an app updates it (one per chat). */
+    val key: String = "",
+    /** Name of the chat or group; empty when it is not a message. */
+    val chat: String = "",
+) {
+    val isMessage get() = chat.isNotBlank()
+}
 
 data class DigestData(
     /** Collected since the last summary time; not shown anywhere yet. */
@@ -23,15 +29,13 @@ data class DigestData(
     /** Released at a summary time, visible until the user clears them. */
     val delivered: List<DigestItem> = emptyList(),
     val deliveredAt: Long = 0,
+    /** Fingerprints of what was collected lately, see [fingerprint]. */
+    val seen: List<Long> = emptyList(),
 )
-
-private const val MAX_ITEMS = 300
-private const val MAX_TITLE = 120
-private const val MAX_TEXT = 300
 
 private fun DigestItem.toJson() = JSONObject()
     .put("id", id)
-    .put("p", packageName).put("a", appLabel).put("t", title).put("x", text).put("w", time)
+    .put("p", packageName).put("a", appLabel).put("t", title).put("x", text).put("w", time).put("k", key).put("c", chat)
 
 private fun JSONObject.toItem() = DigestItem(
     id = optLong("id", (optString("p") + optLong("w") + optString("t")).hashCode().toLong()),
@@ -40,26 +44,30 @@ private fun JSONObject.toItem() = DigestItem(
     title = optString("t"),
     text = optString("x"),
     time = optLong("w"),
+    key = optString("k"),
+    chat = optString("c"),
 )
 
 private fun JSONArray?.items(): List<DigestItem> =
     if (this == null) emptyList() else List(length()) { getJSONObject(it).toItem() }
 
-private fun encode(d: DigestData): JSONObject = JSONObject()
+internal fun encodeDigest(d: DigestData): JSONObject = JSONObject()
     .put("v", 1)
     .put("pending", JSONArray(d.pending.map { it.toJson() }))
     .put("delivered", JSONArray(d.delivered.map { it.toJson() }))
     .put("deliveredAt", d.deliveredAt)
+    .put("seen", JSONArray(d.seen))
 
-private fun decode(o: JSONObject) = DigestData(
+internal fun decodeDigest(o: JSONObject) = DigestData(
     pending = o.optJSONArray("pending").items(),
     delivered = o.optJSONArray("delivered").items(),
     deliveredAt = o.optLong("deliveredAt"),
+    seen = o.optJSONArray("seen")?.let { a -> List(a.length()) { a.getLong(it) } }.orEmpty(),
 )
 
 private val Context.encryptedDigest by dataStore(
     fileName = "digest.enc",
-    serializer = EncryptedJsonSerializer(DigestData(), ::encode, ::decode),
+    serializer = EncryptedJsonSerializer(DigestData(), ::encodeDigest, ::decodeDigest),
     corruptionHandler = ReplaceFileCorruptionHandler { DigestData() },
 )
 
@@ -72,9 +80,8 @@ class DigestStore(context: Context) {
 
     val data: Flow<DigestData> = store.data
 
-    suspend fun add(item: DigestItem) {
-        val clean = item.copy(title = item.title.take(MAX_TITLE), text = item.text.take(MAX_TEXT))
-        store.updateData { d -> d.copy(pending = (d.pending + clean).takeLast(MAX_ITEMS)) }
+    suspend fun add(items: List<DigestItem>) {
+        store.updateData { it.collect(items) }
     }
 
     /** Moves pending items into the visible summary; returns the newly released items. */
@@ -82,8 +89,7 @@ class DigestStore(context: Context) {
         var released = emptyList<DigestItem>()
         store.updateData { d ->
             released = d.pending
-            if (d.pending.isEmpty()) d
-            else d.copy(pending = emptyList(), delivered = (d.delivered + d.pending).takeLast(MAX_ITEMS), deliveredAt = now)
+            d.release(now)
         }
         return released
     }

@@ -4,7 +4,7 @@ import android.app.Notification
 import android.content.pm.PackageManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import dev.cascade.launcher.data.DigestItem
+import dev.cascade.launcher.R
 import dev.cascade.launcher.data.DigestStore
 import dev.cascade.launcher.data.LauncherSettings
 import dev.cascade.launcher.data.NotificationMode
@@ -95,20 +95,12 @@ class NotificationFilterService : NotificationListenerService() {
 
         val isGroupSummary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0
         if (mode == NotificationMode.SUMMARY && !isGroupSummary) {
-            val extras = n.extras
-            val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-            val text = (extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)
-                ?: extras?.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
-            if (title.isBlank() && text.isBlank()) return
-            val item = DigestItem(
-                id = kotlin.random.Random.nextLong(),
-                packageName = sbn.packageName,
-                appLabel = appLabel(sbn.packageName),
-                title = title,
-                text = text,
-                time = sbn.postTime,
-            )
-            scope?.launch(Dispatchers.Default) { DigestStore(this@NotificationFilterService).add(item) }
+            DigestIntents.put(sbn.key, n.contentIntent)
+            scope?.launch(Dispatchers.Default) {
+                val pkg = sbn.packageName
+                val items = readNotification(n, pkg, appLabel(pkg), sbn.key, sbn.postTime, getString(R.string.digest_attachment))
+                if (items.isNotEmpty()) DigestStore(this@NotificationFilterService).add(items)
+            }
         }
     }
 

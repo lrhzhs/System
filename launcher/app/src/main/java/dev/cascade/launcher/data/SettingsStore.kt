@@ -163,6 +163,11 @@ data class LauncherSettings(
     val doubleTap: HomeGesture = HomeGesture.NONE,
     /** The user closed the "finish setting up" card. */
     val setupHidden: Boolean = false,
+    // ---- 5.5 summary ----
+    /** The delivered summary as a card on the home page; off = only a small button with the number. */
+    val digestCard: Boolean = true,
+    /** The user has answered (or closed) the suggestions for the summary. */
+    val summarySetupDone: Boolean = false,
 ) {
     /** Today's goals; on a new day, the plan made for it the evening before. */
     fun planFor(date: String): List<Goal> = if (planDate == date) plan else emptyList()
@@ -257,6 +262,8 @@ internal fun encodeSettings(s: LauncherSettings): JSONObject = JSONObject()
     .put("sceneDaylight", s.sceneDaylight)
     .put("tiltScene", s.tiltScene)
     .put("notificationDots", s.notificationDots)
+    .put("digestCard", s.digestCard)
+    .put("summarySetupDone", s.summarySetupDone)
     .put("iconShape", s.iconShape.name)
     .put("font", s.font.name)
     .put("clockStyle", s.clockStyle.name)
@@ -364,6 +371,8 @@ internal fun decodeSettings(o: JSONObject): LauncherSettings {
         sceneDaylight = o.optBoolean("sceneDaylight", true),
         tiltScene = o.optBoolean("tiltScene", true),
         notificationDots = o.optBoolean("notificationDots", true),
+        digestCard = o.optBoolean("digestCard", true),
+        summarySetupDone = o.optBoolean("summarySetupDone"),
         iconShape = o.enumOr("iconShape", IconShape.SQUIRCLE),
         font = o.enumOr("font", FontStyle.SYSTEM),
         clockStyle = o.enumOr("clockStyle", ClockStyle.CLASSIC),

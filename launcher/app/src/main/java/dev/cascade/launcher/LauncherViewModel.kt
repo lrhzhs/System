@@ -12,6 +12,7 @@ import dev.cascade.launcher.data.AppTheme
 import dev.cascade.launcher.data.Backup
 import dev.cascade.launcher.data.DigestData
 import dev.cascade.launcher.data.DigestStore
+import dev.cascade.launcher.data.summarySuggestions
 import dev.cascade.launcher.data.FOLDER_PREFIX
 import dev.cascade.launcher.data.FocusPhase
 import dev.cascade.launcher.data.FocusPreset
@@ -115,6 +116,8 @@ data class UiState(
     val wallpaperActive: Boolean = true,
     /** Packages with a notification waiting (for the dots); empty when dots are off. */
     val dots: Set<String> = emptySet(),
+    /** Social feeds, games and news the user could move to the summary; empty once answered. */
+    val summarySuggestions: List<AppEntry> = emptyList(),
 ) {
     fun usedMinutes(pkg: String): Int = ((usage[pkg] ?: 0L) / 60_000L).toInt()
 
@@ -207,12 +210,24 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             usage = a.usageToday.time.filterKeys { it in launchable },
             usageOpens = a.usageToday.opens.filterKeys { it in launchable },
             dots = if (a.listener && ui.settings.notificationDots) waiting else emptySet(),
+            summarySuggestions = if (a.listener && !ui.settings.summarySetupDone) suggestions(ui) else emptyList(),
             usageWeek = a.usageHistory.map { day -> day.filterKeys { it in launchable }.values.sum() },
         )
     }
         // Sorting and matching up a few hundred apps is not for the thread that draws.
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+
+    private val categories = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    private fun suggestions(ui: UiState): List<AppEntry> {
+        ui.apps.forEach { a ->
+            categories.getOrPut(a.component.packageName) {
+                runCatching { app.packageManager.getApplicationInfo(a.component.packageName, 0).category }.getOrDefault(-1)
+            }
+        }
+        return summarySuggestions(ui.apps, categories, ui.settings.notificationModes)
+    }
 
     init {
         viewModelScope.launch {
@@ -384,9 +399,9 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Removes one notification from the summary (swipe). */
-    fun dismissDigestItem(id: Long) {
-        viewModelScope.launch { if (digestStore.removeDelivered(setOf(id))) DigestScheduler.cancelNotification(app) }
+    /** Removes a chat or notification from the summary (swiped away, or opened). */
+    fun dismissDigestItems(ids: Set<Long>) {
+        viewModelScope.launch { if (digestStore.removeDelivered(ids)) DigestScheduler.cancelNotification(app) }
     }
 
     /** Removes all of one app's notifications from the summary (swipe on the app). */

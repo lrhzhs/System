@@ -109,6 +109,8 @@ internal fun HomePage(
     val listState = rememberLazyListState()
     val drag = rememberHomeDrag(listState, columns, state.homeItems, edits::moveHomeItem)
     val homeItems = drag.order ?: state.homeItems
+    val summary = remember(state.digest.delivered, state.settings.hidden) { state.digestOnHome() }
+    val summaryCard = state.settings.digestCard && summary.isNotEmpty()
     CompositionLocalProvider(LocalHomeDrag provides drag) { Box(
         Modifier.fillMaxSize().pointerInput(Unit) {
             // Only empty places: apps and cards take their own taps.
@@ -143,7 +145,7 @@ internal fun HomePage(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (state.digest.delivered.isNotEmpty()) DigestChip(state.digest.delivered.size, onOpenDigest)
+                    if (state.digest.delivered.isNotEmpty() && !summaryCard) DigestChip(state.digest.delivered.size, onOpenDigest)
                     FocusChip(state.settings, edits)
                     // Hidden at wind-down time: no numbers before sleep.
                     if (state.usageAccess && !windDown) {
@@ -185,6 +187,14 @@ internal fun HomePage(
                             focusMinutes = state.settings.focusPreset.focusMin,
                         )
                     }
+                }
+            }
+            if (summaryCard) {
+                item(key = "digest") {
+                    DigestCard(
+                        summary, state, loadIcon, actions, edits, onOpenDigest,
+                        Modifier.entrance(2).padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                    )
                 }
             }
             if (evening) {

@@ -98,7 +98,10 @@ right edge, and search at the bottom. Built with Kotlin + Jetpack Compose. minSd
 - Speed: baseline profile installed with the APK, icon memory cache (an update redraws only that app's icon), remembered app list, fewer recompositions while swiping
 - **Focus mode** (home page): for 30 min, 1 h or 2 h every app on *Allow* also goes to the
   summary (favorites, calls and alarms still come through); when it ends, the summary is released
-- **Summary screen**: grouped by app, *Show more* for busy apps, swipe an app or a single message
+- **Summary on home** (5.5): the delivered summary as a card with the newest chats; can be switched off
+- **Opens the chat itself**: a tap leads where the notification led; app limits still apply
+- **Quick set-up**: suggests social feeds, games and news for the summary, never messengers
+- **Summary screen**: a card per app, chats grouped, no duplicates, *Show more* for busy apps, swipe an app or a single message
   to clear it, *Clear* for everything, *Show now* for what is still waiting
 - **All apps page** (swipe left): alphabetical list of every app, including work-profile apps
 - **A–Z rail**: touch or drag to jump; letters near your finger bend out in a wave and grow, with a

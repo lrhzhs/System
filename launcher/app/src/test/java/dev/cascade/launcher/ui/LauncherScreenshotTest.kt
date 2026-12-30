@@ -223,6 +223,7 @@ class LauncherScreenshotTest {
     private val noActions = object : LauncherActions {
         override fun launch(app: AppEntry) {}
         override fun launchPackage(packageName: String) {}
+        override fun openNotification(packageName: String, key: String) = false
         override fun openAppInfo(app: AppEntry) {}
         override fun uninstall(app: AppEntry) {}
         override fun webSearch(query: String) {}
@@ -256,7 +257,7 @@ class LauncherScreenshotTest {
         override fun setNotificationMode(packageName: String, mode: NotificationMode) {}
         override fun removeDigestTime(minuteOfDay: Int) {}
         override fun clearDigest() {}
-        override fun dismissDigestItem(id: Long) {}
+        override fun dismissDigestItems(ids: Set<Long>) {}
         override fun dismissDigestApp(packageName: String) {}
         override fun deliverDigestNow() {}
         override fun startFocus(minutes: Int) {}
@@ -375,19 +376,22 @@ class LauncherScreenshotTest {
     private var nextId = 0L
     private fun n(pkg: String, app: String, title: String, text: String, minutesAgo: Int) =
         DigestItem(nextId++, pkg, app, title, text, now - minutesAgo * 60_000L)
+    private fun m(pkg: String, app: String, chat: String, who: String, text: String, minutesAgo: Int) =
+        DigestItem(nextId++, pkg, app, who, text, now - minutesAgo * 60_000L, key = chat, chat = chat)
+    private val chatApp = "com.example.messages"
     private val digest = DigestData(
         delivered = listOf(
-            n("com.whatsapp", "WhatsApp", "Anna", "Are we still on for tonight?", 5),
-            n("com.whatsapp", "WhatsApp", "Family", "Dad: photos from Sunday", 12),
-            n("com.whatsapp", "WhatsApp", "Anna", "I can bring the cake", 20),
-            n("com.whatsapp", "WhatsApp", "Work group", "Meeting moved to 3 pm", 34),
-            n("com.whatsapp", "WhatsApp", "Leo", "Did you see the match?", 41),
-            n("com.whatsapp", "WhatsApp", "Family", "Mum: call me when you can", 55),
+            m(chatApp, "Messages", "Anna", "Anna", "Are we still on for tonight?", 5),
+            m(chatApp, "Messages", "Family", "Dad", "Photos from Sunday", 12),
+            m(chatApp, "Messages", "Anna", "Anna", "I can bring the cake", 20),
+            m(chatApp, "Messages", "Work group", "Leo", "Meeting moved to 3 pm", 34),
+            m(chatApp, "Messages", "Leo", "Leo", "Did you see the match?", 41),
+            m(chatApp, "Messages", "Family", "Mum", "Call me when you can", 55),
             n("com.instagram", "Instagram", "New follower", "lena.k started following you", 25),
             n("com.instagram", "Instagram", "Story", "3 friends posted stories", 50),
-            n("com.news", "News", "Morning briefing", "5 stories you might like", 70),
+            n("com.example.news", "News", "Morning briefing", "5 stories you might like", 70),
         ),
-        pending = listOf(n("com.news", "News", "Breaking", "Something happened", 2), n("com.instagram", "Instagram", "Like", "x liked your photo", 3)),
+        pending = listOf(n("com.example.news", "News", "Breaking", "Something happened", 2), n("com.instagram", "Instagram", "Like", "x liked your photo", 3)),
         deliveredAt = now,
     )
     private val fullState = baseState.copy(
@@ -434,6 +438,18 @@ class LauncherScreenshotTest {
 
     @Test
     fun summary() = shot(fullState, overlay = Overlay.Digest)
+
+    @Test
+    fun summaryEmpty() = shot(fullState.copy(digest = DigestData()), overlay = Overlay.Digest)
+
+    @Test
+    fun summaryCardOnScene() = shot(fullState.copy(settings = fullState.settings.copy(scene = Scene.CABIN, showGoals = false)))
+
+    @Test
+    fun summaryCardOff() = shot(fullState.copy(settings = fullState.settings.copy(digestCard = false)))
+
+    @Test
+    fun summarySetup() = shot(fullState.copy(summarySuggestions = all.take(6)), overlay = Overlay.Settings(SettingsPage.NOTIFICATIONS))
 
     @Test
     fun focusActive() = shot(fullState.copy(settings = fullState.settings.copy(focusUntil = now + 90 * 60_000L)))

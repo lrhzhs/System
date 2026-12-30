@@ -41,13 +41,15 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
-import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -472,18 +474,17 @@ private fun SwipeItem(
 ) {
     val done by rememberUpdatedState(onDone)
     val remove by rememberUpdatedState(onRemove)
-    val state = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            when (value) {
-                SwipeToDismissBoxValue.StartToEnd -> { done?.invoke(); false }
-                SwipeToDismissBoxValue.EndToStart -> { remove(); true }
-                SwipeToDismissBoxValue.Settled -> true
-            }
-        },
-        positionalThreshold = { it * 0.35f },
-    )
+    // Not saved with the list: a task brought back by "Undo" must not come back swiped away.
+    val state = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled) { it * 0.35f } }
+    val scope = rememberCoroutineScope()
     SwipeToDismissBox(
         state = state,
+        // Once per swipe, when the finger is up. (confirmValueChange was asked again and again on the
+        // way, so one swipe could remove several tasks.)
+        onDismiss = { value ->
+            if (value == SwipeToDismissBoxValue.StartToEnd) done?.invoke() else if (value == SwipeToDismissBoxValue.EndToStart) remove()
+            scope.launch { state.reset() }
+        },
         enableDismissFromStartToEnd = enabled && onDone != null,
         enableDismissFromEndToStart = enabled,
         backgroundContent = {

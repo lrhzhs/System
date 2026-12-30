@@ -42,7 +42,6 @@
     <string name="digest_chip">Summary · %1$d</string>
     <string name="digest_title">Summary</string>
     <string name="digest_empty">Nothing here yet. Notifications from apps set to Summary are collected quietly and appear here at your summary times.</string>
-    <string name="digest_delivered_at">Delivered at %1$s</string>
     <string name="digest_more">+%1$d more</string>
     <string name="clear">Clear</string>
     <string name="digest_notification_title">Summary: %1$d notifications</string>
@@ -68,7 +67,7 @@
     <string name="mode_summary">Summary</string>
     <string name="mode_block">Block</string>
     <string name="app_notification_settings">Android notification settings for this app</string>
-    <string name="about_text">Cascade 5.4.0. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
+    <string name="about_text">Cascade 5.5.0. Works fully offline: no internet permission, settings and summaries are encrypted on this device.</string>
     <string name="notification_filter_name">Cascade notification filter</string>
     <string name="focus">Focus</string>
     <string name="focus_until">Focus until %1$s</string>
@@ -420,4 +419,17 @@
     <string name="crash_none">No crashes noted. Reports stay on this phone until you share them.</string>
     <string name="crash_last">Last crash: %1$s. The report stays on this phone until you share it.</string>
     <string name="crash_clear">Delete</string>
+    <string name="digest_card">Summary on the home page</string>
+    <string name="digest_card_help">The latest chats as a card. Off: only a button with the number, so nobody can read along.</string>
+    <string name="digest_all">Show all</string>
+    <string name="digest_attachment">Photo or file</string>
+    <string name="digest_choose_apps">Choose apps</string>
+    <string name="summary_setup">Quick set-up</string>
+    <string name="summary_setup_help">These apps can usually wait. Move them all to the summary, or tap one to leave it out.</string>
+    <string name="summary_setup_apply">Move to summary</string>
+    <string name="summary_setup_skip">No thanks</string>
+    <plurals name="digest_from">
+        <item quantity="one">%1$d new from %2$d app</item>
+        <item quantity="other">%1$d new from %2$d apps</item>
+    </plurals>
 </resources>
