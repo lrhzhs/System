@@ -49,7 +49,11 @@ English version: [USER_GUIDE.md](USER_GUIDE.md).
   Wiedergabe-Bildschirm. Am PC geht das mit gedrückter Maustaste. Abschalten: Einstellungen → Wischgesten.
 - Das **⋯**-Menü eines Titels: als Nächstes abspielen, zur Warteschlange, zur Playlist hinzufügen, Favorit,
   Songtext, Titel erkennen.
-- **Warteschlange**: was als Nächstes kommt. Titel nach oben oder unten schieben, entfernen, direkt hinspringen.
+- **Warteschlange** (auf dem Handy „Warteliste“): was als Nächstes kommt. Antippen spielt einen Titel; am Griff ⠿
+  ziehen verschiebt ihn; nach links wischen nimmt ihn heraus (am PC auch das ×).
+- **Autoplay** (unten in der Warteschlange und unter Einstellungen; ist an): Ist die Liste zu Ende und „Wiederholen“
+  aus, geht es mit ähnlicher Musik weiter – erst derselbe Interpret, dann dieselbe Stilrichtung, nichts, was gerade
+  lief. „Weiter“ beim letzten Titel tut dasselbe.
 - Medientasten und die Medienanzeige von Windows funktionieren. Unter Android zeigen die Benachrichtigung und der
   Sperrbildschirm die Steuerung, und die Musik läuft bei ausgeschaltetem Bildschirm weiter.
 

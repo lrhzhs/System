@@ -46,7 +46,10 @@ German version: [BENUTZERHANDBUCH.md](BENUTZERHANDBUCH.md).
   the bottom, swiping left/right changes the song and swiping up opens the now playing screen. On a PC, drag with the
   mouse. To turn it off: Settings → Swipe gestures.
 - The **⋯** menu on a song: play next, add to the queue, add to a playlist, favorite, lyrics, identify song.
-- **Queue**: what plays next. Move songs up or down, remove them, jump to one.
+- **Queue**: what plays next. Tap a song to play it; drag the grip ⠿ to move it; swipe it to the left to remove it
+  (on the PC also the ×).
+- **Autoplay** (at the bottom of the queue and in Settings; on): when the list ends and repeat is off, similar music
+  plays on – the same artist first, then the same style, nothing that just played. Next on the last song does the same.
 - Media keys and the Windows media overlay work; on Android, the notification and the lock screen show the controls,
   and music keeps playing with the screen off.
 
