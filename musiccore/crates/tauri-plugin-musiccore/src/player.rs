@@ -147,6 +147,8 @@ struct State {
     sleep: Option<SleepState>,
     /// When the queue runs out, go on with similar songs.
     autoplay: bool,
+    /// When the engine last got a new list (autoplay waits for real playing before adding more).
+    loaded_at: i64,
     queue_version: u64,
     current: Option<Track>,
     restore_ms: u64,
@@ -164,6 +166,8 @@ struct State {
 
 /// Songs added at a time when the queue runs out.
 const AUTOPLAY_BATCH: usize = 25;
+/// The list must have played this long before autoplay adds more on its own.
+const AUTOPLAY_MIN_PLAY_MS: i64 = 5_000;
 
 fn is_video(id: i64) -> bool {
     id < 0
@@ -233,6 +237,7 @@ impl<R: Runtime> Player<R> {
                 volume,
                 eq: p.eq,
                 autoplay: p.autoplay.unwrap_or(true),
+                loaded_at: 0,
                 sleep: None,
                 queue_version: 1,
                 current,
@@ -401,6 +406,7 @@ impl<R: Runtime> Player<R> {
 
     /// Starts the current entry: hands the engine its segment, or the UI a YouTube video.
     fn load(&self, st: &mut State, start_ms: u64, play: bool) {
+        st.loaded_at = now_ms();
         let Some(pos) = st.queue.pos() else {
             self.engine.stop();
             st.loaded = false;
@@ -584,7 +590,7 @@ impl<R: Runtime> Player<R> {
         let mut moved = st.queue.next_track().is_some();
         if !moved && st.queue.repeat() == Repeat::Off {
             // Last song: autoplay goes on with similar ones.
-            if let Some(i) = self.autoplay_more(&mut st) {
+            if let Some(i) = self.autoplay_more(&mut st, true) {
                 st.queue.jump(i);
                 moved = true;
             }
@@ -683,8 +689,14 @@ impl<R: Runtime> Player<R> {
 
     /// Autoplay: the queue ran out. Adds songs like the last one and returns the index of the
     /// first, or None when autoplay is off or nothing new is left.
-    fn autoplay_more(&self, st: &mut State) -> Option<usize> {
+    /// `asked`: the user pressed "next". On its own (the list ended), only when the list really
+    /// played: without a working audio output every song "ends" at once, and autoplay would
+    /// otherwise pull the whole library into the queue.
+    fn autoplay_more(&self, st: &mut State, asked: bool) -> Option<usize> {
         if !st.autoplay || st.queue.is_empty() || st.sleep.as_ref().is_some_and(|s| s.end_of_track) {
+            return None;
+        }
+        if !asked && now_ms() - st.loaded_at < AUTOPLAY_MIN_PLAY_MS {
             return None;
         }
         let seed = st.current.as_ref().map(|t| t.id).filter(|id| !is_video(*id));
@@ -982,7 +994,7 @@ impl<R: Runtime> Player<R> {
                 } else if st.queue.repeat() == Repeat::All && st.seg_len < n {
                     Some(0)
                 } else if st.queue.repeat() == Repeat::Off {
-                    self.autoplay_more(&mut st)
+                    self.autoplay_more(&mut st, false)
                 } else {
                     None
                 };
