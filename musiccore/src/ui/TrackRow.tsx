@@ -8,6 +8,8 @@ import { useMenu } from "./Menu";
 import { isPlayable } from "./yt";
 
 /** One song. `track` undefined = still loading (placeholder row). */
+const coarsePointer = () => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
+
 export function TrackRow({
   track,
   active,
@@ -48,7 +50,12 @@ export function TrackRow({
     : [track.artist || t("unknownArtist"), track.album].filter(Boolean).join(" · ");
   const dim = !isPlayable(track);
   return (
-    <div className={"mc-row" + (active ? " mc-active" : "") + (dim ? " mc-row-dim" : "")} onDoubleClick={onPlay}>
+    <div
+      className={"mc-row" + (active ? " mc-active" : "") + (dim ? " mc-row-dim" : "")}
+      onDoubleClick={onPlay}
+      // Touch: a tap on the row's empty space plays too (a mouse keeps double-click there).
+      onClick={(e) => e.target === e.currentTarget && coarsePointer() && onPlay?.()}
+    >
       {showCover && (
         <button className="mc-row-cover" onClick={onPlay} aria-label={t("play")} title={t("play")}>
           <Cover track={track} size={36} />

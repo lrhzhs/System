@@ -46,6 +46,7 @@ export function SettingsView({
       <FoldersSection />
       <EqSection snap={snap} />
       <SleepSection snap={snap} />
+      <AutoplaySection snap={snap} />
       <GesturesSection />
       <FocusSection />
       <LyricsSection />
@@ -262,6 +263,23 @@ export function EqSection({ snap }: { snap: PlayerSnapshot | null }) {
         <input type="range" min={-12} max={6} step={1} value={eq.preamp} onChange={(e) => update({ ...eq, preamp: Number(e.target.value) })} />
         <span className="mc-muted">{eq.preamp} dB</span>
       </label>
+    </section>
+  );
+}
+
+function AutoplaySection({ snap }: { snap: PlayerSnapshot | null }) {
+  const t = useT();
+  const { mc } = useMc();
+  const run = useAction();
+  return (
+    <section>
+      <h3>
+        <Icon name="playlistAdd" size={16} /> {t("autoplay")}
+        <label className="mc-switch">
+          <input type="checkbox" checked={snap?.autoplay ?? true} onChange={(e) => run(mc.setAutoplay(e.target.checked))} /> {t("enabled")}
+        </label>
+      </h3>
+      <p className="mc-muted">{t("autoplayHelp")}</p>
     </section>
   );
 }
