@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-youtube-report"
+description = "Enables the youtube_report command without any pre-configured scope."
+commands.allow = ["youtube_report"]
+
+[[permission]]
+identifier = "deny-youtube-report"
+description = "Denies the youtube_report command without any pre-configured scope."
+commands.deny = ["youtube_report"]

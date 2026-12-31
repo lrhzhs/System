@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-focus-session-resume"
+description = "Enables the focus_session_resume command without any pre-configured scope."
+commands.allow = ["focus_session_resume"]
+
+[[permission]]
+identifier = "deny-focus-session-resume"
+description = "Denies the focus_session_resume command without any pre-configured scope."
+commands.deny = ["focus_session_resume"]

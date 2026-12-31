@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-refresh-lyrics"
+description = "Enables the refresh_lyrics command without any pre-configured scope."
+commands.allow = ["refresh_lyrics"]
+
+[[permission]]
+identifier = "deny-refresh-lyrics"
+description = "Denies the refresh_lyrics command without any pre-configured scope."
+commands.deny = ["refresh_lyrics"]

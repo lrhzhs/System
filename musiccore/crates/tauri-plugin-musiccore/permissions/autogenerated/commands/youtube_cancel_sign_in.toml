@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-youtube-cancel-sign-in"
+description = "Enables the youtube_cancel_sign_in command without any pre-configured scope."
+commands.allow = ["youtube_cancel_sign_in"]
+
+[[permission]]
+identifier = "deny-youtube-cancel-sign-in"
+description = "Denies the youtube_cancel_sign_in command without any pre-configured scope."
+commands.deny = ["youtube_cancel_sign_in"]

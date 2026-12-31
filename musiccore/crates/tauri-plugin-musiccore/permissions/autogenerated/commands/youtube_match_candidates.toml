@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-youtube-match-candidates"
+description = "Enables the youtube_match_candidates command without any pre-configured scope."
+commands.allow = ["youtube_match_candidates"]
+
+[[permission]]
+identifier = "deny-youtube-match-candidates"
+description = "Denies the youtube_match_candidates command without any pre-configured scope."
+commands.deny = ["youtube_match_candidates"]

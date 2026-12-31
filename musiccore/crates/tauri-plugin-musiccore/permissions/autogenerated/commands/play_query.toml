@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-play-query"
+description = "Enables the play_query command without any pre-configured scope."
+commands.allow = ["play_query"]
+
+[[permission]]
+identifier = "deny-play-query"
+description = "Denies the play_query command without any pre-configured scope."
+commands.deny = ["play_query"]

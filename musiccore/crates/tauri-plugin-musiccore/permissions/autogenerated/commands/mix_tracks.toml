@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-mix-tracks"
+description = "Enables the mix_tracks command without any pre-configured scope."
+commands.allow = ["mix_tracks"]
+
+[[permission]]
+identifier = "deny-mix-tracks"
+description = "Denies the mix_tracks command without any pre-configured scope."
+commands.deny = ["mix_tracks"]

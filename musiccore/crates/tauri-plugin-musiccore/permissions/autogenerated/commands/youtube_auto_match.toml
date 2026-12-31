@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-youtube-auto-match"
+description = "Enables the youtube_auto_match command without any pre-configured scope."
+commands.allow = ["youtube_auto_match"]
+
+[[permission]]
+identifier = "deny-youtube-auto-match"
+description = "Denies the youtube_auto_match command without any pre-configured scope."
+commands.deny = ["youtube_auto_match"]

@@ -1,0 +1,28 @@
+[package]
+name = "musiccore-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "MusicCore library, scanner, tags, queue and EQ (no platform code)"
+
+[dependencies]
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+lofty = "0.25.5"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+rusty-chromaprint = "0.3"
+sha2 = "0.11"
+getrandom = "0.3"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+symphonia = { version = "0.5", default-features = false, features = ["mp3", "flac", "aac", "isomp4", "vorbis", "ogg", "wav", "pcm", "alac"] }
+thiserror = "2.0.21"
+ureq = { version = "3", features = ["json"] }
+walkdir = "2.5.1"
+xxhash-rust = { version = "0.8.21", features = ["xxh3"] }
+
+[features]
+# A fake Nextcloud (WebDAV) server for tests of crates that use this one.
+fake-dav = []
+
+[dev-dependencies]
+tempfile = "3.27.0"
