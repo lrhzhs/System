@@ -70,6 +70,8 @@ pub struct Snapshot {
     pub repeat: Repeat,
     pub eq: EqSettings,
     pub sleep: Option<SleepState>,
+    /// When the queue runs out, similar songs are added and play on.
+    pub autoplay: bool,
 }
 
 /// Discrete events for integrations (FocusForest): see docs/API.md.
@@ -127,6 +129,8 @@ struct Persisted {
     position_ms: u64,
     volume: Option<f32>,
     eq: EqSettings,
+    /// None (older saves): on.
+    autoplay: Option<bool>,
 }
 
 struct State {
@@ -141,6 +145,8 @@ struct State {
     volume: f32,
     eq: EqSettings,
     sleep: Option<SleepState>,
+    /// When the queue runs out, go on with similar songs.
+    autoplay: bool,
     queue_version: u64,
     current: Option<Track>,
     restore_ms: u64,
@@ -155,6 +161,9 @@ struct State {
     /// so without it videos are paused or skipped.
     yt_ready: bool,
 }
+
+/// Songs added at a time when the queue runs out.
+const AUTOPLAY_BATCH: usize = 25;
 
 fn is_video(id: i64) -> bool {
     id < 0
@@ -223,6 +232,7 @@ impl<R: Runtime> Player<R> {
                 errors_in_row: 0,
                 volume,
                 eq: p.eq,
+                autoplay: p.autoplay.unwrap_or(true),
                 sleep: None,
                 queue_version: 1,
                 current,
@@ -295,6 +305,7 @@ impl<R: Runtime> Player<R> {
             repeat: st.queue.repeat(),
             eq: st.eq.clone(),
             sleep: st.sleep.clone(),
+            autoplay: st.autoplay,
         }
     }
 
@@ -312,7 +323,13 @@ impl<R: Runtime> Player<R> {
     }
 
     fn persist(&self, st: &State) {
-        let p = Persisted { queue: st.queue.clone(), position_ms: self.position(st), volume: Some(st.volume), eq: st.eq.clone() };
+        let p = Persisted {
+            queue: st.queue.clone(),
+            position_ms: self.position(st),
+            volume: Some(st.volume),
+            eq: st.eq.clone(),
+            autoplay: Some(st.autoplay),
+        };
         let _ = lock(&self.lib).set_setting("player", &p);
     }
 
@@ -564,7 +581,15 @@ impl<R: Runtime> Player<R> {
         let mut st = lock(&self.st);
         self.maybe_count(&mut st);
         let play = st.status == Status::Playing;
-        if st.queue.next_track().is_some() {
+        let mut moved = st.queue.next_track().is_some();
+        if !moved && st.queue.repeat() == Repeat::Off {
+            // Last song: autoplay goes on with similar ones.
+            if let Some(i) = self.autoplay_more(&mut st) {
+                st.queue.jump(i);
+                moved = true;
+            }
+        }
+        if moved {
             self.jump_engine(&mut st, play);
             self.persist(&st);
             let ev = Self::changed_track(&st);
@@ -647,6 +672,30 @@ impl<R: Runtime> Player<R> {
             self.persist(&st);
         }
         self.publish(&st, None);
+    }
+
+    pub fn set_autoplay(&self, on: bool) {
+        let mut st = lock(&self.st);
+        st.autoplay = on;
+        self.persist(&st);
+        self.publish(&st, None);
+    }
+
+    /// Autoplay: the queue ran out. Adds songs like the last one and returns the index of the
+    /// first, or None when autoplay is off or nothing new is left.
+    fn autoplay_more(&self, st: &mut State) -> Option<usize> {
+        if !st.autoplay || st.queue.is_empty() || st.sleep.as_ref().is_some_and(|s| s.end_of_track) {
+            return None;
+        }
+        let seed = st.current.as_ref().map(|t| t.id).filter(|id| !is_video(*id));
+        let ids = lock(&self.lib).autoplay_ids(seed, &st.queue.ids(), now_ms(), AUTOPLAY_BATCH).ok()?;
+        if ids.is_empty() {
+            return None;
+        }
+        let first = st.queue.len();
+        st.queue.append(&ids);
+        st.queue_version += 1;
+        Some(first)
     }
 
     pub fn set_shuffle(&self, on: bool) {
@@ -932,6 +981,8 @@ impl<R: Runtime> Player<R> {
                     Some(seg_end)
                 } else if st.queue.repeat() == Repeat::All && st.seg_len < n {
                     Some(0)
+                } else if st.queue.repeat() == Repeat::Off {
+                    self.autoplay_more(&mut st)
                 } else {
                     None
                 };

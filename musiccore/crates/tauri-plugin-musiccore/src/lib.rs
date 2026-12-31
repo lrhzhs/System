@@ -44,7 +44,7 @@ pub use player::{PlayerEvent, Snapshot, Status, PLAYER_EVENT, STATE_EVENT};
 
 /// Version of the public interface (commands, events, TS client). Semantic versioning:
 /// additions bump the minor, anything that could break a caller bumps the major.
-pub const API_VERSION: &str = "1.7.0";
+pub const API_VERSION: &str = "1.8.0";
 
 /// Requests from system media controls, handled on the pump thread.
 #[derive(Debug, Clone, Copy)]
@@ -249,6 +249,7 @@ impl Builder {
                 commands::set_repeat,
                 commands::get_state,
                 commands::set_eq,
+                commands::set_autoplay,
                 commands::set_sleep_timer,
                 commands::get_lyrics,
                 commands::refresh_lyrics,

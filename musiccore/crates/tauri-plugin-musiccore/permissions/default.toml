@@ -54,6 +54,7 @@ permissions = [
   "allow-set-repeat",
   "allow-get-state",
   "allow-set-eq",
+  "allow-set-autoplay",
   "allow-set-sleep-timer",
   "allow-get-lyrics",
   "allow-refresh-lyrics",

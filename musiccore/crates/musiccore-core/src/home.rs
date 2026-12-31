@@ -214,6 +214,28 @@ impl Library {
         Ok(build_mix(&cands, id, now, day).into_iter().map(|c| c.id).collect())
     }
 
+    /// Songs to go on with when the queue has run out ("Autoplay"): like `seed_track` (its
+    /// artist first, then songs of the same genre), never one in `exclude` (the queue) or one
+    /// heard in the last three hours, topped up from the daily mix. Different every time.
+    pub fn autoplay_ids(&self, seed_track: Option<i64>, exclude: &[i64], now: i64, n: usize) -> Result<Vec<i64>> {
+        let cands = self.candidates()?;
+        let skip: HashSet<i64> = exclude.iter().copied().collect();
+        let fresh = |c: &&Cand| !skip.contains(&c.id) && (c.last == 0 || now - c.last >= 3 * 3_600_000);
+        let salt = (mix64(now as u64) >> 1) as i64;
+        let mut out: Vec<&Cand> = match seed_track.and_then(|id| cands.iter().find(|c| c.id == id)) {
+            Some(s) if !s.artist.trim().is_empty() => {
+                build_mix(&cands, &format!("artist:{}", s.artist.trim()), now, salt).into_iter().filter(fresh).collect()
+            }
+            _ => Vec::new(),
+        };
+        if out.len() < n {
+            let have: HashSet<i64> = out.iter().map(|c| c.id).collect();
+            out.extend(build_mix(&cands, "daily", now, salt ^ 1).into_iter().filter(fresh).filter(|c| !have.contains(&c.id)));
+        }
+        out.truncate(n);
+        Ok(out.into_iter().map(|c| c.id).collect())
+    }
+
     fn listen_stats(&self, now: i64, off: i64) -> Result<ListenStats> {
         let today = local_day(now, off);
         let first_day = today - 13;
@@ -499,6 +521,33 @@ mod tests {
         let repeats = ids.windows(2).filter(|w| by_id[&w[0]].artist == by_id[&w[1]].artist).count();
         // 6+6+6 songs over three artists: no artist twice in a row.
         assert_eq!(repeats, 0, "{ids:?}");
+    }
+
+    #[test]
+    fn autoplay_goes_on_with_similar_new_songs() {
+        let lib = lib();
+        let now = crate::now_ms();
+        let all = lib.mix_ids("discover", now, 0).unwrap();
+        let tracks = lib.tracks_by_ids(&all).unwrap();
+        let aurora: Vec<i64> = tracks.iter().filter(|t| t.artist == "Aurora").map(|t| t.id).collect();
+        // The queue was two Aurora songs; one of the others was just heard elsewhere.
+        let queue = vec![aurora[0], aurora[1]];
+        let heard = tracks.iter().find(|t| t.artist == "Aurora" && !queue.contains(&t.id)).unwrap();
+        lib.record_play(&heard.uid).unwrap();
+        let next = lib.autoplay_ids(Some(aurora[1]), &queue, now, 10).unwrap();
+        assert_eq!(next.len(), 10);
+        assert!(next.iter().all(|id| !queue.contains(id) && *id != heard.id), "{next:?}");
+        let got = lib.tracks_by_ids(&next).unwrap();
+        let by_id: HashMap<i64, &Track> = got.iter().map(|t| (t.id, t)).collect();
+        // Same artist first, mixed with the same genre (Rock), before anything else.
+        assert_eq!(by_id[&next[0]].artist, "Aurora");
+        assert!(next[..6].iter().all(|id| by_id[id].genre == "Rock"), "{next:?}");
+        // Random each time, and fills up from the rest of the library.
+        let all_but_queue = lib.autoplay_ids(Some(aurora[1]), &queue, now + 1, 100).unwrap();
+        assert_eq!(all_but_queue.len(), 18 - 2 - 1);
+        assert!(lib.autoplay_ids(None, &[], now, 5).unwrap().len() == 5);
+        let everything: Vec<i64> = tracks.iter().map(|t| t.id).collect();
+        assert!(lib.autoplay_ids(Some(aurora[0]), &everything, now, 5).unwrap().is_empty());
     }
 
     #[test]

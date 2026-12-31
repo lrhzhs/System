@@ -504,6 +504,13 @@ pub(crate) async fn get_state<R: Runtime>(app: AppHandle<R>) -> Result<Snapshot>
     Ok(mc.player.snapshot())
 }
 
+/// When the queue runs out, go on with similar songs (on by default).
+#[tauri::command]
+pub(crate) async fn set_autoplay<R: Runtime>(app: AppHandle<R>, on: bool) -> Result<()> {
+    app.state::<MusicCore<R>>().player.set_autoplay(on);
+    Ok(())
+}
+
 #[tauri::command]
 pub(crate) async fn set_eq<R: Runtime>(app: AppHandle<R>, eq: EqSettings) -> Result<()> {
     let mc = app.state::<MusicCore<R>>();

@@ -147,6 +147,22 @@ fn library_queue_and_playlists_over_ipc() {
     ok("queue_clear", json!({}));
     assert_eq!(ok("get_state", json!({}))["queueLength"], 0);
 
+    // Autoplay (on by default): "next" on the last song adds similar ones and goes on.
+    ok("set_repeat", json!({ "repeat": "off" }));
+    ok("set_shuffle", json!({ "on": false }));
+    ok("play_tracks", json!({ "trackIds": [ids[0]], "startIndex": 0, "shuffle": false }));
+    assert_eq!(ok("get_state", json!({}))["autoplay"], true);
+    ok("next", json!({}));
+    let s = ok("get_state", json!({}));
+    assert_eq!((s["queueLength"].clone(), s["index"].clone()), (json!(4), json!(1)), "the other three songs follow");
+    assert_ne!(s["track"]["id"].as_i64().unwrap(), ids[0]);
+    ok("set_autoplay", json!({ "on": false }));
+    ok("play_tracks", json!({ "trackIds": [ids[0]], "startIndex": 0, "shuffle": false }));
+    ok("next", json!({}));
+    let s = ok("get_state", json!({}));
+    assert_eq!((s["queueLength"].clone(), s["index"].clone(), s["autoplay"].clone()), (json!(1), json!(0), json!(false)));
+    ok("queue_clear", json!({}));
+
     // Errors come back as strings, not panics.
     let e = call("playlist_items", json!({ "id": "nope" }));
     assert!(e.is_ok() || e.unwrap_err().is_string());

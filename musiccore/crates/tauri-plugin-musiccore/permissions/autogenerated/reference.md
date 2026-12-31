@@ -55,6 +55,7 @@ Everything the MusicCore UI needs: library, playlists, queue, playback control, 
 - `allow-set-repeat`
 - `allow-get-state`
 - `allow-set-eq`
+- `allow-set-autoplay`
 - `allow-set-sleep-timer`
 - `allow-get-lyrics`
 - `allow-refresh-lyrics`
@@ -1643,6 +1644,32 @@ Enables the seek command without any pre-configured scope.
 <td>
 
 Denies the seek command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:allow-set-autoplay`
+
+</td>
+<td>
+
+Enables the set_autoplay command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`musiccore:deny-set-autoplay`
+
+</td>
+<td>
+
+Denies the set_autoplay command without any pre-configured scope.
 
 </td>
 </tr>

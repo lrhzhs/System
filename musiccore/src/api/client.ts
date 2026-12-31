@@ -48,7 +48,7 @@ import type {
 } from "./types";
 
 /** Version of this interface. Major = breaking change; FocusForest checks it with `isCompatible`. */
-export const MUSICCORE_API_VERSION = "1.7.0";
+export const MUSICCORE_API_VERSION = "1.8.0";
 
 export function isCompatible(required: string, actual: string = MUSICCORE_API_VERSION): boolean {
   const [rMaj, rMin = 0] = required.split(".").map(Number);
@@ -147,6 +147,8 @@ export class MusicCore {
   seek = (positionMs: number) => call<void>("seek", { positionMs: Math.max(0, Math.round(positionMs)) });
   setVolume = (volume: number) => call<void>("set_volume", { volume: Math.min(1, Math.max(0, volume)) });
   setShuffle = (on: boolean) => call<void>("set_shuffle", { on });
+  /** When the queue runs out, go on with similar songs (on by default). */
+  setAutoplay = (on: boolean) => call<void>("set_autoplay", { on });
   setRepeat = (repeat: Repeat) => call<void>("set_repeat", { repeat });
   setEq = (eq: EqSettings) => call<void>("set_eq", { eq });
   /** minutes: fade out and pause after n minutes; endOfTrack: pause after this song; neither: cancel. */

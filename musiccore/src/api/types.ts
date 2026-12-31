@@ -195,6 +195,8 @@ export interface PlayerSnapshot {
   repeat: Repeat;
   eq: EqSettings;
   sleep: SleepState | null;
+  /** When the queue runs out, similar songs are added and play on (1.8). */
+  autoplay: boolean;
 }
 
 export interface NowPlaying {

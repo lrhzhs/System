@@ -50,6 +50,7 @@ const COMMANDS: &[&str] = &[
     "set_repeat",
     "get_state",
     "set_eq",
+    "set_autoplay",
     "set_sleep_timer",
     "get_lyrics",
     "refresh_lyrics",

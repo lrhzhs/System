@@ -1,4 +1,4 @@
-# MusicCore API reference (interface 1.7.0)
+# MusicCore API reference (interface 1.8.0)
 
 Everything a host app (FocusForest) uses comes from the package's entry point:
 
@@ -34,6 +34,7 @@ and report through events.
 | 1.2.0 | 4 | YouTube: sign-in, playlists, playback in the official player (`YouTubeDock`), matching to local files |
 | 1.3.0 | 5 | Nextcloud sync of playlists, favorites, play counts, settings; optional music-file upload/download |
 | 1.4.0 | 6 | Focus mode: session reports, rules per session type, `useFocusSession`, `focus` event |
+| 1.8.0 | – | Autoplay: `setAutoplay(on)`, `PlayerSnapshot.autoplay` (on by default): when the queue runs out with repeat off, similar songs are appended and play on (also on "next" at the last song) |
 | 1.7.0 | – | Start tab: `home`, `mixTracks`, `playMix`; YouTube: `youtubeSearch`, `youtubeSetClient` (own Google client on desktop), `youtubeAppIdentity`; `YtStatus.canSetClient/customClient` |
 | 1.6.0 | – | Sync: copy all songs (`copyAll`, `fromOtherDevices`); other devices' players: `remoteDevices`, `remoteWatch`, `remoteCommand`, `remotePlayHere`, `remote` event |
 | 1.5.0 | – | Android: `importPhoneMusic`, `pickFolder` (system picker), `systemInsets`; phone layout; YouTube links without sign-in |
