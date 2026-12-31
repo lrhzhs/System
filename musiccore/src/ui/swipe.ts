@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -96,8 +97,14 @@ export function useSwipe(
     [],
   );
 
+  // The element can appear later (the cover after a video): follow whatever `ref` points at.
+  const [node, setNode] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (ref.current !== node) setNode(ref.current);
+  });
+
   useEffect(() => {
-    const el = ref.current;
+    const el = node;
     if (!el || !enabled) return;
     let start: { x: number; y: number; t: number; id: number } | null = null;
     let axis: "x" | "y" | null = null;
@@ -223,7 +230,7 @@ export function useSwipe(
       el.removeEventListener("pointercancel", cancel);
       el.removeEventListener("click", click, true);
     };
-  }, [ref, enabled, later]);
+  }, [node, enabled, later]);
 
   return enabled ? state : { x: 0, y: 0, dragging: false };
 }

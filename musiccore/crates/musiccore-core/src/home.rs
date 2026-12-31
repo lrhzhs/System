@@ -220,17 +220,25 @@ impl Library {
     pub fn autoplay_ids(&self, seed_track: Option<i64>, exclude: &[i64], now: i64, n: usize) -> Result<Vec<i64>> {
         let cands = self.candidates()?;
         let skip: HashSet<i64> = exclude.iter().copied().collect();
-        let fresh = |c: &&Cand| !skip.contains(&c.id) && (c.last == 0 || now - c.last >= 3 * 3_600_000);
+        // Leave out what may not come back first, so the mix starts with the artist when it can.
+        let pool: Vec<Cand> =
+            cands.iter().filter(|c| !skip.contains(&c.id) && (c.last == 0 || now - c.last >= 3 * 3_600_000)).cloned().collect();
         let salt = (mix64(now as u64) >> 1) as i64;
-        let mut out: Vec<&Cand> = match seed_track.and_then(|id| cands.iter().find(|c| c.id == id)) {
-            Some(s) if !s.artist.trim().is_empty() => {
-                build_mix(&cands, &format!("artist:{}", s.artist.trim()), now, salt).into_iter().filter(fresh).collect()
+        let seed = seed_track.and_then(|id| cands.iter().find(|c| c.id == id));
+        let mut out: Vec<&Cand> = Vec::new();
+        if let Some(s) = seed {
+            if !s.artist.trim().is_empty() {
+                out = build_mix(&pool, &format!("artist:{}", s.artist.trim()), now, salt);
             }
-            _ => Vec::new(),
-        };
+            // None of the artist's songs left: the same genre, then.
+            let genre = genre_key(&s.genre);
+            if out.is_empty() && !genre.is_empty() {
+                out = build_mix(&pool, &format!("genre:{genre}"), now, salt);
+            }
+        }
         if out.len() < n {
             let have: HashSet<i64> = out.iter().map(|c| c.id).collect();
-            out.extend(build_mix(&cands, "daily", now, salt ^ 1).into_iter().filter(fresh).filter(|c| !have.contains(&c.id)));
+            out.extend(build_mix(&pool, "daily", now, salt ^ 1).into_iter().filter(|c| !have.contains(&c.id)));
         }
         out.truncate(n);
         Ok(out.into_iter().map(|c| c.id).collect())
@@ -546,6 +554,10 @@ mod tests {
         let all_but_queue = lib.autoplay_ids(Some(aurora[1]), &queue, now + 1, 100).unwrap();
         assert_eq!(all_but_queue.len(), 18 - 2 - 1);
         assert!(lib.autoplay_ids(None, &[], now, 5).unwrap().len() == 5);
+        // All the artist's songs already queued: the same genre goes on.
+        let all_aurora: Vec<i64> = tracks.iter().filter(|t| t.artist == "Aurora").map(|t| t.id).collect();
+        let next = lib.autoplay_ids(Some(aurora[0]), &all_aurora, now, 6).unwrap();
+        assert!(lib.tracks_by_ids(&next).unwrap().iter().all(|t| t.artist == "Blue Fields"), "{next:?}");
         let everything: Vec<i64> = tracks.iter().map(|t| t.id).collect();
         assert!(lib.autoplay_ids(Some(aurora[0]), &everything, now, 5).unwrap().is_empty());
     }
