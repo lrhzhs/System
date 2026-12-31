@@ -135,7 +135,7 @@ export function YtClientForm({
         <button
           className="mc-btn mc-primary"
           type="submit"
-          disabled={busy || !id.trim()}
+          disabled={busy || !id.trim() || !secret.trim()}
         >
           {t("save")}
         </button>

@@ -32,6 +32,7 @@ export function VirtualList({
     return () => ro.disconnect();
   }, []);
 
+  // Only when the index itself changes (a new song), not when the list is redrawn.
   useEffect(() => {
     const el = ref.current;
     if (el && scrollToIndex != null && scrollToIndex >= 0) {

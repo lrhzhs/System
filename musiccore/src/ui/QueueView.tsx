@@ -116,7 +116,7 @@ export function QueueView({ snap }: { snap: PlayerSnapshot | null }) {
             count={total}
             rowHeight={ROW}
             onRange={list.ensure}
-            scrollToIndex={drag ? null : current}
+            scrollToIndex={current}
             renderRow={(i) => (
               <QueueRow
                 index={i}
